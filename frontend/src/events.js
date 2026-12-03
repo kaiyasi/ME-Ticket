@@ -16,7 +16,7 @@ export const EVENTS = [
   { slug: 'qingshan-night', category: 'campus', title: '青山高中 校慶之夜', artist: '青山高中學生會', date: '2026-11-21T18:00', venue: '青山高中 操場', city: '臺中', price: '0.003' },
   { slug: 'dongwan-guitar', category: 'campus', title: '東灣大學 吉他社年度公演', artist: '東灣大學吉他社', date: '2026-05-16T19:00', venue: '東灣大學 演藝廳', city: '花蓮', price: '0.005' },
   { slug: 'xichuan-stars', category: 'campus', title: '西川藝大 星空草地音樂會', artist: '西川藝術大學', date: '2026-10-03T19:00', venue: '西川藝大 草地廣場', city: '臺北', price: '0.006' },
-].map((e) => ({ ...e, image: `/images/events/${e.slug}.webp`, open: !!e.address }));
+].map((e) => ({ ...e, image: `/images/events/${e.slug}.webp?v=2`, open: !!e.address }));
 
 export const bySlug = (s) => EVENTS.find((e) => e.slug === s);
 const WD = ['日', '一', '二', '三', '四', '五', '六'];
