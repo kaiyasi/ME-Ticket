@@ -3,6 +3,7 @@
 // through the relayer). Door staff use the same page for check-in.
 import { ethers } from 'ethers';
 import { CONFIG } from './config.js';
+import { themeIcon } from './chrome.js';
 import { TICKET_ABI } from './abi.js';
 
 const REGISTRY_ABI = [
@@ -16,8 +17,7 @@ const state = { provider: null, signer: null, address: null, ticket: null, regis
 // ---------- theme ----------
 function applyTheme(theme) {
   document.documentElement.setAttribute('data-theme', theme);
-  $('themeToggle').textContent = theme === 'dark' ? '淺色' : '深色';
-  $('themeToggle').setAttribute('aria-pressed', String(theme === 'dark'));
+  themeIcon($('themeToggle'), theme);
   try { localStorage.setItem('me-ticket-theme', theme); } catch { /* private mode */ }
 }
 applyTheme(document.documentElement.getAttribute('data-theme') || 'light');

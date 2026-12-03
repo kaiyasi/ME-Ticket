@@ -10,6 +10,7 @@ import { ethers } from 'ethers';
 import { CONFIG, CURRENT_EVENT } from './config.js';
 import { EVENTS, dateLabel } from './events.js';
 import { nftTicket, enableTilt } from './nftTicket.js';
+import { themeIcon, setAccount, addHistory } from './chrome.js';
 import { TICKET_ABI } from './abi.js';
 import { verifyDraw, DEMO_VERIFICATION } from './verify.js';
 import { createRelayerClient } from './relayer.js';
@@ -53,11 +54,7 @@ const $ = (id) => document.getElementById(id);
 function applyTheme(theme) {
   document.documentElement.setAttribute('data-theme', theme);
   const btn = $('themeToggle');
-  if (btn) {
-    const dark = theme === 'dark';
-    btn.textContent = dark ? '淺色' : '深色';
-    btn.setAttribute('aria-pressed', String(dark));
-  }
+  themeIcon(btn, theme);
   try { localStorage.setItem('me-ticket-theme', theme); } catch { /* private mode: forget the choice */ }
 }
 (function initTheme() {
@@ -111,6 +108,7 @@ async function doLiveLogin() {
     state.wallet = wallet;
     state.meId = `DID ${me.did}`;
     state.meIdHash = me.meId;
+    setAccount({ address: wallet.address, evm: wallet.evmAddress, did: me.did, kyc: me.kycLevel });
     $('loginBtn').textContent = '切換 ME ID';
     status(`已登入：${wallet.address}（ME ID ${me.did}，${me.kycLevel} 已驗證）`);
     const reg = await state.readContract.registrants(me.meId);
@@ -372,6 +370,7 @@ $('registerBtn').addEventListener('click', async () => {
       const r = ids.length > 1
         ? await state.client.registerGroup([state.meIdHash, ...others.map((d) => ethers.keccak256(ethers.toUtf8Bytes(`me-did:${d}`)))], state.bundle)
         : await state.client.register(state.bundle);
+      addHistory({ event: CURRENT_EVENT.slug, action: '報名抽籤', tx: r.txHash });
       $('registerResult').textContent = `登記成功（ME 測試網）：交易 ${r.txHash}，區塊 ${r.block}。套票：${bundleName(state.bundle)}。`;
       $('transferBtn').disabled = false;
     } else if (state.contract && state.signer) {
@@ -585,6 +584,7 @@ $('claimBtn').addEventListener('click', async () => {
       if (!paymentTx) return;
       $('claimResult').textContent = '確認付款並領票中…';
       const r = await state.client.claim(paymentTx.trim());
+      addHistory({ event: CURRENT_EVENT.slug, action: '付款領票', tx: r.txHash });
       state.claimed = true;
       state.claimPriceMec = priceMec;
       updateFlow();
@@ -634,6 +634,7 @@ async function liveBuy() {
     if (!paymentTx) return;
     $('transferResult').textContent = '確認付款並轉讓中…';
     const r = await state.client.transfer(tokenId, paymentTx.trim());
+    addHistory({ event: CURRENT_EVENT.slug, action: '承接轉讓', tx: r.txHash });
     state.claimed = true;
     liveTicketReady(BigInt(tokenId));
     updateFlow();
@@ -667,6 +668,7 @@ $('returnBtn').addEventListener('click', async () => {
     try {
       $('transferResult').textContent = '退票中…';
       const r = await state.client.returnTicket(state.tokenId);
+      addHistory({ event: CURRENT_EVENT.slug, action: '退票', tx: r.txHash });
       $('transferResult').textContent = `已退票：MEC 退回你的地址，候補第一名已遞補。交易 ${r.txHash}。`;
       state.returned = true;
       $('returnBtn').disabled = true;

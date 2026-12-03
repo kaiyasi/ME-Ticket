@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>個人資料 — ME Ticket</title>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('me-ticket-theme');
+        var theme = saved || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme', theme);
+      } catch (e) {
+        document.documentElement.setAttribute('data-theme', 'light');
+      }
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant:wght@600;700&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600;700&family=Space+Grotesk:wght@500;700&display=swap" />
+  <link rel="stylesheet" href="/src/styles.css" />
+</head>
+<body class="app-profile">
+  <a class="skip" href="#main">跳到主要內容</a>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="wordmark" href="/" aria-label="ME Ticket 首頁"><span class="wm-a">ME</span><span class="wm-b">Ticket</span></a>
+      <nav class="tabs" aria-label="主要頁面">
+        <a href="/" class="tab-link">所有活動</a>
+      </nav>
+      <div class="topbar-tools">
+        <button id="themeToggle" type="button" class="icon-btn" aria-pressed="false" aria-label="切換深淺色"></button>
+        <a id="accountBtn" class="account-btn" href="/profile.html">登入</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" class="wrap profile-main">
+    <section id="loginView" class="login-panel" hidden aria-labelledby="loginTitle">
+      <h1 id="loginTitle">登入</h1>
+      <form id="addrForm" class="login-opt">
+        <label class="field">錢包地址
+          <input id="addrInput" type="text" spellcheck="false" autocomplete="off" placeholder="me1… 或 0x…" required />
+        </label>
+        <button type="submit" class="btn btn-block">以錢包地址登入</button>
+        <p class="note">檢視訂票紀錄與收藏。報名、付款時再簽名。</p>
+      </form>
+      <div class="or"><span>或</span></div>
+      <button id="keyLogin" type="button" class="btn ghost btn-block">以 ME Pass 帳號簽名登入</button>
+      <p class="result" id="loginResult" aria-live="polite"></p>
+    </section>
+
+    <section id="profileView" hidden>
+      <header class="profile-head">
+        <div id="pfAvatar"></div>
+        <div class="pf-id">
+          <h1 id="pfAddr">—</h1>
+          <p><code id="pfEvm">—</code></p>
+          <p class="pf-tags" id="pfTags"></p>
+        </div>
+        <div class="pf-actions">
+          <button id="copyBtn" type="button" class="btn ghost">複製地址</button>
+          <button id="logoutBtn" type="button" class="btn ghost">登出</button>
+        </div>
+      </header>
+      <dl class="pf-stats">
+        <div><dt>訂票</dt><dd id="stOrders">—</dd></div>
+        <div><dt>持有票券</dt><dd id="stTickets">—</dd></div>
+        <div><dt>收藏版</dt><dd id="stCollect">—</dd></div>
+      </dl>
+      <nav class="pf-tabs" role="tablist">
+        <button type="button" role="tab" class="active" data-tab="orders">訂票紀錄</button>
+        <button type="button" role="tab" data-tab="tickets">我的票券</button>
+        <button type="button" role="tab" data-tab="collect">收藏</button>
+      </nav>
+      <div class="pf-panel" id="tab-orders"><div id="orders" class="orders"></div></div>
+      <div class="pf-panel" id="tab-tickets" hidden><div id="tickets" class="wall"></div></div>
+      <div class="pf-panel" id="tab-collect" hidden><div id="collect" class="wall"></div></div>
+      <p class="note" id="loading">讀取鏈上資料中…</p>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <p>ME Ticket · ME Network</p>
+      <p><a href="/organizer.html">主辦方專區</a></p>
+    </div>
+  </footer>
+  <script type="module" src="/src/profile.js"></script>
+</body>
+</html>

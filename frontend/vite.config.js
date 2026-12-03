@@ -10,6 +10,7 @@ export default defineConfig({
         home: resolve(import.meta.dirname, 'index.html'),
         fan: resolve(import.meta.dirname, 'event.html'),
         organizer: resolve(import.meta.dirname, 'organizer.html'),
+        profile: resolve(import.meta.dirname, 'profile.html'),
       },
     },
   },
