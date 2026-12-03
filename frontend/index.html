@@ -39,24 +39,31 @@
     </div>
   </header>
 
-  <main id="main" class="wrap">
-    <section class="event-head" aria-labelledby="eventTitle">
-      <div class="event-title">
+  <main id="main">
+    <section class="hero" aria-labelledby="eventTitle">
+      <div class="hero-copy">
         <p class="kicker">演唱會票務 · ME Network 測試網</p>
         <h1 id="eventTitle">ME Live 2026</h1>
         <p class="lede">用 ME ID 登記，公開可重算的加權抽籤，抽中後用 MEC 領票。票只能以票面價轉讓一次，入場後變成收藏版。</p>
-        <p class="mode" id="modeLine">本地示範模式：尚未連到本機 Hardhat 節點時，以模擬資料展示流程。</p>
+        <div class="hero-actions">
+          <button type="button" class="btn btn-lg" data-jump="event">開始登記</button>
+          <button type="button" class="btn btn-lg ghost on-dark" data-jump="verify">查看抽籤怎麼驗證</button>
+        </div>
       </div>
+    </section>
+    <section class="event-strip" aria-label="票務資訊">
       <dl class="facts">
-        <div class="fact f-red"><dt>總票數</dt><dd>100 張</dd></div>
-        <div class="fact f-blue"><dt>票價</dt><dd>1 MEC</dd></div>
-        <div class="fact f-gold"><dt>盲盒票</dt><dd>5 張 · 0.5 MEC</dd></div>
-        <div class="fact"><dt>登記期間</dt><dd>48 小時</dd></div>
-        <div class="fact"><dt>領票期限</dt><dd>抽中後 24 小時</dd></div>
-        <div class="fact"><dt>轉讓</dt><dd>票面價、限一次</dd></div>
+        <div class="fact f-red"><dt>總票數</dt><dd>100 <small>張</small></dd></div>
+        <div class="fact f-blue"><dt>票價</dt><dd>1 <small>MEC</small></dd></div>
+        <div class="fact f-gold"><dt>盲盒票</dt><dd>5 <small>張 · 0.5 MEC</small></dd></div>
+        <div class="fact"><dt>登記期間</dt><dd>48 <small>小時</small></dd></div>
+        <div class="fact"><dt>領票期限</dt><dd>24 <small>小時</small></dd></div>
+        <div class="fact"><dt>轉讓</dt><dd>1 <small>次 · 票面價</small></dd></div>
       </dl>
+      <p class="mode" id="modeLine">本地示範模式：尚未連到本機 Hardhat 節點時，以模擬資料展示流程。</p>
     </section>
 
+    <div class="wrap">
     <ol class="stepper" id="stepper" aria-label="使用步驟">
       <li data-step="1" data-page="event" class="current"><span class="step-num">1</span><span class="step-name">登入</span><span class="step-state">進行中</span></li>
       <li data-step="2" data-page="event" class="locked"><span class="step-num">2</span><span class="step-name">登記</span><span class="step-state">未開始</span></li>
@@ -144,7 +151,22 @@
         <header class="step-head"><span class="step-tag">步驟 4</span><h3>領票</h3><span class="step-pill" id="pill4">未開始</span></header>
         <p class="step-summary" id="sum4" hidden></p>
         <p class="locked-note" id="lock4">先完成上一步：開獎並抽中。</p>
-        <div class="step-body">
+        <div class="step-body claim-body">
+          <figure class="ticket" id="ticketVisual" aria-label="我的票券">
+            <div class="ticket-main">
+              <p class="ticket-event">ME Live 2026</p>
+              <dl class="ticket-meta">
+                <div><dt>持票人</dt><dd id="tvHolder">—</dd></div>
+                <div><dt>票種</dt><dd id="tvKind">一般票</dd></div>
+                <div><dt>套票</dt><dd id="tvBundle">只有票</dd></div>
+              </dl>
+            </div>
+            <div class="ticket-stub">
+              <span class="stub-label">狀態</span>
+              <strong id="tvStatus">未抽中</strong>
+            </div>
+          </figure>
+          <div>
           <p id="claimStatus">尚未開獎。抽中後會在這裡出現領票按鈕。</p>
           <p id="bundleLine" class="note">套票：只有票 — 領票共 1 MEC。</p>
           <dl class="kv">
@@ -154,6 +176,7 @@
           </dl>
           <button id="claimBtn" type="button" class="btn" disabled>一鍵領票（1 MEC）</button>
           <p id="claimResult" class="result" aria-live="polite"></p>
+          </div>
         </div>
       </article>
 
@@ -239,6 +262,7 @@
         <p class="note">也可以直接開獨立版：<a href="/verification/index.html" target="_blank" rel="noopener">verification/index.html</a></p>
       </article>
     </section>
+    </div>
   </main>
 
   <footer class="footer">

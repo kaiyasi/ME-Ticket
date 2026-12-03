@@ -33,19 +33,21 @@
     </div>
   </header>
 
-  <main id="main" class="wrap">
-    <section class="console-head" aria-labelledby="consoleTitle">
-      <p class="kicker" id="netLine">ME Network 測試網</p>
-      <h1 id="consoleTitle">活動管理</h1>
-      <p class="lede">開獎、揭曉盲盒、指派驗票人員、入場驗票與活動結算。每個動作都是主辦方帳號自己送出的鏈上交易，平台的轉送服務無法代為操作。</p>
-      <div class="event-picker">
-        <label class="field">活動合約地址
-          <input id="eventAddr" type="text" spellcheck="false" />
-        </label>
-        <button id="loadBtn" type="button" class="btn ghost">讀取</button>
+  <main id="main">
+    <section class="console-hero" aria-labelledby="consoleTitle">
+      <div class="wrap">
+        <p class="kicker" id="netLine">ME Network 測試網</p>
+        <h1 id="consoleTitle">活動管理</h1>
+        <p class="lede">開獎、揭曉盲盒、指派驗票人員、入場驗票與活動結算。每個動作都是主辦方帳號自己送出的鏈上交易，平台的轉送服務無法代為操作。</p>
+        <div class="event-picker">
+          <label class="field">活動合約地址
+            <input id="eventAddr" type="text" spellcheck="false" />
+          </label>
+          <button id="loadBtn" type="button" class="btn ghost on-dark">讀取</button>
+        </div>
       </div>
     </section>
-
+    <div class="wrap">
     <dl class="metrics" aria-label="活動數據">
       <div class="metric m-blue"><dt>登記人數</dt><dd id="mRegistrants">—</dd><small>一個 ME ID 一筆</small></div>
       <div class="metric m-red"><dt>已領票</dt><dd id="mMinted">—</dd><small id="mMintedOf">總票數 —</small></div>
@@ -54,6 +56,15 @@
       <div class="metric"><dt>合約餘額</dt><dd id="mBalance">—</dd><small>MEC</small></div>
     </dl>
     <div class="status-row" id="statusRow" aria-label="活動狀態"></div>
+    <div class="console-layout">
+      <nav class="console-nav" aria-label="後台段落">
+        <a href="#ph-draw" class="n-draw">開獎</a>
+        <a href="#ph-sale" class="n-sale">售票</a>
+        <a href="#ph-door" class="n-door">入場</a>
+        <a href="#ph-close" class="n-close">結算</a>
+        <a href="#ph-log">操作紀錄</a>
+      </nav>
+      <div class="console-main">
 
     <section class="phase" aria-labelledby="ph-draw">
       <h2 class="phase-title" id="ph-draw">開獎 <small>登記截止後由主辦方執行，只能一次</small></h2>
@@ -166,6 +177,9 @@
       <h2 class="phase-title" id="ph-log">操作紀錄</h2>
       <pre class="log" id="log">尚無操作。</pre>
     </section>
+      </div>
+    </div>
+    </div>
   </main>
 
   <footer class="footer">

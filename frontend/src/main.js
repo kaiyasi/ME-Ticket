@@ -188,6 +188,7 @@ if (loginStepBtn) loginStepBtn.addEventListener('click', doLogin);
 // 1 login (meId) -> 2 register (registered) -> 3 draw (drawn)
 // -> 4 claim (claimed, winners only) -> 5 entry (checkedIn).
 function updateFlow() {
+  queueMicrotask(renderTicketVisual);
   const done = { 1: !!state.meId, 2: state.registered, 3: state.drawn, 4: state.claimed, 5: state.checkedIn };
   const summaries = {
     1: state.meId ? `已完成：已用 ME ID ${state.meId} 登入。` : '',
@@ -197,7 +198,7 @@ function updateFlow() {
     5: state.checkedIn ? '已完成：已入場，票翻成金色收藏版了。' : '',
   };
   const stepperEl = document.getElementById('stepper');
-  if (stepperEl) stepperEl.style.setProperty('--flow', `${(Object.values(done).filter(Boolean).length / 5) * 100}%`);
+  if (stepperEl) stepperEl.style.setProperty('--flow', String(Math.min(4, Object.values(done).filter(Boolean).length) / 4));
   // Current step = first step not yet done (step 4 is unreachable for
   // waitlisted users, so it stays locked with its waitlist note).
   let current = 1;
@@ -237,6 +238,30 @@ function updateFlow() {
     }
   }
 }
+function showPage(page) {
+  document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('active', b.dataset.page === page));
+  document.querySelectorAll('.page').forEach((p) => p.classList.toggle('active', p.id === `page-${page}`));
+}
+document.querySelectorAll('[data-jump]').forEach((b) => b.addEventListener('click', () => {
+  showPage(b.dataset.jump);
+  $('stepper').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}));
+
+// The ticket figure on "my tickets" mirrors the flow state.
+function renderTicketVisual() {
+  if (!$('tvHolder')) return;
+  $('tvHolder').textContent = state.meId ?? '—';
+  $('tvKind').textContent = state.blindBox ? '盲盒票' : '一般票';
+  $('tvBundle').textContent = bundleName(state.bundle);
+  const st = state.checkedIn ? '收藏版' : state.returned ? '已退票' : state.transferred ? '已轉讓' : state.claimed ? '已領票'
+    : state.drawn ? (state.winner ? '待領票' : `候補 ${state.waitlistPosition}`) : state.registered ? '等待開獎' : '尚未登記';
+  $('tvStatus').textContent = st;
+  const t = $('ticketVisual');
+  t.classList.toggle('is-gold', state.checkedIn);
+  t.classList.toggle('is-blind', state.blindBox && !state.checkedIn);
+  t.classList.toggle('is-void', state.returned || state.transferred);
+}
+
 // Stepper click jumps to the tab that step lives on.
 document.querySelectorAll('#stepper li').forEach((li) => {
   li.addEventListener('click', () => {
@@ -638,6 +663,7 @@ $('returnBtn').addEventListener('click', async () => {
     return;
   }
   state.returned = true;
+  renderTicketVisual();
   $('transferResult').textContent = '已退回官方票池，按票面價退款，候補第一名自動遞補。';
   $('transferBtn').disabled = true;
   $('returnBtn').disabled = true;
