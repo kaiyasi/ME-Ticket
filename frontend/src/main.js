@@ -7,7 +7,9 @@
 // simulated local state so the full flow can still be walked through.
 
 import { ethers } from 'ethers';
-import { CONFIG } from './config.js';
+import { CONFIG, CURRENT_EVENT } from './config.js';
+import { EVENTS, dateLabel } from './events.js';
+import { nftTicket, enableTilt } from './nftTicket.js';
 import { TICKET_ABI } from './abi.js';
 import { verifyDraw, DEMO_VERIFICATION } from './verify.js';
 import { createRelayerClient } from './relayer.js';
@@ -251,18 +253,26 @@ document.querySelectorAll('[data-jump]').forEach((b) => b.addEventListener('clic
 }));
 
 // The ticket figure on "my tickets" mirrors the flow state.
+function ticketState() {
+  if (state.returned || state.transferred) return 'void';
+  if (state.checkedIn) return 'collectible';
+  if (state.blindBox && !state.blindRevealed) return 'blind';
+  return 'pass';
+}
+function myTicketProps() {
+  const st = ticketState();
+  return {
+    state: st, title: CURRENT_EVENT.title, image: CURRENT_EVENT.image, date: dateLabel(CURRENT_EVENT.date),
+    venue: `${CURRENT_EVENT.city} · ${CURRENT_EVENT.venue}`, holder: state.meId, tokenId: state.tokenId ?? (state.claimed ? 1 : null),
+    total: CONFIG.totalTickets, kind: state.blindBox ? '盲盒票' : '一般票', bundle: bundleName(state.bundle),
+    checkedInAt: state.checkedIn ? new Date().toLocaleDateString('zh-TW') : '', voidText: state.returned ? 'RETURNED' : 'TRANSFERRED',
+  };
+}
 function renderTicketVisual() {
-  if (!$('tvHolder')) return;
-  $('tvHolder').textContent = state.meId ?? '—';
-  $('tvKind').textContent = state.blindBox ? '盲盒票' : '一般票';
-  $('tvBundle').textContent = bundleName(state.bundle);
-  const st = state.checkedIn ? '收藏版' : state.returned ? '已退票' : state.transferred ? '已轉讓' : state.claimed ? '已領票'
-    : state.drawn ? (state.winner ? '待領票' : `候補 ${state.waitlistPosition}`) : state.registered ? '等待開獎' : '尚未登記';
-  $('tvStatus').textContent = st;
-  const t = $('ticketVisual');
-  t.classList.toggle('is-gold', state.checkedIn);
-  t.classList.toggle('is-blind', state.blindBox && !state.checkedIn);
-  t.classList.toggle('is-void', state.returned || state.transferred);
+  const slot = $('ticketVisual');
+  if (!slot) return;
+  slot.innerHTML = nftTicket(myTicketProps());
+  enableTilt(slot);
 }
 
 // Stepper click jumps to the tab that step lives on.
@@ -757,32 +767,17 @@ function artSVG(seedStr) {
 
 function renderWall() {
   const wall = $('wall');
-  wall.innerHTML = '';
-  const tiles = [
-    { id: 'METICKET #1', label: `我的票${state.registered ? ` · ${bundleName(state.bundle)}` : ''}`, mine: true, blind: state.blindBox },
-    { id: 'METICKET #2', label: '盲盒票（5%）', mine: false, blind: true },
-    { id: 'METICKET #3', label: '同場好友的票', mine: false, blind: false },
-    { id: 'METICKET #4', label: '上次活動的收藏', mine: false, blind: false, collected: true },
-  ];
-  for (const t of tiles) {
-    const div = document.createElement('div');
-    div.className = 'tile';
-    const isGold = (t.mine && state.checkedIn) || t.collected;
-    div.innerHTML = `
-      <div class="art ${isGold ? 'gold' : t.blind ? 'blind' : ''}">
-        ${artSVG(t.id)}
-        <span class="art-label">${isGold ? '金色收藏版' : t.blind ? '盲盒 · 待揭曉' : '動態票券'}</span>
-      </div>
-      <div class="body">
-        <p><strong>${t.id}</strong></p>
-        <p>${t.label}</p>
-        <p>${isGold ? '已入場 · 收藏版' : t.mine && state.claimed ? '已領票 · 未入場' : t.mine ? '尚未領票' : '展示用'}</p>
-      </div>`;
-    wall.appendChild(div);
-  }
+  const cards = [];
+  if (state.claimed) cards.push(nftTicket(myTicketProps()));
+  // Sample of a past event's collectible edition, so the upgrade is visible before your own check-in.
+  const past = EVENTS.find((e) => !e.open);
+  cards.push(nftTicket({ state: 'collectible', title: past.title, image: past.image, date: dateLabel(past.date),
+    venue: `${past.city} · ${past.venue}`, holder: '範例', tokenId: 12, total: 40, kind: '一般票', checkedInAt: past.date.slice(0, 10) }));
+  wall.innerHTML = cards.join('');
+  enableTilt(wall);
   const badges = $('badges');
   if (state.checkedIn) {
-    badges.innerHTML = '<span class="badge">首次入場</span><span class="badge">入場徽章 +1（下次抽籤機率微調累積）</span><span class="badge locked">連續參加 ×2（未解鎖）</span>';
+    badges.innerHTML = '<span class="badge">首次入場</span><span class="badge">抽籤權重 +1%</span><span class="badge locked">連續參加 2 場（未解鎖）</span>';
   }
 }
 renderWall();
