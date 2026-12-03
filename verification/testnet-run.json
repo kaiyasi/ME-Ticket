@@ -1,0 +1,332 @@
+{
+  "chainId": "400",
+  "contract": "0x7ff26697e51FA4DFb716cd9F7f7283110c6c17a2",
+  "organizer": "0x0B0645350Fb5E713Cac934306E720a02b20D2345",
+  "fans": [
+    "0x8748E46194158211a818674B7b0c91b8D5972aDA",
+    "0x0659844466212C42B32ecda8b75c2Ce21f377260",
+    "0x1758141Df2015B4272fcE5AB6889FA16010D5907",
+    "0x663e6D867986d7E75e7828220e3B8E6d00d41095"
+  ],
+  "seedText": "ME Live 2026 testnet seed",
+  "totalTickets": 20,
+  "price": "0.01",
+  "blindBoxPrice": "0.005",
+  "registrants": 25,
+  "winners": 20,
+  "waitlist": 5,
+  "verification": "MATCH",
+  "royalty": "0.0005",
+  "promotedWaitlist1": true,
+  "checkInURI": {
+    "before": "ipfs://meticket/dynamic/3",
+    "after": "ipfs://meticket/collectible/3"
+  },
+  "noShowWeight": {
+    "before": "10000",
+    "after": "9500"
+  },
+  "contractBalanceEnd": "0.0",
+  "steps": [
+    {
+      "step": "deploy test event",
+      "tx": "0xcbd3f67ff4b9d9e8c15d258b3507a6601add40a21e84c7b7526c36269a757c42",
+      "block": 5646802,
+      "contract": "0x7ff26697e51FA4DFb716cd9F7f7283110c6c17a2"
+    },
+    {
+      "step": "register G1 (4)",
+      "tx": "0x0a3ffcfbc163f278b88aaeda7d615a0bafff469846a5ef330ba9ef003983ebb0",
+      "block": 5646804,
+      "gasUsed": "799228"
+    },
+    {
+      "step": "register G2 (2)",
+      "tx": "0x268b391a3393ae24294e3f6c77cc0a3d5f8253de6f9e9f5af086280eecd49120",
+      "block": 5646805,
+      "gasUsed": "430182"
+    },
+    {
+      "step": "register S1 (1)",
+      "tx": "0x0aef3d90c393d202287fe99c93354f0003fd1ac2f92c287aa9fe8624d702796e",
+      "block": 5646806,
+      "gasUsed": "262380"
+    },
+    {
+      "step": "register S2 (1)",
+      "tx": "0x013767b0c73ee0f049fd6ccda8e68a900d5eaa625c0008d00b8eac21053e4e25",
+      "block": 5646807,
+      "gasUsed": "262380"
+    },
+    {
+      "step": "register S3 (1)",
+      "tx": "0xbc858a8572bca7f3b7f2eb6fe3877e72d92880914990ca87d10ab350e2658fd9",
+      "block": 5646808,
+      "gasUsed": "262380"
+    },
+    {
+      "step": "register S4 (1)",
+      "tx": "0x8788c547cdd6c424396cf40cc9831fce14ddbf69b2be09e7f4b3ebf4e0d31674",
+      "block": 5646809,
+      "gasUsed": "262380"
+    },
+    {
+      "step": "register S5 (1)",
+      "tx": "0xe264b094a50ddfbbb790f700e58f18f175276fe6cd425e99ebd5e6b4f63b813d",
+      "block": 5646810,
+      "gasUsed": "262380"
+    },
+    {
+      "step": "register S6 (1)",
+      "tx": "0x5c3e956eb9a28af70abe89ec9d6f2b64897e25b7d9f8ff2ceee8517c05a776c8",
+      "block": 5646811,
+      "gasUsed": "262380"
+    },
+    {
+      "step": "register S7 (1)",
+      "tx": "0x0fd07e8af21375075f832829babbff3fe1e7c0a6690606e745f9904ef8828d4d",
+      "block": 5646812,
+      "gasUsed": "262368"
+    },
+    {
+      "step": "register S8 (1)",
+      "tx": "0xefe061f6e1770d846436f59814d63d8f3571effef5b2f90b7518a0d5539aa00c",
+      "block": 5646813,
+      "gasUsed": "262380"
+    },
+    {
+      "step": "register S9 (1)",
+      "tx": "0x1303b87cf07ae5e0bb4d40efcfde4d86c4e17fa8d3cc86c8e21378092ef00082",
+      "block": 5646814,
+      "gasUsed": "262380"
+    },
+    {
+      "step": "register S10 (1)",
+      "tx": "0x598e340804ee9a27d6d520e44ab017f83e2a1e278093fa95f8f45a35e0a62b85",
+      "block": 5646815,
+      "gasUsed": "262380"
+    },
+    {
+      "step": "register S11 (1)",
+      "tx": "0xb05e75ddcf7ae9f7db5f6fab4d87d98c06a3dd7fd09af8aecb9f7576f0351cda",
+      "block": 5646816,
+      "gasUsed": "262368"
+    },
+    {
+      "step": "register S12 (1)",
+      "tx": "0xb8a0c9d6f26d672cbf16aaf0b9827261bcf4091c9ee2b0277cfb0443f0fb3c43",
+      "block": 5646817,
+      "gasUsed": "262380"
+    },
+    {
+      "step": "register S13 (1)",
+      "tx": "0x87f090b3fa4acfb8c5d0a78d6f6f314da39ff5524f3f4fffd831bf61208f3c09",
+      "block": 5646818,
+      "gasUsed": "262380"
+    },
+    {
+      "step": "register S14 (1)",
+      "tx": "0x0b3c213e88a5ab79310c9dbaea2a063921b2eede7095c4b3421f1ba65b4419d7",
+      "block": 5646819,
+      "gasUsed": "262380"
+    },
+    {
+      "step": "register S15 (1)",
+      "tx": "0xa2f2b3a28141fdfc9b8e19747f96a752cf8c57a272aa32d55b86d2255372405b",
+      "block": 5646820,
+      "gasUsed": "262380"
+    },
+    {
+      "step": "register S16 (1)",
+      "tx": "0x33a2dc20ddc97f1368a3c1efebf6d10a61598422641a57259e94d93711ddcc31",
+      "block": 5646821,
+      "gasUsed": "262380"
+    },
+    {
+      "step": "register S17 (1)",
+      "tx": "0x1bf0285378e9f4bcb060c88584da2d51a9deb74473d28a80475b15aa5a1ffca3",
+      "block": 5646822,
+      "gasUsed": "262368"
+    },
+    {
+      "step": "register S18 (1)",
+      "tx": "0xc0f194f99d76bb4ec0d2241dc18ec01b730b116c514f745f84016bfee4ae02bc",
+      "block": 5646823,
+      "gasUsed": "262380"
+    },
+    {
+      "step": "register S19 (1)",
+      "tx": "0x8fc300b682f3ca9cede28efbc407cb36eb8434bd0e7a9eaf9d7945bc01d3ac68",
+      "block": 5646824,
+      "gasUsed": "262380"
+    },
+    {
+      "step": "drawWinners",
+      "tx": "0x17e51f94b865cf6fce673d2c2de7c7ea0ea3d9fa6caf81e438ea6e870db665c1",
+      "block": 5646825,
+      "gasUsed": "1643609"
+    },
+    {
+      "step": "claim 0x65a10e52",
+      "tx": "0xffc0696c516bea70b0b13d494e73acc9ecd2546597930a9dfea047d6dde41e5b",
+      "block": 5646826,
+      "gasUsed": "268541"
+    },
+    {
+      "step": "claim 0x085f6d3f",
+      "tx": "0x8d87145d9e89f3de0e2179f58ec63c2861ae8efffdda8dee3eb837bd58c0109b",
+      "block": 5646827,
+      "gasUsed": "217229"
+    },
+    {
+      "step": "claim 0xc5f42eb2",
+      "tx": "0xb0da45165b0be45d2af937ee51a05e4efb99e969435d5392f76349e0b82f0499",
+      "block": 5646828,
+      "gasUsed": "217241"
+    },
+    {
+      "step": "claim 0x38584529",
+      "tx": "0xcf2623d3e6782e21b427e452d9417be0c2c5aa7e69c652a90152e6bfab9ef3c7",
+      "block": 5646829,
+      "gasUsed": "217241"
+    },
+    {
+      "step": "claim 0xe091307b",
+      "tx": "0xab79f0bbc421ab3c7ddde571f6b9adc8b068a30992cfa3b4e3485991baf3a623",
+      "block": 5646830,
+      "gasUsed": "234341"
+    },
+    {
+      "step": "claim 0x69cd520a",
+      "tx": "0x839233cbac74054f66da44d2295e3e4e9c5f827cacd44c238a64a040e2d4cabd",
+      "block": 5646831,
+      "gasUsed": "217229"
+    },
+    {
+      "step": "claim 0xc35ab131",
+      "tx": "0xe9d58b72942228ba2d0e019252145b863729f6aca00c88f0cbbaf09d413e7fb1",
+      "block": 5646832,
+      "gasUsed": "234341"
+    },
+    {
+      "step": "claim 0xa6183f60",
+      "tx": "0xd7f0136732ac3a3084a556706689ae44a5629e20f5e67fabb9107c89ebc4b88e",
+      "block": 5646833,
+      "gasUsed": "217241"
+    },
+    {
+      "step": "claim 0x40a34d65",
+      "tx": "0x5996acc9e761ca0d032af7700baf42c9851a40f0ce60b877ad19a54416e81467",
+      "block": 5646834,
+      "gasUsed": "217241"
+    },
+    {
+      "step": "claim 0x1f496800",
+      "tx": "0x938a08191a81710394980c9c7eb82c3ae9e50bbee26a9f53355f6bfff02d4beb",
+      "block": 5646835,
+      "gasUsed": "217360"
+    },
+    {
+      "step": "claim 0x0afab89f",
+      "tx": "0xc21a55bafe43945954a2bc2733754b9766b1a938f7d7887cbbd21f03b7bec21b",
+      "block": 5646836,
+      "gasUsed": "234472"
+    },
+    {
+      "step": "claim 0x17a7a471",
+      "tx": "0xb7d578a644063d72a49df142a6c3bac8cf31b31bdf6fd2dad31ee2fa5b2f6909",
+      "block": 5646837,
+      "gasUsed": "217372"
+    },
+    {
+      "step": "claim 0x83cc08cf",
+      "tx": "0x7b64816042e31fa9f9707a8804a026789a6430b26320c206204bd31ed411ecb2",
+      "block": 5646838,
+      "gasUsed": "217372"
+    },
+    {
+      "step": "claim 0xfef5f3fe",
+      "tx": "0x13acc62d92fc33af302609a3aa94af026c3804829ddad8c9001609122e3e5942",
+      "block": 5646839,
+      "gasUsed": "217372"
+    },
+    {
+      "step": "claim 0xb8e09263",
+      "tx": "0xd48200f4ec9e0989a353b78a3c3e27ca325f7eb476f0386795fec912a88421bb",
+      "block": 5646840,
+      "gasUsed": "217372"
+    },
+    {
+      "step": "claim 0xa1be3277",
+      "tx": "0xde40a018efb857b1e8780dd7d46edda246442842aa1d0824c143d50f64b53bb6",
+      "block": 5646841,
+      "gasUsed": "217372"
+    },
+    {
+      "step": "claim 0x965eccae",
+      "tx": "0x1a9580b5e712e0f60af3f4d8604c637ebcc1a5370c1e0feafef3dbf86b66c564",
+      "block": 5646842,
+      "gasUsed": "217372"
+    },
+    {
+      "step": "claim 0xc9e6a385",
+      "tx": "0x91b7bfd33d613fa90fe5617e8a2361b2dcd614a4e2f3df60a47854a078588b35",
+      "block": 5646843,
+      "gasUsed": "217372"
+    },
+    {
+      "step": "claim 0x74e53149",
+      "tx": "0x54fee380c0048be18286ca3b1fe734ea28a1e262969148c510645e4134e9d25c",
+      "block": 5646844,
+      "gasUsed": "217372"
+    },
+    {
+      "step": "claim 0xb8f02120",
+      "tx": "0x32cd807a99f54a82f5797c1f1510d1fb0631d9a081b789adf970db45f78b71fa",
+      "block": 5646845,
+      "gasUsed": "252775"
+    },
+    {
+      "step": "transferTicket (buyer pays face value)",
+      "tx": "0x6e9a22e9f9f4d82f59e878b272387dd8c66225e805b41efcd6ea1fdbfe8c2cad",
+      "block": 5646846,
+      "gasUsed": "178260"
+    },
+    {
+      "step": "returnTicket (refund face value)",
+      "tx": "0x1f443b9028449432815f2a3384983889c60da53da522498e015eaf4b5ed8ce06",
+      "block": 5646847,
+      "gasUsed": "432548"
+    },
+    {
+      "step": "promoted waitlist #1 claims",
+      "tx": "0x695c28ba0d12de198918aadbe9c32311a33b38ae2a8383af3ebb50cc2e92152b",
+      "block": 5646848,
+      "gasUsed": "217372"
+    },
+    {
+      "step": "revealBlindBox",
+      "tx": "0x6cdd0f958c851b5b189ecb2c326cfd5495c8cd53b4be3b594464af44e0f1f818",
+      "block": 5646849,
+      "gasUsed": "165611"
+    },
+    {
+      "step": "checkIn (organizer at the door)",
+      "tx": "0x2507455db7ad1cebcb40e345767cfa34055ac093c49109564748d3b070383d14",
+      "block": 5646850,
+      "gasUsed": "60257"
+    },
+    {
+      "step": "settleNoShows",
+      "tx": "0x82c544c20bd167d73a13d134c97d8154b73e4041e48d39010788289072febad4",
+      "block": 5646851,
+      "gasUsed": "476172"
+    },
+    {
+      "step": "cancelEvent (auto MEC refunds)",
+      "tx": "0x75a2a552e1ff96a6d858eb18613882dbde92b202d54d89335b3d903b5a241211",
+      "block": 5646852,
+      "gasUsed": "780396"
+    }
+  ]
+}

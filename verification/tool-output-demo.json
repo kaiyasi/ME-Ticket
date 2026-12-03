@@ -1,0 +1,34 @@
+{
+  "publishedSeed": "0x68fad6d9b090f5fe4a9f7c1cb0e2f25b9af6b7f11fc31e4b5c095541326790c7",
+  "blockHash": "0x769547c1a46e1a79f11c52d52dcc30fee03d554426dee1855fcdc1e6e81af59b",
+  "drawRandomness": "0x7fb8321737a4d16e2d2157d21b77e04b3b8a761046cb5f5942eb5478170bc768",
+  "totalTickets": 3,
+  "blindBoxCount": 0,
+  "weightedGroupOrder": [
+    "A",
+    "D",
+    "B",
+    "C"
+  ],
+  "weightedGroupIndices": [
+    0,
+    3,
+    1,
+    2
+  ],
+  "winners": [
+    "MEID-ANA",
+    "MEID-BEN",
+    "MEID-CID"
+  ],
+  "waitlist": [
+    "MEID-JAY",
+    "MEID-DAN",
+    "MEID-EVA",
+    "MEID-FAY",
+    "MEID-GUS",
+    "MEID-HAL",
+    "MEID-IDA"
+  ],
+  "blindBoxWinners": []
+}

@@ -1,0 +1,32 @@
+[
+    {
+        "groupId": "A",
+        "members": [
+            "MEID-ANA",
+            "MEID-BEN",
+            "MEID-CID"
+        ]
+    },
+    {
+        "groupId": "B",
+        "members": [
+            "MEID-DAN",
+            "MEID-EVA"
+        ]
+    },
+    {
+        "groupId": "C",
+        "members": [
+            "MEID-FAY",
+            "MEID-GUS",
+            "MEID-HAL",
+            "MEID-IDA"
+        ]
+    },
+    {
+        "groupId": "D",
+        "members": [
+            "MEID-JAY"
+        ]
+    }
+]

@@ -1,0 +1,222 @@
+# ME Ticket
+
+Fair NFT concert ticketing on ME Network. Built for the MetaEarth BEACON
+hackathon (track: Consumer Products and Payments). It works for any size
+of concert, from club and campus shows to arena tours.
+
+A fan proves who they are with **ME Pass + ME ID**. They enter **one
+weighted, publicly recomputable lottery**, pay in **MEC**, and get an
+ERC-721 ticket. The ticket can only change hands at face value, and it
+becomes a collectible at the door. Fans never need an EVM wallet and
+never pay gas.
+
+**Live demo:** <https://ticket.serelix.xyz> (on-chain evidence:
+`verification/EVIDENCE.md`).
+
+**Live on ME Hub testnet** (chainId 400, RPC
+`https://beta-hub-8545.explorer-testnet.me`, explorer
+<https://www.explorer-testnet.me>):
+
+| Contract | Address |
+|---|---|
+| `MeTicketRegistry`: shared weights and door staff | `0xDBaA9ec3764F40304497a5F2b0309Fbcd0E29abD` |
+| `MeRelay`: ERC-2771 trusted forwarder | `0x7cdb23E58B6EAF7Bc03bA1D92035D6Fc93f9565a` |
+| `TicketNFT`: ME Live 2026 demo event (100 tickets, bundles on) | `0x9b12C806bC57ba640d5052Dd569F8c31595C65e3` |
+
+## Architecture
+
+```
+ Fan (ME Pass only)                       Organizer / door staff (own keys)
+   │ 1. signs the request (ADR-036)          │ draw, reveal, cancel, settle,
+   │ 2. pays MEC by bank send in ME Pass      │ check-in at the door
+   ▼                                          │
+ backend/ relayer ───────────────┐            │
+   • verifies the ME Pass signature           │
+   • ME ID KYC API: DID active, level ≥ event minimum
+   • confirms the MEC payment on chain (single use)
+   • ME ID = keccak256("me-did:" + DID)  → one person, one ID
+   │ relay(target, fanWallet, call)           │
+   ▼                                          ▼
+ MeRelay (ERC-2771) ──────────────▶ TicketNFT (one per event) ◀──▶ MeTicketRegistry
+   only approved relayers             _msgSender() = fan            weights carry over
+                                      organizer calls never         between events,
+                                      relayed (_checkOwner)         door staff per event,
+                                                                    shared draw rule
+```
+
+- **Why a relayer?** The ME tech team confirmed that the ME Pass browser
+  extension has no `window.ethereum` / EIP-1193. So the fan signs in ME
+  Pass, and the platform sends the EVM transaction. This also matches
+  the plan's "no wallet to learn, gas paid by the organizer".
+- **Whose is the ticket?** It is minted to the EVM address of the fan's
+  own ME Pass key. On ME Network the `me1…` address is the bech32 form of
+  that same address, so the fan owns the ticket and does not hold it
+  through the platform.
+- **What the relayer cannot do:**
+  - It cannot act as the organizer: `_checkOwner` ignores relayed callers.
+  - It cannot send to unknown contracts: it relays only to events listed in `MeTicketRegistry.isEvent`.
+  - It cannot reuse a fan request: each signed request names its chain, contract and action, expires in 5 minutes, and works once.
+
+## Contracts (`contracts/`)
+
+### `TicketNFT.sol`: one per event
+
+- **Registration:** individual or group (2–4 people, drawn together),
+  48-hour window. One ME ID per registration; a duplicate is rejected.
+  The contract stores only the ME ID hash. Commitment and bundle
+  variants share one code path.
+- **Weighted single draw:** `drawWinners()`. The randomness is
+  `keccak256(publishedSeed, blockhash)` and can be recomputed with
+  `computeRandomness`. Each group's key is `r × 10000 / avgWeight`, and
+  the smallest key draws first. A higher weight moves a group forward but
+  never guarantees a ticket. The order is stored (`getDrawOrder`), and
+  the waitlist is derived from it.
+- **Claim:** pay in MEC, lazy mint, 24-hour window. An expired claim
+  promotes the next waitlisted person.
+- **Transfer (anti-scalping):** the buyer calls `transferTicket` and pays
+  face value. 5% goes to the organizer and 95% to the seller.
+  - A ticket can be transferred **once**.
+  - After a transfer it **cannot be returned for 24 hours** (cooldown).
+  - **Plain ERC-721 `transferFrom` is blocked.** A ticket can only move by mint, burn or `transferTicket`.
+- **Return:** `returnTicket` refunds face value. Waitlist #1 is promoted
+  and inherits the seat's blind-box status.
+- **Door check-in:** `checkIn(tokenId, meId)` can be called **only by the
+  organizer or door staff** the organizer appointed. Staff compare the
+  holder's ME Pass with the ticket's ME ID. The NFT flips to the
+  collectible edition, and **attendance adds +1% weight** (capped at
+  15000) for the next event.
+- **No-show:** −5%, no floor (`settleNoShows`).
+- **Blind box:** about 5% of seats, cheaper, revealed after general sale
+  sells out (`revealBlindBox`).
+- **Bundles:** the organizer can turn on ticket + transport, lodging or
+  food packages. The add-on is paid in MEC and refunded in full on
+  return or cancel. Bundles never affect the draw.
+- **Cancellation:** `cancelEvent()` refunds every ticket in MEC
+  automatically.
+- **Organizer selector:** 8 options, all off by default (the locked
+  rules). The demo turns bundles on.
+
+### `MeTicketRegistry.sol`: deployed once, shared by all events
+
+- **Weights:** stored in basis points; base is 10000.
+
+  | Event | Change |
+  |---|---|
+  | Miss | +2% |
+  | Attendance | +1% |
+  | Win | reset to base |
+  | No-show | −5%, no floor |
+
+  Bonuses are capped at 15000. Only authorised event contracts can write
+  weights. Anyone can read them, and every change is logged in
+  `WeightChanged`.
+- **Draw rule:** `weightedOrder` is a pure function. Every event uses
+  the same rule, and the off-chain tool reproduces it.
+- **Door staff:** `setStaff(event, staff, allowed)` is called by that
+  event's organizer.
+- **Forwarder:** `forwarder` points to the trusted `MeRelay`. Each event
+  reads it once, when it is deployed.
+
+### `MeRelay.sol`: trusted forwarder
+
+`relay(target, user, data)` can be called only by approved relayer keys.
+It appends the fan's address (ERC-2771), forwards any MEC sent with the
+call, and logs each relay in `Relayed`.
+
+## Backend relayer (`backend/`)
+
+| File | Role |
+|---|---|
+| `src/adr036.js` | ADR-036 signature check. It handles ME Network keys (eth_secp256k1: keccak address and digest) and classic Cosmos keys. |
+| `src/kyc.js` | ME ID lookup `GET /metaearth/kyc/DID?address=`. Uses `kycLevel`; `hasMeId` alone is not enough. |
+| `src/identity.js` | Signed request → verified identity. Checks domain, expiry, single-use nonce, active DID, KYC level and address match. |
+| `src/payments.js` | Fan's MEC `MsgSend` to the treasury, checked on chain. Amount must be ≥ the price, and each payment is used once (1 MEC = 1e8 umec = 1e18 wei). |
+| `src/relay.js` | Turns each action into exactly one contract call. The fan's ME ID and wallet always come from the verified identity. |
+| `src/server.js` | HTTP API: `POST /api/whoami`, `POST /api/relay`, `GET /health`. |
+
+To run it:
+
+```bash
+cd backend && npm install
+ME_RELAYER_KEY=… ME_RELAY_ADDRESS=… ME_REGISTRY_ADDRESS=… ME_TREASURY_ADDRESS=me1… npm start
+```
+
+On 2026-12-03 a real testnet ME ID was checked end to end: the KYC API
+returned `KYC_LEVEL_TWO`, and the relayed registration went through
+(`backend/scripts-live-check.mjs`).
+
+## Verification tool
+
+Anyone can recompute a draw from the published seed, the draw blockhash
+and the pre-draw weights:
+
+- CLI: `verification/verify-draw.js --weights`.
+- Page: `verification/index.html` has a weights box.
+- Frontend: `frontend/src/verify.js`.
+
+Weights that are not listed count as 10000. The tool reproduces the
+on-chain draw exactly, locally and on the testnet; see
+`verification/testnet-run.json`.
+
+## Tests
+
+```bash
+npm install && npx hardhat test          # 42 contract tests
+cd backend && npm install && npm test    # 8 backend tests
+```
+
+Coverage:
+
+- Locked rules.
+- E2E at 1,000 registrants: draw ≈ 21.2M gas, well inside ME Network's
+  300M per-transaction cap.
+- Organizer selector.
+- Bundles.
+- Weighted draw, and weights carried across events.
+- Relay: fans who never sign an EVM transaction; organizer actions that
+  cannot be relayed; the transfer lock.
+- Door staff, the attendance bonus and the transfer cooldown.
+- Relayer end to end: ME Pass signature → relayer → MeRelay → ticket.
+
+The full on-chain flow also runs on the testnet:
+
+```bash
+ME_DEPLOYER_KEY=… npx hardhat run scripts/testnet-e2e.js --network meTestnet
+```
+
+It covers register → draw → verification MATCH → MEC claims → transfer
+with royalty → return and waitlist promotion → blind-box reveal → door
+check-in → no-show → cancellation refunds. The contract balance ends at
+0.
+
+## Build notes
+
+- Solidity 0.8.28 with `evmVersion: "paris"`, because ME Network rejects
+  `PUSH0`. OpenZeppelin is pinned to 5.0.2 for the same reason.
+- `viaIR` is on with optimizer runs 50. TicketNFT is about 24.4 KB, just
+  under the 24,576-byte limit.
+- The ME testnet RPC returns 403 for requests without a `User-Agent`
+  header; `backend/src/provider.js` sets one.
+- Pad the gas limit on `drawWinners`. The node's estimate once came back
+  short.
+- Keys are never committed. Deploy and relayer keys are read from
+  environment variables. The local test keys live in
+  `~/.config/me-ticket/` with mode 0600.
+
+## Known limits / next steps
+
+- **ME Pass signing API:** the ME Pass extension's method for signing
+  arbitrary messages is not documented publicly. Until it is, the live
+  demo signs with a browser wallet (`frontend/src/browserWallet.js`): the
+  fan pastes the recovery phrase or key of their ME Pass account, which
+  derives the same `me1…` address and ME ID. The key is held only in the
+  tab's memory and is for testnet accounts only. The signature format is
+  the ADR-036 one the backend verifies, so switching to ME Pass changes
+  one function and nothing in the backend.
+- **Group registration:** the leader registers the group, and each member
+  must already have verified their ME ID with the platform. Members do
+  not yet co-sign.
+- **Relayer storage:** single-use records (nonces, payments) live in SQLite
+  (`node:sqlite`, built in) with an atomic insert. Several relayer
+  processes on one host can share the file. Running across several hosts
+  needs a network database behind the same `PersistentSet` interface.

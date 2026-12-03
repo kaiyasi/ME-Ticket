@@ -1,0 +1,132 @@
+[
+  {
+    "groupId": "G1",
+    "members": [
+      "T-G1-A",
+      "T-G1-B",
+      "T-G1-C",
+      "T-G1-D"
+    ]
+  },
+  {
+    "groupId": "G2",
+    "members": [
+      "T-G2-A",
+      "T-G2-B"
+    ]
+  },
+  {
+    "groupId": "S1",
+    "members": [
+      "T-S01"
+    ]
+  },
+  {
+    "groupId": "S2",
+    "members": [
+      "T-S02"
+    ]
+  },
+  {
+    "groupId": "S3",
+    "members": [
+      "T-S03"
+    ]
+  },
+  {
+    "groupId": "S4",
+    "members": [
+      "T-S04"
+    ]
+  },
+  {
+    "groupId": "S5",
+    "members": [
+      "T-S05"
+    ]
+  },
+  {
+    "groupId": "S6",
+    "members": [
+      "T-S06"
+    ]
+  },
+  {
+    "groupId": "S7",
+    "members": [
+      "T-S07"
+    ]
+  },
+  {
+    "groupId": "S8",
+    "members": [
+      "T-S08"
+    ]
+  },
+  {
+    "groupId": "S9",
+    "members": [
+      "T-S09"
+    ]
+  },
+  {
+    "groupId": "S10",
+    "members": [
+      "T-S10"
+    ]
+  },
+  {
+    "groupId": "S11",
+    "members": [
+      "T-S11"
+    ]
+  },
+  {
+    "groupId": "S12",
+    "members": [
+      "T-S12"
+    ]
+  },
+  {
+    "groupId": "S13",
+    "members": [
+      "T-S13"
+    ]
+  },
+  {
+    "groupId": "S14",
+    "members": [
+      "T-S14"
+    ]
+  },
+  {
+    "groupId": "S15",
+    "members": [
+      "T-S15"
+    ]
+  },
+  {
+    "groupId": "S16",
+    "members": [
+      "T-S16"
+    ]
+  },
+  {
+    "groupId": "S17",
+    "members": [
+      "T-S17"
+    ]
+  },
+  {
+    "groupId": "S18",
+    "members": [
+      "T-S18"
+    ]
+  },
+  {
+    "groupId": "S19",
+    "members": [
+      "T-S19"
+    ]
+  }
+]
