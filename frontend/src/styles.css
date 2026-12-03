@@ -841,3 +841,24 @@ h1, h2, h3, .sec-title, .page-title, .hero h1, .slide-copy h2, .buy-head h2, .nf
 .nft-collectible .nft-attended { color: var(--accent-text); }
 .nft-traits li { border-radius: var(--radius); }
 .avatar { box-shadow: none; }
+
+/* ---------- Background rhythm (user: too plain) ----------
+   真冬／立夏 seasonal art as a full-bleed band behind the top feature;
+   one tinted block for the on-sale list; dark footer to close the page. */
+:root { --band: url('/images/bg/bg-winter.webp'); --tint: #f6e3e0; }
+:root[data-theme='dark'] { --band: url('/images/bg/bg-summer.webp'); --tint: #16303a; }
+.app-home .carousel, .app-profile .profile-main::before { position: relative; }
+.app-home main::before, .app-fan main::before, .app-profile main::before {
+  content: ''; position: absolute; left: 0; right: 0; top: 4rem; height: 34rem; z-index: -1;
+  background: var(--band) center top / cover no-repeat; border-bottom: var(--bw) solid var(--line);
+}
+.app-profile main::before { height: 16rem; }
+.app-home .carousel { padding: 2rem 0; margin-top: 0; }
+.app-home .home-section:first-of-type, #openTitle { }
+.app-home section[aria-labelledby='openTitle'] {
+  background: var(--tint); border-radius: 2rem 0; padding: 2rem; margin: 2rem 0 1rem;
+}
+.app-home section[aria-labelledby='openTitle'] .sec-title { color: var(--accent-text); }
+.footer { background: var(--ink); color: var(--paper); border-top: 0; margin-top: 3rem; }
+.footer a { color: var(--paper); }
+.footer p { color: var(--paper); opacity: .85; }
