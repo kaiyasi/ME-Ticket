@@ -39,7 +39,13 @@ export const CONFIG = {
   testnet: {
     rpcUrl: 'https://beta-hub-8545.explorer-testnet.me',
     chainId: 400,
-    contractAddress: '0x9b12C806bC57ba640d5052Dd569F8c31595C65e3', // ME Live 2026 demo event
+    contractAddress: '0x9b12C806bC57ba640d5052Dd569F8c31595C65e3', // ME Live 2026 demo event (default; event.html?e=0x… overrides)
+    // Event contracts listed on the home page: real testnet deployments only.
+    events: [
+      { address: '0x9b12C806bC57ba640d5052Dd569F8c31595C65e3', title: 'ME Live 2026', image: '/images/hero-live-v1.webp', featured: true },
+      { address: '0x0e9e64f03c661E0a0a19B7B04E4375Ea07A87593', title: '網頁流程測試場', image: '/images/edition-general-v1.webp' },
+      { address: '0x7ff26697e51FA4DFb716cd9F7f7283110c6c17a2', title: '完整流程測試場', image: '/images/edition-collectible-v1.webp' },
+    ],
     registryAddress: '0xDBaA9ec3764F40304497a5F2b0309Fbcd0E29abD', // shared weights + door staff
     relayAddress: '0x7cdb23E58B6EAF7Bc03bA1D92035D6Fc93f9565a', // MeRelay (ERC-2771)
     relayerUrl: globalThis.location?.origin ?? '', // same-origin: the preview host proxies /api to backend/
@@ -52,3 +58,13 @@ export const CONFIG = {
   // ME Hub testnet). Not a key, never used as one.
   testAddress: 'me1dvlwggzc8kgm5ltttq68pxjdu23sju6upj2g57',
 };
+
+// The event page follows ?e=<contract>; everything else reads CONFIG.testnet.contractAddress.
+{
+  const e = new URLSearchParams(globalThis.location?.search ?? '').get('e');
+  if (e && /^0x[0-9a-fA-F]{40}$/.test(e)) {
+    CONFIG.testnet.contractAddress = e;
+    const known = CONFIG.testnet.events.find((x) => x.address.toLowerCase() === e.toLowerCase());
+    CONFIG.eventName = known?.title ?? '活動';
+  }
+}

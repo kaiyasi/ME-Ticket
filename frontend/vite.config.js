@@ -7,7 +7,8 @@ export default defineConfig({
   build: {
     rollupOptions: {
       input: {
-        fan: resolve(import.meta.dirname, 'index.html'),
+        home: resolve(import.meta.dirname, 'index.html'),
+        fan: resolve(import.meta.dirname, 'event.html'),
         organizer: resolve(import.meta.dirname, 'organizer.html'),
       },
     },

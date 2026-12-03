@@ -18,11 +18,13 @@ function renderBundles(ticketMec) {
 
 let deadline = 0;
 let drawn = false;
+let cancelled = false;
 function tick() {
   const now = Date.now() / 1000;
   const left = deadline - now;
   if (!deadline) return;
-  if (left > 0) {
+  if (cancelled) { $('cdLabel').textContent = '活動已取消'; $('cdValue').textContent = '已領票者已自動退款'; setState('已取消', ''); return; }
+  if (left > 0 && !drawn) {
     const d = Math.floor(left / 86400), h = Math.floor((left % 86400) / 3600), m = Math.floor((left % 3600) / 60), s = Math.floor(left % 60);
     $('cdLabel').textContent = '距離登記截止';
     $('cdValue').innerHTML = `${d ? `<b>${d}</b>天 ` : ''}<b>${String(h).padStart(2, '0')}</b>時 <b>${String(m).padStart(2, '0')}</b>分 <b>${String(s).padStart(2, '0')}</b>秒`;
@@ -40,8 +42,10 @@ function setState(text, cls) {
 }
 
 async function load() {
-  $('evName').textContent = CONFIG.eventName;
-  $('buyTitle').textContent = CONFIG.eventName;
+  const meta = CONFIG.testnet.events.find((x) => x.address.toLowerCase() === addr.toLowerCase());
+  for (const id of ['evName', 'buyTitle', 'eventTitle', 'crumbName']) $(id).textContent = CONFIG.eventName;
+  document.title = `${CONFIG.eventName} — ME Ticket`;
+  if (meta?.image) $('eventHero').style.setProperty('--hero-img', `url('${meta.image}')`);
   renderBundles(CONFIG.ticketPriceMec);
   const link = $('evContract');
   link.textContent = `${addr.slice(0, 8)}…${addr.slice(-6)}`;
@@ -53,18 +57,25 @@ async function load() {
       ? new ethers.JsonRpcProvider(CONFIG.testnet.rpcUrl, CONFIG.testnet.chainId, { staticNetwork: true })
       : new ethers.JsonRpcProvider(CONFIG.localRpcUrl, undefined, { staticNetwork: true });
     const t = new ethers.Contract(addr, TICKET_ABI, provider);
+    const cancelledP = t.cancelled();
     const [dl, isDrawn, total, general, blind, price, blindPrice, regs, minted] = await Promise.all([
       t.registrationDeadline(), t.drawn(), t.totalTickets(), t.generalTickets(), t.blindBoxCount(),
       t.ticketPrice(), t.blindBoxPrice(), t.registrantCount(), t.mintedCount(),
     ]);
     deadline = Number(dl);
     drawn = isDrawn;
+    cancelled = await cancelledP;
     const p = ethers.formatEther(price), bp = ethers.formatEther(blindPrice);
     $('tierGenPrice').textContent = p; $('buyGenPrice').textContent = p;
     $('tierBlindPrice').textContent = bp; $('buyBlindPrice').textContent = bp;
     $('tierGenQty').textContent = general.toString();
     $('tierBlindQty').textContent = blind.toString();
     $('buyTotal').textContent = total.toString();
+    $('fTotal').textContent = total.toString();
+    $('fPrice').textContent = p;
+    $('fBlind').textContent = blind.toString();
+    $('fBlindPrice').textContent = bp;
+    $('fDeadline').innerHTML = `${new Date(deadline * 1000).toLocaleDateString('zh-TW')} <small>${new Date(deadline * 1000).toLocaleTimeString('zh-TW', { hour12: false, hour: '2-digit', minute: '2-digit' })}</small>`;
     $('buyRegs').textContent = `${Number(regs).toLocaleString()} 人`;
     $('buyMinted').textContent = `${minted} 張`;
     $('tlDeadline').textContent = new Date(deadline * 1000).toLocaleString('zh-TW', { hour12: false });
