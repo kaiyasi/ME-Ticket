@@ -3,7 +3,7 @@
 export const EVENTS = [
   { slug: 'me-live-2026', category: 'concert', title: 'ME Live 2026', artist: 'ME Live 群星', date: '2027-01-23T19:30', venue: '臺北小巨蛋', city: '臺北', address: '0x9b12C806bC57ba640d5052Dd569F8c31595C65e3', featured: true },
   { slug: 'summer-solstice', category: 'concert', title: '夏至 演唱會', artist: '林初夏', date: '2027-02-20T19:30', venue: '臺中洲際棒球場', city: '臺中', address: '0x7dF00FA9418b1712cbccAf35A669423255F42Be3', featured: true },
-  { slug: 'beian-spring', category: 'campus', title: '北岸大學 冬季音樂祭', artist: '北岸大學學生會', date: '2027-01-09T18:00', venue: '北岸大學 中央草坪', city: '新北', address: '0x5A4a10bfbAc79FbAfc68AaEA84769ea6e48c949F', featured: true },
+  { slug: 'beian-spring', category: 'campus', title: '北岸大學 春季音樂祭', artist: '北岸大學學生會', date: '2027-03-20T18:00', venue: '北岸大學 中央草坪', city: '新北', address: '0x5A4a10bfbAc79FbAfc68AaEA84769ea6e48c949F', featured: true },
   { slug: 'tidal-echo', category: 'concert', title: '潮汐回聲 巡迴演唱會', artist: '霧港樂團', date: '2026-11-14T19:30', venue: '高雄巨蛋', city: '高雄', price: '0.03' },
   { slug: 'insomnia-daylight', category: 'concert', title: '白晝失眠 LIVE', artist: '白晝失眠', date: '2026-10-24T19:00', venue: 'Legacy Taipei', city: '臺北', price: '0.02' },
   { slug: 'neon-kite', category: 'concert', title: 'NEON KITE Asia Tour', artist: '霓虹風箏', date: '2026-09-26T20:00', venue: 'Zepp New Taipei', city: '新北', price: '0.03' },
