@@ -61,10 +61,10 @@ async function post(path, body, baseUrl) {
  * @param {string} o.signer      fan's me1… address
  * @param {Function} o.signArbitrary  (signer, text) => {pubkey, signature}
  * @param {string} [o.baseUrl]   relayer URL (CONFIG.testnet.relayerUrl)
+ * @param {string} [o.contract]  event contract (defaults to CONFIG.testnet.contractAddress)
  */
-export function createRelayerClient({ signer, signArbitrary, baseUrl = CONFIG.testnet.relayerUrl }) {
+export function createRelayerClient({ signer, signArbitrary, baseUrl = CONFIG.testnet.relayerUrl || globalThis.location?.origin, contract = CONFIG.testnet.contractAddress }) {
   if (!baseUrl) throw new Error('relayer URL not configured (CONFIG.testnet.relayerUrl)');
-  const contract = CONFIG.testnet.contractAddress;
   async function signed(action, args) {
     const payload = buildPayload({ contract, action, args });
     const { pubkey, signature } = await signArbitrary(signer, payload);

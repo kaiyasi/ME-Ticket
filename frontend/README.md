@@ -7,6 +7,14 @@ reminders and refund status visible at a glance.
 
 **No deployment has been done. Local only.**
 
+## Stack
+
+Next.js 16 (App Router, static export) + React 19 + TypeScript, Tailwind CSS 4,
+`motion` for animation, React `<ViewTransition>` for page and key-visual morphs.
+Routes: `/`, `/events/<slug>/`, `/profile/`, `/organizer/`. The old
+`event.html?e=<slug>`, `profile.html` and `organizer.html` URLs redirect.
+Chain and relayer helpers stay plain JS in `src/*.js` (the backend tests import them).
+
 ## Pages (single app, three views)
 
 1. **活動與登記** — ME Live 2026, 100 tickets, 1,000 registrants (demo).
@@ -52,9 +60,10 @@ npx hardhat run scripts/deploy.js --network localhost
 
 # Terminal 2 — frontend (from frontend/)
 npm install
-npm run dev      # http://127.0.0.1:5173
-npm run build    # production build into dist/
-npm run preview  # serve the built output on http://127.0.0.1:5173
+npm run dev        # Next.js dev server, http://127.0.0.1:5173 (/api proxied to the relayer on :8787)
+npm run build      # static export into out/
+npm start          # serve out/ on http://127.0.0.1:5173
+npm run typecheck
 ```
 
 The ABI in `src/abi.js` is copied from

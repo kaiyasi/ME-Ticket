@@ -1,0 +1,268 @@
+@import "tailwindcss";
+
+/* ME Ticket — "出票" design tokens. Read DESIGN.md before changing these. */
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+:root {
+  color-scheme: light;
+  --paper: #eceef2;
+  --stock: #fbfbfd;
+  --sunk: #e2e5eb;
+  --ink: #15182a;
+  --muted: #565b70;
+  --rule: #d2d5de;
+  --rule-strong: #15182a;
+  --control: #8b90a6;
+
+  --pink: #e0115f;
+  --pink-hover: #bb0b4e;
+  --on-pink: #ffffff;
+  --pink-text: #b30c4b;
+  --pink-soft: #fde2ec;
+  --blue: #2f4bd6;
+  --on-blue: #ffffff;
+  --blue-text: #2439b3;
+  --blue-soft: #e2e7fc;
+  --yellow: #ffd23f;
+  --on-yellow: #15182a;
+  --ok: #12784a;
+  --bad: #b30c4b;
+  --focus: #2f4bd6;
+  --band: #2f4bd6;
+  --band-ink: #ffffff;
+  --footer: #15182a;
+  --footer-ink: #e6e8f0;
+
+  --d-quick: 140ms;
+  --d-fast: 240ms;
+  --d-med: 360ms;
+  --d-slow: 520ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-snap: cubic-bezier(0.3, 1.45, 0.5, 1);
+
+  --head: 4.25rem;
+  --notch: 12px;
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #0f1220;
+  --stock: #191d30;
+  --sunk: #232842;
+  --ink: #edeff6;
+  --muted: #a4a9be;
+  --rule: #2e3350;
+  --rule-strong: #edeff6;
+  --control: #6f7592;
+  --pink: #ff4f8e;
+  --pink-hover: #ff7aaa;
+  --on-pink: #15182a;
+  --pink-text: #ff7aaa;
+  --pink-soft: #3a1830;
+  --blue: #8da0ff;
+  --on-blue: #0f1220;
+  --blue-text: #aab8ff;
+  --blue-soft: #222b5c;
+  --ok: #5fd39a;
+  --bad: #ff7aaa;
+  --focus: #aab8ff;
+  --band: #2439b3;
+  --footer: #090b15;
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-stock: var(--stock);
+  --color-sunk: var(--sunk);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-rule: var(--rule);
+  --color-rule-strong: var(--rule-strong);
+  --color-pink: var(--pink);
+  --color-pink-text: var(--pink-text);
+  --color-pink-soft: var(--pink-soft);
+  --color-on-pink: var(--on-pink);
+  --color-blue: var(--blue);
+  --color-blue-text: var(--blue-text);
+  --color-blue-soft: var(--blue-soft);
+  --color-on-blue: var(--on-blue);
+  --color-yellow: var(--yellow);
+  --color-on-yellow: var(--on-yellow);
+  --color-ok: var(--ok);
+  --color-bad: var(--bad);
+  --color-band: var(--band);
+  --color-band-ink: var(--band-ink);
+  --font-sans: var(--font-noto), "Noto Sans TC", system-ui, sans-serif;
+  --font-wide: var(--font-archivo), var(--font-noto), system-ui, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --radius-ticket: 14px;
+  --radius-ctl: 8px;
+  --radius-stamp: 4px;
+  --container-page: 76rem;
+}
+
+/* ---------- base ---------- */
+@layer base {
+  html { background: var(--paper); scrollbar-gutter: stable; overflow-x: clip; scroll-padding-top: calc(var(--head) + 1rem); }
+  body {
+    background: var(--paper); color: var(--ink);
+    font-family: var(--font-sans); font-size: 1rem; line-height: 1.7;
+    font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; overflow-x: clip;
+  }
+  h1, h2, h3, h4 { font-weight: 900; line-height: 1.2; text-wrap: balance; }
+  a { color: inherit; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+  ::selection { background: var(--yellow); color: var(--on-yellow); }
+  code { font-family: var(--font-mono); font-size: .86em; overflow-wrap: anywhere; }
+}
+
+/* ---------- printed type ---------- */
+@utility wide {
+  font-family: var(--font-wide);
+  font-stretch: 125%;
+  font-weight: 900;
+  letter-spacing: -0.015em;
+  font-variant-numeric: tabular-nums;
+}
+@utility link {
+  color: var(--blue-text);
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+  &:hover { color: var(--ink); }
+}
+/* Underline that draws from the left: titles inside links. */
+@utility link-draw {
+  background: linear-gradient(currentColor, currentColor) 0 100% / 0 2px no-repeat;
+  transition: background-size var(--d-fast) var(--ease-out);
+}
+
+/* ---------- ticket stock ---------- */
+@utility ticket {
+  background: var(--stock);
+  border-radius: var(--radius-ticket);
+}
+/* Notches on the left and right edges at height --cut (horizontal perforation). */
+@utility notch-y {
+  -webkit-mask:
+    radial-gradient(circle var(--notch) at 0 var(--cut), #0000 98%, #000) 0 0 / 51% 100% no-repeat,
+    radial-gradient(circle var(--notch) at 100% var(--cut), #0000 98%, #000) 100% 0 / 51% 100% no-repeat;
+  mask:
+    radial-gradient(circle var(--notch) at 0 var(--cut), #0000 98%, #000) 0 0 / 51% 100% no-repeat,
+    radial-gradient(circle var(--notch) at 100% var(--cut), #0000 98%, #000) 100% 0 / 51% 100% no-repeat;
+}
+/* Notches on the top and bottom edges at --cut from the left (vertical perforation). */
+@utility notch-x {
+  -webkit-mask:
+    radial-gradient(circle var(--notch) at var(--cut) 0, #0000 98%, #000) 0 0 / 100% 51% no-repeat,
+    radial-gradient(circle var(--notch) at var(--cut) 100%, #0000 98%, #000) 0 100% / 100% 51% no-repeat;
+  mask:
+    radial-gradient(circle var(--notch) at var(--cut) 0, #0000 98%, #000) 0 0 / 100% 51% no-repeat,
+    radial-gradient(circle var(--notch) at var(--cut) 100%, #0000 98%, #000) 0 100% / 100% 51% no-repeat;
+}
+@utility perf-t { border-top: 2px dashed var(--rule); }
+@utility perf-l { border-left: 2px dashed var(--rule); }
+
+/* ---------- controls ---------- */
+@layer components {
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: .45rem;
+    height: 2.75rem; padding: 0 1.15rem; border-radius: var(--radius-ctl);
+    font-weight: 700; font-size: .95rem; line-height: 1; white-space: nowrap; cursor: pointer; text-decoration: none;
+    background: var(--pink); color: var(--on-pink); border: 2px solid var(--pink);
+    transition: background-color var(--d-quick), border-color var(--d-quick), color var(--d-quick), transform var(--d-quick) var(--ease-out);
+  }
+  .btn:hover:not(:disabled) { background: var(--pink-hover); border-color: var(--pink-hover); }
+  .btn:active:not(:disabled) { transform: translateY(1px) scale(.985); }
+  .btn:disabled { opacity: .4; cursor: not-allowed; }
+  .btn-ghost { background: transparent; color: var(--ink); border-color: var(--rule-strong); }
+  .btn-ghost:hover:not(:disabled) { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+  .btn-quiet { background: transparent; color: var(--ink); border-color: transparent; padding: 0 .6rem; }
+  .btn-quiet:hover:not(:disabled) { background: var(--sunk); border-color: var(--sunk); }
+  .btn-danger { background: transparent; color: var(--bad); border-color: var(--bad); }
+  .btn-danger:hover:not(:disabled) { background: var(--bad); color: var(--on-pink); border-color: var(--bad); }
+  .btn-on-band { background: var(--band-ink); color: var(--band); border-color: var(--band-ink); }
+  .btn-on-band:hover:not(:disabled) { background: transparent; color: var(--band-ink); border-color: var(--band-ink); }
+  .btn-lg { height: 3.25rem; padding: 0 1.5rem; font-size: 1.02rem; }
+  .btn-sm { height: 2.25rem; padding: 0 .85rem; font-size: .88rem; }
+  .btn-block { width: 100%; }
+
+  .field { display: grid; gap: .4rem; font-weight: 700; font-size: .88rem; line-height: 1.4; }
+  .field > small { font-weight: 400; color: var(--muted); }
+  .input {
+    width: 100%; font: 400 1rem/1.5 var(--font-sans); color: var(--ink);
+    background: var(--stock); border: 1.5px solid var(--control); border-radius: var(--radius-ctl);
+    padding: .62rem .85rem; transition: border-color var(--d-quick);
+  }
+  .input:hover { border-color: var(--ink); }
+  .input:focus { outline: 2px solid var(--focus); outline-offset: 1px; border-color: var(--ink); }
+  textarea.input { font-family: var(--font-mono); font-size: .88rem; resize: vertical; }
+
+  /* Rubber stamp: the only status marker. */
+  .stamp {
+    display: inline-flex; align-items: center; gap: .3rem; flex: none;
+    padding: .22rem .5rem .2rem; border: 2px solid currentColor; border-radius: var(--radius-stamp);
+    font-weight: 900; font-size: .78rem; line-height: 1.2; letter-spacing: .04em; white-space: nowrap;
+    color: var(--muted);
+  }
+  .stamp-pink { color: var(--pink-text); }
+  .stamp-blue { color: var(--blue-text); }
+  .stamp-ok { color: var(--ok); }
+  .stamp-solid { background: var(--yellow); color: var(--on-yellow); border-color: var(--on-yellow); }
+  .stamp-lg { font-size: 1.05rem; padding: .35rem .7rem; border-width: 3px; }
+  .stamp-ink {
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='60'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.2 1.7'/%3E%3C/filter%3E%3Crect width='120' height='60' filter='url(%23n)'/%3E%3C/svg%3E");
+            mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='60'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.2 1.7'/%3E%3C/filter%3E%3Crect width='120' height='60' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  /* Printed field on a ticket: tiny label over a value. */
+  .tfield dt { font-size: .74rem; line-height: 1.3; color: var(--muted); }
+  .tfield dd { margin: .15rem 0 0; font-weight: 700; }
+
+  .result { font-size: .93rem; line-height: 1.6; overflow-wrap: anywhere; }
+  .result-ok { color: var(--ok); }
+  .result-bad { color: var(--bad); }
+}
+
+/* Links whose title draws an underline on hover. */
+a:hover .link-draw, a:focus-visible .link-draw { background-size: 100% 2px; }
+
+/* Header gains its ink rule once the page scrolls (scroll-driven, no JS). */
+@keyframes header-rule { to { border-bottom-color: var(--rule-strong); } }
+.site-header { border-bottom: 2px solid transparent; }
+@supports (animation-timeline: scroll()) {
+  .site-header { animation: header-rule linear both; animation-timeline: scroll(); animation-range: 0 64px; }
+}
+@supports not (animation-timeline: scroll()) {
+  .site-header { border-bottom-color: var(--rule); }
+}
+
+/* ---------- view transitions (route changes) ---------- */
+::view-transition { pointer-events: none; }
+::view-transition-group(site-header) { animation: none; z-index: 100; }
+::view-transition-old(site-header) { display: none; }
+::view-transition-new(site-header) { animation: none; }
+
+::view-transition-group(.kv) { animation-duration: 460ms; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
+::view-transition-image-pair(.kv) { animation-name: kv-blur; }
+@keyframes kv-blur { 35% { filter: blur(2px); } }
+
+::view-transition-old(.nav-forward) { --slide: -48px; animation: 140ms ease-in both vt-fade reverse, 380ms var(--ease-out) both vt-slide reverse; }
+::view-transition-new(.nav-forward) { --slide: 48px; animation: 220ms ease-out 120ms both vt-fade, 380ms var(--ease-out) both vt-slide; }
+::view-transition-old(.nav-back) { --slide: 48px; animation: 140ms ease-in both vt-fade reverse, 380ms var(--ease-out) both vt-slide reverse; }
+::view-transition-new(.nav-back) { --slide: -48px; animation: 220ms ease-out 120ms both vt-fade, 380ms var(--ease-out) both vt-slide; }
+::view-transition-old(.page) { animation: 140ms ease-in both vt-fade reverse; }
+::view-transition-new(.page) { animation: 260ms var(--ease-out) 100ms both vt-rise; }
+@keyframes vt-fade { from { opacity: 0; } }
+@keyframes vt-slide { from { translate: var(--slide) 0; } }
+@keyframes vt-rise { from { opacity: 0; translate: 0 10px; } }
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(*), ::view-transition-new(*), ::view-transition-group(*) { animation-duration: 0s !important; animation-delay: 0s !important; }
+  *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; }
+}
+
+/* Theme switch: the new theme spreads from the toggle in a circle. */
+@keyframes theme-reveal { from { clip-path: circle(0 at var(--tx) var(--ty)); } to { clip-path: circle(150vmax at var(--tx) var(--ty)); } }
+html.theme-switching::view-transition-old(root) { animation: none; }
+html.theme-switching::view-transition-new(root) { animation: theme-reveal 560ms cubic-bezier(.4, 0, .2, 1); }
