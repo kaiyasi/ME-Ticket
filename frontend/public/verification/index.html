@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ME Ticket — Draw Verification Tool</title>
+<style>
+  /* Editorial magazine / liner-notes theme, same as the main app.
+     Light: warm paper, ticket red as MAIN accent. Dark (blog dark mode,
+     confirmed 2026-12-03): near-black with a blue hint, bright sky/cyan
+     blue #58B9D9 as the MAIN accent — red is NOT the dark accent. */
+  :root { color-scheme: light;
+    --bg: #f6f1e8; --card: #fdfcf7; --ink: #1a1a1a; --muted: #6b6b66;
+    --line: #d8d4c8; --line-strong: #1a1a1a; --accent: #db493d; --teal: #2f7f8a; --teal-soft: #7fa8b0;
+    --note-bg: #eae9e3; --note-line: #1a1a1a; --rose: #b08073; --sage: #7e8a73; --wood: #8a6b4f;
+    --refuse-bg: #fbe9e6; --refuse-line: #db493d; --result-bg: #eae9e3;
+    --match: #2f7f8a; --mismatch: #db493d; }
+  :root[data-theme="dark"] { color-scheme: dark;
+    --bg: #0c1216; --card: #1a1d20; --ink: #f2f1ed; --muted: #7a8286;
+    --line: #2a2f33; --line-strong: #3d4449; --accent: #58b9d9; --teal: #58b9d9; --teal-soft: #4ea1be;
+    --note-bg: #202326; --note-line: #2a2f33; --rose: #c08d80; --sage: #9db38f; --wood: #a9805b;
+    --refuse-bg: #122a33; --refuse-line: #58b9d9; --result-bg: #202326;
+    --match: #58b9d9; --mismatch: #7cd0e8; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; max-width: 1120px; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; color: var(--ink); background: var(--bg); }
+  #themeToggle { float: right; padding: .45rem .8rem; border-radius: 2px; border: 1px solid var(--line-strong); background: transparent; color: var(--ink); cursor: pointer; font-weight: 700; font-family: ui-monospace, Menlo, Consolas, monospace; text-transform: uppercase; letter-spacing: .14em; font-size: .78rem; }
+  h1 { font-size: 2.1rem; font-weight: 800; text-transform: uppercase; letter-spacing: -.01em; line-height: 1.15; border-top: 2px solid var(--accent); padding-top: 1rem; }
+  label { display: block; margin-top: 1rem; font-weight: 600; }
+  input[type="text"], input[type="number"], textarea { width: 100%; box-sizing: border-box; padding: .5rem; margin-top: .25rem; font: inherit; }
+  textarea { min-height: 110px; font-family: ui-monospace, monospace; font-size: .9rem; }
+  .row { display: flex; gap: .75rem; flex-wrap: wrap; margin-top: 1rem; }
+  button { padding: .6rem 1.2rem; font: inherit; cursor: pointer; }
+  .note { background: var(--note-bg); border: 1px solid var(--note-line); padding: .75rem 1rem; margin-top: 1rem; }
+  .refuse { background: var(--refuse-bg); border: 1px solid var(--refuse-line); padding: .75rem 1rem; margin-top: 1rem; }
+  .result { background: var(--result-bg); border: 1px solid var(--line); padding: 1rem; margin-top: 1rem; white-space: pre-wrap; font-family: ui-monospace, monospace; font-size: .9rem; }
+  .match { color: var(--match); font-weight: 700; }
+  .mismatch { color: var(--mismatch); font-weight: 700; }
+  .hint { color: var(--muted); font-size: .9rem; font-weight: 400; }
+  input[type="text"], input[type="number"], textarea { background: var(--card); color: var(--ink); border: 1px solid var(--line-strong); border-radius: 2px; }
+  button { background: transparent; color: var(--ink); border: 1px solid var(--line-strong); border-radius: 2px; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; font-size: .9rem; }
+  button:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+  :root[data-theme="dark"] button:hover { color: #0c1216; } /* dark ink on bright-blue hover */
+  fieldset { margin-top: 1rem; }
+</style>
+<script>
+  // Theme: same saved choice / system preference as the main app.
+  (function () {
+    try {
+      var saved = localStorage.getItem('me-ticket-theme');
+      var theme = saved || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', theme);
+    } catch (e) { document.documentElement.setAttribute('data-theme', 'light'); }
+  })();
+</script>
+</head>
+<body>
+<button id="themeToggle" type="button" aria-pressed="false">深色</button>
+<h1>ME Ticket — Draw Verification Tool</h1>
+<p>Recompute a draw from the published seed and the draw block's blockhash, and check it against the on-chain result. Anyone can verify the draw — no wallet, no private key, no server needed.</p>
+
+<div class="note">
+  <strong>This tool verifies the default locked-rule draw only:</strong>
+  single draw, single pool, no guarantee, no commitment.
+  Weighting (miss +2% / win resets to base / no-show −5% with no floor) does
+  <strong>not</strong> change this draw — it affects future draws only.
+  If any organizer selector option that changes the draw is enabled
+  (multi-round draw, 80/20 split, guarantee, commitment draw), the draw is
+  <strong>not verifiable by this tool</strong> and it will refuse to claim a match.
+</div>
+
+<label>Published seed
+  <span class="hint">— plain text (e.g. <code>ME Live 2026 seed</code>) or a 0x bytes32 hex</span>
+  <input type="text" id="seed" value="ME Live 2026 seed">
+</label>
+
+<label>Blockhash of the draw block
+  <span class="hint">— blockhash(block.number − 1) of the block the drawWinners() transaction was mined in; get it from the testnet explorer</span>
+  <input type="text" id="blockhash" placeholder="0x... (64 hex chars)">
+</label>
+
+<label>Total tickets
+  <input type="number" id="tickets" value="3" min="1">
+</label>
+
+<label>Registrants — one group per line, members comma-separated
+  <span class="hint">— optional group label before a colon, e.g. <code>A: MEID-ANA, MEID-BEN</code>. Line order = registration order. Groups are drawn together and never split.</span>
+  <textarea id="registrants" placeholder="A: MEID-ANA, MEID-BEN, MEID-CID&#10;B: MEID-DAN, MEID-EVA"></textarea>
+</label>
+
+<label>Weights before the draw (optional) — one <code>label: bps</code> per line
+  <span class="hint">— each ME ID's weight in MeTicketRegistry just before the draw (read <code>weightOf</code> at the block before the draw). Missing = 10000 (base).</span>
+  <textarea id="weights" placeholder="MEID-ANA: 10200&#10;MEID-JAY: 9500"></textarea>
+</label>
+
+<fieldset>
+  <legend>Organizer selector options that change the draw (default: all off)</legend>
+  <label><input type="checkbox" id="opt-multiRoundDraw"> multi-round draw</label>
+  <label><input type="checkbox" id="opt-split8020"> 80/20 split</label>
+  <label><input type="checkbox" id="opt-guarantee"> guarantee</label>
+  <label><input type="checkbox" id="opt-commitmentDraw"> commitment draw</label>
+</fieldset>
+
+<label>On-chain winners (optional) — one per line, label or 0x bytes32 hash
+  <span class="hint">— paste getWinners() from the contract / explorer to get a MATCH / MISMATCH check</span>
+  <textarea id="onchain" placeholder="MEID-DAN&#10;MEID-EVA&#10;..."></textarea>
+</label>
+
+<div class="row">
+  <button id="run">Run verification</button>
+  <button id="demo" type="button">Load demo</button>
+</div>
+
+<div id="output"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.17.0/dist/ethers.umd.min.js"></script>
+<script>
+// ---- Core logic: exact replica of TicketNFT.sol (default locked rules) ----
+// drawRandomness = keccak256(abi.encodePacked(publishedSeed, blockHash))
+// weighted group order = sort groups by key, ascending (ties by index):
+//   r = uint256(keccak256(abi.encodePacked(drawRandomness, uint256 g))) >> 128
+//   avg = sum(max(weight, 1)) / members   key = r * 10000 / avg
+//   (MeTicketRegistry.weightedOrder; higher weight -> earlier, no guarantee)
+// selection = walk ordered groups in order; skip a group if its size is
+//   greater than the remaining tickets; otherwise the whole group wins
+//   together (never split). Everyone else waitlists in weighted group
+//   order. Blind-box = the last totalTickets*5/100 winners.
+function parseSeed(seedInput) {
+  seedInput = (seedInput || "").trim();
+  if (!seedInput) throw new Error("Published seed is required.");
+  if (/^0x[0-9a-fA-F]{64}$/.test(seedInput)) return seedInput.toLowerCase();
+  return ethers.keccak256(ethers.toUtf8Bytes(seedInput));
+}
+function computeRandomness(publishedSeed, blockHash) {
+  if (!/^0x[0-9a-fA-F]{64}$/.test((blockHash || "").trim())) {
+    throw new Error("Blockhash must be a 0x bytes32 hex (64 hex chars).");
+  }
+  return ethers.solidityPackedKeccak256(
+    ["bytes32", "bytes32"],
+    [publishedSeed, blockHash.trim().toLowerCase()]
+  );
+}
+function weightFor(weights, label) {
+  if (!weights) return 10000n;
+  if (weights[label] !== undefined) return BigInt(weights[label]);
+  const id = labelToMeId(label);
+  for (const k of Object.keys(weights)) if (k.toLowerCase() === id) return BigInt(weights[k]);
+  return 10000n;
+}
+function weightedGroupOrder(groups, drawRandomness, weights) {
+  const keyed = groups.map((g, i) => {
+    let sum = 0n;
+    for (const m of g.members) { const w = weightFor(weights, m); sum += w < 1n ? 1n : w; }
+    let avg = sum / BigInt(g.members.length);
+    if (avg === 0n) avg = 1n;
+    const r = BigInt(ethers.solidityPackedKeccak256(["bytes32", "uint256"], [drawRandomness, BigInt(i)])) >> 128n;
+    return (((r * 10000n) / avg) << 32n) | BigInt(i);
+  });
+  keyed.sort((x, y) => (x < y ? -1 : x > y ? 1 : 0));
+  return keyed.map((v) => Number(v & 0xffffffffn));
+}
+function parseWeights(text) {
+  const weights = {};
+  for (const rawLine of String(text || "").split("\n")) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    const colon = line.lastIndexOf(":");
+    if (colon <= 0) throw new Error("Weight line must be 'label: bps': " + line);
+    const bps = line.slice(colon + 1).trim();
+    if (!/^-?\d+$/.test(bps)) throw new Error("Weight must be an integer (bps): " + line);
+    weights[line.slice(0, colon).trim()] = bps;
+  }
+  return Object.keys(weights).length ? weights : null;
+}
+function runDraw(groups, totalTickets, drawRandomness, weights) {
+  const order = weightedGroupOrder(groups, drawRandomness, weights);
+  const groupWon = new Array(groups.length).fill(false);
+  const winners = [];
+  let remaining = totalTickets;
+  for (const g of order) {
+    const members = groups[g].members;
+    if (members.length > remaining) continue; // group never split
+    for (const m of members) winners.push(m);
+    groupWon[g] = true;
+    remaining -= members.length;
+    if (remaining === 0) break;
+  }
+  const waitlist = [];
+  for (const g of order) {
+    if (groupWon[g]) continue;
+    for (const m of groups[g].members) waitlist.push(m);
+  }
+  const blindBoxCount = Math.floor((totalTickets * 5) / 100);
+  const blindBoxWinners =
+    blindBoxCount > 0 && winners.length > 0
+      ? winners.slice(-Math.min(blindBoxCount, winners.length))
+      : [];
+  return { order, winners, waitlist, blindBoxWinners, blindBoxCount };
+}
+function labelToMeId(label) {
+  return ethers.keccak256(ethers.toUtf8Bytes(label));
+}
+function parseRegistrants(text) {
+  const groups = [];
+  for (const rawLine of text.split("\n")) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    let label = "Group " + (groups.length + 1);
+    let rest = line;
+    const colon = line.indexOf(":");
+    if (colon > 0) { label = line.slice(0, colon).trim(); rest = line.slice(colon + 1); }
+    const members = rest.split(",").map((s) => s.trim()).filter(Boolean);
+    if (members.length === 0) throw new Error("A registrant line has no members: " + line);
+    if (members.length > 4) throw new Error("Group " + label + " has " + members.length + " members (max 4).");
+    groups.push({ groupId: label, members });
+  }
+  if (groups.length === 0) throw new Error("Enter at least one registrant group.");
+  return groups;
+}
+
+// ---- UI ----
+const $ = (id) => document.getElementById(id);
+function show(html, cls) {
+  const out = $("output");
+  out.innerHTML = "";
+  const div = document.createElement("div");
+  if (cls) div.className = cls;
+  div.innerHTML = html;
+  out.appendChild(div);
+}
+function esc(s) {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+$("demo").addEventListener("click", () => {
+  $("seed").value = "ME Live 2026 seed";
+  // Blockhash of the block before the demo draw (verified on-chain, local Hardhat).
+  $("blockhash").value = "0x769547c1a46e1a79f11c52d52dcc30fee03d554426dee1855fcdc1e6e81af59b";
+  $("tickets").value = "3";
+  $("registrants").value =
+    "A: MEID-ANA, MEID-BEN, MEID-CID\nB: MEID-DAN, MEID-EVA\nC: MEID-FAY, MEID-GUS, MEID-HAL, MEID-IDA\nD: MEID-JAY";
+  $("onchain").value = "MEID-ANA\nMEID-BEN\nMEID-CID";
+  $("weights").value = "";
+  ["opt-multiRoundDraw", "opt-split8020", "opt-guarantee", "opt-commitmentDraw"]
+    .forEach((id) => { $(id).checked = false; });
+});
+$("run").addEventListener("click", () => {
+  try {
+    if (typeof ethers === "undefined") {
+      throw new Error("ethers.js did not load from the CDN — check your network connection and reload.");
+    }
+    const enabled = ["multiRoundDraw", "split8020", "guarantee", "commitmentDraw"]
+      .filter((f) => $("opt-" + f).checked);
+    if (enabled.length > 0) {
+      show(
+        "<strong>Refusing to verify.</strong> Organizer selector option(s) enabled: " +
+        esc(enabled.join(", ")) +
+        ". This tool only verifies the default locked-rule draw " +
+        "(single draw, single pool, no guarantee, no commitment).",
+        "refuse"
+      );
+      return;
+    }
+    const groups = parseRegistrants($("registrants").value);
+    const tickets = Number($("tickets").value);
+    if (!Number.isInteger(tickets) || tickets <= 0) throw new Error("Total tickets must be a positive integer.");
+    const seed = parseSeed($("seed").value);
+    const drawRandomness = computeRandomness(seed, $("blockhash").value);
+    const result = runDraw(groups, tickets, drawRandomness, parseWeights($("weights").value));
+    const orderLabels = result.order.map((g) => esc(groups[g].groupId)).join(" → ");
+    let html = "publishedSeed:  " + esc(seed) + "\n";
+    html += "blockHash:      " + esc($("blockhash").value.trim()) + "\n";
+    html += "drawRandomness: " + esc(drawRandomness) + "\n";
+    html += "totalTickets:   " + tickets + " (blind-box ~5%: " + result.blindBoxCount + ")\n";
+    html += "weighted order: " + orderLabels + "\n\n";
+    html += "winners (" + result.winners.length + "):\n" + result.winners.map((w) => "  " + esc(w)).join("\n") + "\n\n";
+    html += "waitlist (" + result.waitlist.length + "):\n" + result.waitlist.map((w) => "  " + esc(w)).join("\n") + "\n\n";
+    html += "blind-box winners (" + result.blindBoxWinners.length + "):\n" +
+      (result.blindBoxWinners.length ? result.blindBoxWinners.map((w) => "  " + esc(w) + " (cheaper price)").join("\n") : "  (none)") + "\n";
+    const onchainText = $("onchain").value.trim();
+    if (onchainText) {
+      const expected = onchainText.split("\n").map((s) => s.trim()).filter(Boolean);
+      const entryMatches = (entry, label) =>
+        /^0x[0-9a-fA-F]{64}$/.test(entry)
+          ? entry.toLowerCase() === labelToMeId(label)
+          : entry === label;
+      const ok = expected.length === result.winners.length &&
+        expected.every((e, i) => entryMatches(e, result.winners[i]));
+      html += "\nOn-chain winners check: " +
+        (ok
+          ? '<span class="match">MATCH</span>'
+          : '<span class="mismatch">MISMATCH</span>') +
+        " (" + expected.length + " pasted vs " + result.winners.length + " computed)";
+    }
+    html += "\n\nNote: the order is the weighted lottery (key = r / average weight) using the weights from before the draw; missing weights count as 10000. 80/20 selector is OFF.";
+    show(html, "result");
+  } catch (err) {
+    show("<strong>Error:</strong> " + esc(err.message), "refuse");
+  }
+});
+</script>
+<script>
+  // Theme toggle (light = Mafuyu, dark = Ritsuka), synced with the main app.
+  (function () {
+    var btn = document.getElementById('themeToggle');
+    function sync() {
+      var dark = document.documentElement.getAttribute('data-theme') === 'dark';
+      btn.textContent = dark ? '淺色' : '深色';
+      btn.setAttribute('aria-pressed', String(dark));
+    }
+    sync();
+    btn.addEventListener('click', function () {
+      var next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', next);
+      try { localStorage.setItem('me-ticket-theme', next); } catch (e) {}
+      sync();
+    });
+  })();
+</script>
+</body>
+</html>

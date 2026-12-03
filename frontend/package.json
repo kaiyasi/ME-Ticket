@@ -1,0 +1,1 @@
+{"dependencies":{"ethers":"^6.17.0"},"description":"ME Ticket frontend scaffold — local only, Consumer Products and Payments track, UX-first","devDependencies":{"vite":"^6.0.0"},"name":"me-ticket-frontend","private":true,"scripts":{"build":"vite build","dev":"vite","preview":"vite preview --port 5173 --strictPort"},"type":"module","version":"1.0.0"}
