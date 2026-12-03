@@ -2,7 +2,8 @@
 // counters. Read-only; reads the event contract when one is reachable and
 // falls back to the demo config otherwise.
 import { ethers } from 'ethers';
-import { CONFIG } from './config.js';
+import { CONFIG, CURRENT_EVENT as EV } from './config.js';
+import { dateLabel } from './events.js';
 import { TICKET_ABI } from './abi.js';
 
 const $ = (id) => document.getElementById(id);
@@ -41,11 +42,30 @@ function setState(text, cls) {
   el.className = `buy-state ${cls}`;
 }
 
+function showEnded() {
+  document.body.classList.add('event-ended');
+  $('evContract').textContent = '—';
+  $('evContract').removeAttribute('href');
+  for (const id of ['tierGenPrice', 'buyGenPrice', 'fPrice']) $(id).textContent = EV.price;
+  for (const id of ['tierBlindPrice', 'buyBlindPrice', 'fBlindPrice']) $(id).textContent = String(Number(EV.price) / 2);
+  renderBundles(EV.price);
+  setState('已結束', '');
+  $('cdLabel').textContent = '活動已結束';
+  $('cdValue').textContent = '感謝參與';
+  $('ctaRegister').textContent = '活動已結束';
+  $('fDeadline').textContent = '已截止';
+  for (const id of ['buyRegs', 'buyMinted', 'buyTotal']) $(id).textContent = '—';
+}
+
 async function load() {
-  const meta = CONFIG.testnet.events.find((x) => x.address.toLowerCase() === addr.toLowerCase());
   for (const id of ['evName', 'buyTitle', 'eventTitle', 'crumbName']) $(id).textContent = CONFIG.eventName;
   document.title = `${CONFIG.eventName} — ME Ticket`;
-  if (meta?.image) $('eventHero').style.setProperty('--hero-img', `url('${meta.image}')`);
+  $('eventHero').style.setProperty('--hero-img', `url('${EV.image}')`);
+  const when = dateLabel(EV.date);
+  $('heroDate').textContent = when; $('evDate').textContent = when;
+  $('heroVenue').textContent = `${EV.city} · ${EV.venue}`; $('evVenue').textContent = `${EV.city} · ${EV.venue}`;
+  $('evArtist').textContent = EV.artist;
+  if (!EV.open) { showEnded(); return; }
   renderBundles(CONFIG.ticketPriceMec);
   const link = $('evContract');
   link.textContent = `${addr.slice(0, 8)}…${addr.slice(-6)}`;
@@ -78,16 +98,12 @@ async function load() {
     $('fDeadline').innerHTML = `${new Date(deadline * 1000).toLocaleDateString('zh-TW')} <small>${new Date(deadline * 1000).toLocaleTimeString('zh-TW', { hour12: false, hour: '2-digit', minute: '2-digit' })}</small>`;
     $('buyRegs').textContent = `${Number(regs).toLocaleString()} 人`;
     $('buyMinted').textContent = `${minted} 張`;
-    $('tlDeadline').textContent = new Date(deadline * 1000).toLocaleString('zh-TW', { hour12: false });
-    $('tlDraw').textContent = drawn ? '已開獎' : '登記截止後';
     renderBundles(p);
   } catch {
     // No chain reachable: demo values from config.
     deadline = Date.now() / 1000 + CONFIG.registrationWindowHours * 3600;
     $('buyRegs').textContent = `${CONFIG.demoRegistrants.toLocaleString()} 人（示範）`;
     $('buyMinted').textContent = '0 張';
-    $('tlDeadline').textContent = `開放後 ${CONFIG.registrationWindowHours} 小時`;
-    $('tlDraw').textContent = '登記截止後';
   }
   tick();
   setInterval(tick, 1000);

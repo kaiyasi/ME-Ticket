@@ -27,8 +27,7 @@
       <a class="wordmark" href="/" aria-label="ME Ticket 首頁"><span class="wm-a">ME</span><span class="wm-b">Ticket</span></a>
       <nav class="tabs" aria-label="主要頁面">
         <a href="/" class="tab-link active">所有活動</a>
-        <a href="#how" class="tab-link">購票流程</a>
-        <a href="/organizer.html" class="tab-link">主辦方</a>
+                <a href="/organizer.html" class="tab-link">主辦方</a>
       </nav>
       <div class="topbar-tools">
         <button id="themeToggle" type="button" class="btn ghost" aria-pressed="false">深色</button>
@@ -37,71 +36,34 @@
   </header>
 
   <main id="main">
-    <section class="home-hero" aria-labelledby="homeTitle">
-      <div class="wrap home-hero-inner">
-        <div class="home-copy">
-          <p class="kicker">ME Network 上的實名抽籤售票平台</p>
-          <h1 id="homeTitle">搶票靠運氣，<br />不靠手速和黃牛。</h1>
-          <p class="lede">每一場都用 ME ID 實名登記、鏈上公開抽籤。票只能用票面價轉讓一次，入場後變成你的收藏。</p>
-          <label class="search">
-            <span class="visually-hidden">搜尋活動</span>
-            <input id="searchInput" type="search" placeholder="搜尋活動名稱或合約地址" />
-          </label>
-        </div>
-        <a class="featured" id="featured" href="#">
-          <div class="featured-img" id="featuredImg"></div>
-          <div class="featured-body">
-            <span class="badge" id="featuredState">讀取中</span>
-            <strong id="featuredTitle">—</strong>
-            <span id="featuredMeta">—</span>
-          </div>
-        </a>
-      </div>
+    <section class="carousel" aria-label="精選活動">
+      <div class="slides" id="slides"></div>
+      <div class="dots" id="dots" role="tablist"></div>
     </section>
 
     <div class="wrap">
-      <section class="home-section" aria-labelledby="listTitle">
-        <div class="list-head">
-          <h2 id="listTitle" class="sec-title">所有活動 <small class="muted" id="listCount"></small></h2>
-          <div class="chips" role="group" aria-label="依狀態篩選">
-            <button type="button" class="chip active" data-filter="all">全部</button>
-            <button type="button" class="chip" data-filter="open">登記中</button>
-            <button type="button" class="chip" data-filter="claim">待開獎／領票中</button>
-            <button type="button" class="chip" data-filter="ended">已結束</button>
-          </div>
+      <div class="list-head">
+        <div class="chips" role="group" aria-label="分類">
+          <button type="button" class="chip active" data-filter="all">全部</button>
+          <button type="button" class="chip" data-filter="concert">演唱會</button>
+          <button type="button" class="chip" data-filter="campus">校園</button>
         </div>
-        <div class="event-grid" id="eventGrid"></div>
-        <p class="note" id="emptyNote" hidden>沒有符合條件的活動。</p>
+        <label class="search-sm">
+          <span class="visually-hidden">搜尋活動</span>
+          <input id="searchInput" type="search" placeholder="搜尋活動、演出者、地點" />
+        </label>
+      </div>
+
+      <section class="home-section" aria-labelledby="openTitle">
+        <h2 id="openTitle" class="sec-title">售票中</h2>
+        <div class="event-grid" id="openGrid"></div>
       </section>
 
-      <section class="home-section" id="how" aria-labelledby="howTitle">
-        <h2 id="howTitle" class="sec-title">購票流程</h2>
-        <ol class="how">
-          <li class="h-red"><span>01</span><strong>ME ID 登入</strong><p>用完成 KYC 的 ME ID 登入，不需要 EVM 錢包，也不用付 gas。</p></li>
-          <li class="h-blue"><span>02</span><strong>登記抽籤</strong><p>登記期間內任何時候登記都一樣，可個人或團體。</p></li>
-          <li class="h-red"><span>03</span><strong>公開開獎</strong><p>截止後鏈上一次抽出，任何人都能重算結果。</p></li>
-          <li class="h-blue"><span>04</span><strong>付 MEC 領票</strong><p>中獎後 24 小時內領票，可加購交通、住宿套票。</p></li>
-          <li class="h-gold"><span>05</span><strong>入場收藏</strong><p>出示 ME Pass 驗票，票券變成收藏版，下次權重 +1%。</p></li>
-        </ol>
+      <section class="home-section" aria-labelledby="pastTitle">
+        <h2 id="pastTitle" class="sec-title">已結束</h2>
+        <div class="event-grid past" id="pastGrid"></div>
       </section>
-
-      <section class="home-section promise" aria-labelledby="promiseTitle">
-        <h2 id="promiseTitle" class="sec-title">平台保證</h2>
-        <div class="promise-grid">
-          <div><strong>一人一筆</strong><p>綁定 KYC 後的 ME ID，人頭帳號無法重複登記。</p></div>
-          <div><strong>票面價轉讓</strong><p>合約只允許以票面價轉讓一次，加價轉售在鏈上做不到。</p></div>
-          <div><strong>自動退款</strong><p>主辦方取消活動時，合約自動按票面價退 MEC。</p></div>
-          <div><strong>可驗證抽籤</strong><p>公開種子 + 開獎區塊雜湊，結果誰都能重算。</p></div>
-        </div>
-      </section>
-
-      <section class="home-section org-cta">
-        <div>
-          <h2 class="sec-title">你是主辦方？</h2>
-          <p>在主辦方後台開獎、指派驗票人員、入場驗票與結算收入。</p>
-        </div>
-        <a class="btn btn-lg" href="/organizer.html">進入主辦方後台</a>
-      </section>
+      <p class="note" id="emptyNote" hidden>找不到符合的活動。</p>
     </div>
   </main>
 
