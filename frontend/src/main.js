@@ -89,8 +89,10 @@ document.querySelectorAll('.tabs button').forEach((btn) => {
     document.querySelectorAll('.page').forEach((p) => p.classList.remove('active'));
     btn.classList.add('active');
     $(`page-${btn.dataset.page}`).classList.add('active');
+    document.body.dataset.page = btn.dataset.page;
   });
 });
+document.body.dataset.page = 'event';
 
 // ---------- ME ID login (simulated) ----------
 async function doLiveLogin() {
@@ -241,6 +243,7 @@ function updateFlow() {
 function showPage(page) {
   document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('active', b.dataset.page === page));
   document.querySelectorAll('.page').forEach((p) => p.classList.toggle('active', p.id === `page-${page}`));
+  document.body.dataset.page = page;
 }
 document.querySelectorAll('[data-jump]').forEach((b) => b.addEventListener('click', () => {
   showPage(b.dataset.jump);
@@ -269,6 +272,7 @@ document.querySelectorAll('#stepper li').forEach((li) => {
     document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('active', b.dataset.page === page));
     document.querySelectorAll('.page').forEach((p) => p.classList.remove('active'));
     $(`page-${page}`).classList.add('active');
+    document.body.dataset.page = page;
   });
 });
 updateFlow();
