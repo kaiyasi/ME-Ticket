@@ -1,0 +1,20 @@
+// Runtime configuration. Every value comes from the environment; the
+// defaults are the ME Network testnet endpoints confirmed by the ME tech
+// team (2026-12-03). No secret has a default.
+export const config = {
+  port: Number(process.env.PORT ?? 8787),
+  evmRpc: process.env.ME_EVM_RPC ?? "https://beta-hub-8545.explorer-testnet.me",
+  chainId: Number(process.env.ME_CHAIN_ID ?? 400),
+  cosmosRest: process.env.ME_COSMOS_REST ?? "https://beta-hub-1317.explorer-testnet.me",
+  bech32Prefix: "me",
+  registryAddress: process.env.ME_REGISTRY_ADDRESS ?? "",
+  relayAddress: process.env.ME_RELAY_ADDRESS ?? "",
+  relayerKey: process.env.ME_RELAYER_KEY ?? "", // EVM private key approved on MeRelay
+  // Cosmos address that receives fans' MEC payments (the relayer's own
+  // account, so the MEC it fronts to the contract is replenished).
+  treasuryAddress: process.env.ME_TREASURY_ADDRESS ?? "",
+  // Minimum ME ID level per event contract (lowercased address), default 1.
+  kycMinimum: JSON.parse(process.env.ME_KYC_MINIMUM ?? "{}"),
+  requestTtlSec: 300,
+  dataDir: process.env.ME_DATA_DIR ?? new URL("../data/", import.meta.url).pathname,
+};
