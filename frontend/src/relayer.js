@@ -21,6 +21,7 @@ const ERRORS = {
   bad_payment: '找不到這筆付款，請確認交易已完成。',
   unknown_event: '不是 ME Ticket 的活動。',
   unknown_member: '有團員還沒驗證 ME ID。',
+  upstream: 'ME Network 服務暫時連不上，請稍後再試。',
 };
 
 function randomNonce() {

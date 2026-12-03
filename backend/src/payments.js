@@ -2,6 +2,7 @@
 // platform treasury; the relayer then fronts the same amount to the
 // contract. 1 MEC = 1e8 umec (Cosmos side) = 1e18 wei (EVM side).
 import { AuthError } from "./identity.js";
+import { restFetch } from "./net.js";
 
 export const WEI_PER_UMEC = 10n ** 10n;
 
@@ -9,8 +10,8 @@ export async function verifyPayment({ txHash, from, minWei }, { config, payments
   if (!/^[0-9A-Fa-f]{64}$/.test(txHash ?? "")) throw new AuthError("bad_payment", "payment tx hash required");
   const key = txHash.toUpperCase();
   if (payments.has(key)) throw new AuthError("payment_used", "payment already used");
-  const res = await fetchImpl(`${config.cosmosRest}/cosmos/tx/v1beta1/txs/${key}`,
-    { headers: { accept: "application/json", "user-agent": "me-ticket-relayer" } });
+  const res = await restFetch(`${config.cosmosRest}/cosmos/tx/v1beta1/txs/${key}`,
+    { headers: { accept: "application/json", "user-agent": "me-ticket-relayer" } }, fetchImpl);
   const body = await res.json();
   const txr = body?.tx_response;
   if (!txr || txr.code !== 0) throw new AuthError("bad_payment", "payment tx not found or failed");

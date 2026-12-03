@@ -11,6 +11,7 @@ import { meProvider } from "./provider.js";
 import { config } from "./config.js";
 import { createService } from "./service.js";
 import { AuthError } from "./identity.js";
+import { UpstreamError } from "./net.js";
 
 for (const k of ["relayerKey", "relayAddress", "registryAddress", "treasuryAddress"]) {
   if (!config[k]) { console.error(`missing config: ${k}`); process.exit(1); }
@@ -48,6 +49,7 @@ http.createServer(async (req, res) => {
     send(res, 200, out);
   } catch (e) {
     if (e instanceof AuthError) return send(res, 400, { error: e.code, message: e.message });
+    if (e instanceof UpstreamError) { console.error(e.message); return send(res, 503, { error: "upstream", message: e.message }); }
     console.error(e);
     send(res, 502, { error: "chain_error", message: e.shortMessage ?? "transaction failed" });
   }
