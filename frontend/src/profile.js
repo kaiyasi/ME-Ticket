@@ -164,3 +164,4 @@ function show() {
   loadData(acc);
 }
 show();
+if (location.hash === '#tickets') document.querySelector('.pf-tabs [data-tab="tickets"]')?.click();

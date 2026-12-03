@@ -17,29 +17,12 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant:wght@600;700&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600;700&family=Space+Grotesk:wght@500;700&display=swap" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;800;900&display=swap" />
   <link rel="stylesheet" href="/src/styles.css" />
 </head>
 <body class="app-fan">
   <a class="skip" href="#main">跳到主要內容</a>
-  <header class="topbar">
-    <div class="wrap topbar-inner">
-      <a class="wordmark" href="/" aria-label="ME Ticket 所有活動"><span class="wm-a">ME</span><span class="wm-b">Ticket</span></a>
-      <nav class="tabs" aria-label="主要頁面">
-        <a href="/" class="tab-link">所有活動</a>
-        <button type="button" data-page="event" class="active">活動與登記</button>
-        <button type="button" data-page="tickets">我的票券</button>
-        <button type="button" data-page="collection">收藏</button>
-        <button type="button" data-page="verify">驗證抽籤</button>
-      </nav>
-      <div class="topbar-tools" id="loginArea">
-        <span class="login-state" id="loginState">尚未登入</span>
-        <button id="loginBtn" type="button" class="btn">以 ME ID 登入</button>
-        <button id="themeToggle" type="button" class="icon-btn" aria-pressed="false" aria-label="切換深淺色"></button>
-        <a id="accountBtn" class="account-btn" href="/profile.html">登入</a>
-      </div>
-    </div>
-  </header>
+  <header class="topbar" id="siteHeader"></header>
 
   <main id="main">
     <section class="hero" id="eventHero" aria-labelledby="eventTitle">
@@ -63,6 +46,12 @@
       <p class="mode" id="modeLine">本地示範模式：尚未連到本機 Hardhat 節點時，以模擬資料展示流程。</p>
     </section>
 
+    <nav class="tabs event-pages wrap" aria-label="這場活動">
+      <button type="button" data-page="event" class="active">購票</button>
+      <button type="button" data-page="tickets">我的票券</button>
+      <button type="button" data-page="verify">驗證抽籤</button>
+      <span class="ep-login"><span class="login-state" id="loginState">尚未登入</span><button id="loginBtn" type="button" class="btn ghost">以 ME ID 登入</button></span>
+    </nav>
     <div class="wrap">
     <ol class="stepper" id="stepper" aria-label="使用步驟">
       <li data-step="1" data-page="event" class="current"><span class="step-num">1</span><span class="step-name">登入</span><span class="step-state">進行中</span></li>
@@ -76,12 +65,7 @@
     <section class="page active" id="page-event" aria-labelledby="h-event">
       <div class="event-layout">
       <div class="event-main">
-      <nav class="event-tabs" aria-label="活動頁段落">
-        <a href="#ev-about">活動資訊</a>
-        <a href="#ev-tiers">票種</a>
-                <a href="#ev-register">購票</a>
-        <a href="#ev-notice">購票須知</a>
-              </nav>
+      
 
       <section class="ev-section" id="ev-about" aria-labelledby="h-about">
         <h2 class="sec-title" id="h-about">活動資訊</h2>

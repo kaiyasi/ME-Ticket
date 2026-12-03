@@ -8,8 +8,9 @@ export function nftTicket(o) {
   const no = o.tokenId != null ? String(o.tokenId).padStart(3, '0') : '—';
   const edition = o.total ? `No. ${no} / ${o.total}` : `No. ${no}`;
   const label = { pass: 'NFT 票券', blind: '盲盒 NFT', collectible: '收藏版 NFT', void: 'NFT 票券' }[st];
-  const stamp = st === 'collectible' ? `<div class="nft-stamp"><span>ATTENDED</span><small>${esc(o.checkedInAt ?? '')}</small></div>`
-    : st === 'void' ? `<div class="nft-stamp void"><span>${esc(o.voidText ?? 'VOID')}</span></div>` : '';
+  const voidLabel = o.voidText === 'RETURNED' ? '已退票' : '已轉讓';
+  const stamp = st === 'collectible' ? `<p class="nft-attended">已入場${o.checkedInAt && o.checkedInAt !== '已入場' ? ` · ${esc(o.checkedInAt)}` : ''}</p>`
+    : st === 'void' ? `<p class="nft-attended void">${voidLabel}</p>` : '';
   const traits = st === 'collectible'
     ? ['已入場', '抽籤權重 +1%', o.kind].filter(Boolean)
     : [o.kind, o.bundle && o.bundle !== '只有票' ? o.bundle : null].filter(Boolean);
@@ -19,9 +20,8 @@ export function nftTicket(o) {
         <span class="nft-label">${label}</span>
         <span class="nft-edition">${edition}</span>
         ${st === 'blind' ? '<span class="nft-seal">座位待揭曉</span>' : ''}
-        ${stamp}
       </div>
-      <div class="nft-perf" aria-hidden="true"></div>
+      ${stamp}
       <div class="nft-info">
         <h4>${esc(o.title)}</h4>
         <p class="nft-when">${esc(o.date)}</p>
@@ -32,14 +32,14 @@ export function nftTicket(o) {
           <span class="nft-chain">ERC-721 · ME Network</span>
         </div>
       </div>
-      ${st === 'collectible' ? '<div class="nft-foil" aria-hidden="true"></div>' : ''}
     </div>
   </article>`;
 }
 
 // Pointer tilt + foil follow for collectibles (skipped with reduced motion).
 export function enableTilt(root = document) {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  return; // GIVEN: no cursor effects. Kept as a no-op so callers stay simple.
+  // eslint-disable-next-line no-unreachable
   root.querySelectorAll('.nft-collectible[data-tilt]').forEach((card) => {
     if (card.dataset.tiltOn) return;
     card.dataset.tiltOn = '1';

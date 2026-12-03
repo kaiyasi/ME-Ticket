@@ -17,23 +17,12 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant:wght@600;700&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600;700&family=Space+Grotesk:wght@500;700&display=swap" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;800;900&display=swap" />
   <link rel="stylesheet" href="/src/styles.css" />
 </head>
 <body class="app-profile">
   <a class="skip" href="#main">跳到主要內容</a>
-  <header class="topbar">
-    <div class="wrap topbar-inner">
-      <a class="wordmark" href="/" aria-label="ME Ticket 首頁"><span class="wm-a">ME</span><span class="wm-b">Ticket</span></a>
-      <nav class="tabs" aria-label="主要頁面">
-        <a href="/" class="tab-link">所有活動</a>
-      </nav>
-      <div class="topbar-tools">
-        <button id="themeToggle" type="button" class="icon-btn" aria-pressed="false" aria-label="切換深淺色"></button>
-        <a id="accountBtn" class="account-btn" href="/profile.html">登入</a>
-      </div>
-    </div>
-  </header>
+  <header class="topbar" id="siteHeader"></header>
 
   <main id="main" class="wrap profile-main">
     <section id="loginView" class="login-panel" hidden aria-labelledby="loginTitle">

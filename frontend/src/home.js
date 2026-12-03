@@ -40,9 +40,10 @@ function card(e) {
   </a>`;
 }
 
-let filter = 'all';
+const qs = new URLSearchParams(location.search);
+let filter = ['concert', 'campus'].includes(qs.get('c')) ? qs.get('c') : 'all';
 function render() {
-  const q = $('searchInput').value.trim().toLowerCase();
+  const q = ($('siteQ')?.value ?? '').trim().toLowerCase();
   const list = EVENTS.filter((e) => (filter === 'all' || e.category === filter)
     && (!q || [e.title, e.artist, e.venue, e.city].some((x) => x.toLowerCase().includes(q))));
   const open = list.filter((e) => e.open).sort((a, b) => a.date.localeCompare(b.date));
@@ -58,7 +59,9 @@ document.querySelectorAll('.chip').forEach((c) => c.addEventListener('click', ()
   document.querySelectorAll('.chip').forEach((x) => x.classList.toggle('active', x === c));
   render();
 }));
-$('searchInput').addEventListener('input', render);
+$('siteQ').addEventListener('input', render);
+document.querySelector('.site-search').addEventListener('submit', (e) => e.preventDefault());
+document.querySelectorAll('.chip').forEach((x) => x.classList.toggle('active', x.dataset.filter === filter));
 
 // Carousel of featured events.
 const featured = EVENTS.filter((e) => e.featured);

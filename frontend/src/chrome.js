@@ -46,6 +46,31 @@ export function avatar(addr, size = 32) {
   return `<span class="avatar" style="--a:${angle}deg;width:${size}px;height:${size}px" aria-hidden="true"></span>`;
 }
 
+export function renderHeader() {
+  const el = document.getElementById('siteHeader');
+  if (!el) return;
+  const here = location.pathname;
+  const cat = new URLSearchParams(location.search).get('c');
+  const cur = (cond) => (cond ? ' aria-current="page"' : '');
+  el.innerHTML = `<div class="wrap topbar-inner">
+    <a class="wordmark" href="/" aria-label="ME Ticket 首頁"><span class="wm-a">ME</span><span class="wm-b">Ticket</span></a>
+    <nav class="site-nav" aria-label="主選單">
+      <a href="/?c=concert"${cur(here === '/' && cat === 'concert')}>演唱會</a>
+      <a href="/?c=campus"${cur(here === '/' && cat === 'campus')}>校園</a>
+    </nav>
+    <form class="site-search" action="/" role="search">
+      <label class="visually-hidden" for="siteQ">搜尋活動</label>
+      <input id="siteQ" name="q" type="search" placeholder="搜尋活動、演出者、地點" value="${(new URLSearchParams(location.search).get('q') ?? '').replace(/"/g, '&quot;')}" />
+    </form>
+    <div class="topbar-tools">
+      <a class="nav-link" href="/profile.html#tickets"${cur(here.startsWith('/profile'))}>我的票券</a>
+      <button id="themeToggle" type="button" class="icon-btn" aria-pressed="false" aria-label="切換深淺色"></button>
+      <a id="accountBtn" class="account-btn" href="/profile.html">登入</a>
+    </div>
+  </div>`;
+}
+renderHeader();
+
 export function renderAccountChip() {
   const el = document.getElementById('accountBtn');
   if (!el) return;

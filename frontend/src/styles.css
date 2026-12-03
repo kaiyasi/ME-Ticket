@@ -713,3 +713,131 @@ body[data-page='event'] .stepper, body:not([data-page]) .stepper { display: none
 body { background: var(--paper) url('/images/bg/bg-winter.webp') center top / cover fixed no-repeat; }
 :root[data-theme='dark'] body { background-image: url('/images/bg/bg-summer.webp'); }
 .event-tabs { background: color-mix(in srgb, var(--paper) 88%, transparent); backdrop-filter: blur(6px); }
+
+/* =====================================================================
+   GIVEN 活動版（Camp 取向）收斂層 — overrides everything above.
+   奶油底、無襯線 800 標題、2px 元件邊界、無陰影／漸層／紋理／蒙版。
+   紅藍只在：標頭文字識別（ME 主色／Ticket 對照色）、操作色、收藏版雙色框。
+   ===================================================================== */
+:root {
+  --paper: #f9f5ef; --panel: #ffffff; --ink: #24272e; --muted: #5d6068;
+  --line: #d2ccc4; --line-strong: #24272e; --sunk: #efe9e0;
+  --accent-text: #a52e25; --second-text: #205e73;
+  --display: 'Noto Sans TC', 'Noto Sans CJK TC', system-ui, sans-serif;
+  --ui: var(--display); --body: var(--display);
+  --radius: .5rem; --bw: 2px;
+}
+:root[data-theme='dark'] {
+  --paper: #11151a; --panel: #1c2229; --ink: #ecebe7; --muted: #a5acb2;
+  --line: #414a54; --line-strong: #ecebe7; --sunk: #242c34;
+  --accent-text: #5fb3d4; --second-text: #e0665a;
+}
+body, :root[data-theme='dark'] body { background: var(--paper); background-image: none; }
+*, *::before, *::after { box-shadow: none !important; text-shadow: none !important; }
+h1, h2, h3, .sec-title, .page-title, .hero h1, .slide-copy h2, .buy-head h2, .nft-info h4, .featured-body strong, .tier-price strong, .login-panel h1 {
+  font-family: var(--display); font-weight: 800; letter-spacing: 0; font-style: normal;
+}
+
+/* header */
+.topbar { background: var(--paper); border-bottom: var(--bw) solid var(--line-strong); position: sticky; top: 0; z-index: 20; }
+.topbar-inner { display: flex; align-items: center; gap: 1.5rem; min-height: 4rem; flex-wrap: nowrap; }
+.wordmark { font-family: var(--display); font-weight: 900; gap: .3rem; }
+.wm-a { color: var(--accent-text); font-size: 1.6rem; }
+.wm-b { color: var(--second-text); font-size: 1.2rem; } /* ≤75% of 主名稱 */
+.site-nav { display: flex; gap: .25rem; }
+.site-nav a, .nav-link { font: 700 .95rem/1 var(--ui); color: var(--ink); text-decoration: none; padding: .6rem .7rem; border-radius: var(--radius); white-space: nowrap; }
+.site-nav a:hover, .nav-link:hover { background: var(--sunk); color: var(--ink); }
+.site-nav a[aria-current], .nav-link[aria-current] { color: var(--accent-text); }
+.site-search { flex: 1; max-width: 26rem; margin-left: auto; }
+.site-search input { width: 100%; padding: .6rem .9rem; font: 400 .95rem var(--ui); color: var(--ink); background: var(--panel); border: var(--bw) solid var(--control-border); border-radius: var(--radius); }
+.topbar-tools { display: flex; align-items: center; gap: .5rem; }
+.icon-btn { border: var(--bw) solid var(--line-strong); border-radius: var(--radius); background: var(--panel); }
+.account-btn { border-radius: var(--radius); }
+.account-btn.signed { border: var(--bw) solid var(--line-strong); }
+@media (max-width: 860px) {
+  .topbar-inner { flex-wrap: wrap; gap: .5rem 1rem; padding: .5rem 0; }
+  .site-search { order: 5; flex-basis: 100%; max-width: none; margin: 0; }
+  .topbar-tools { margin-left: auto; }
+  .nav-link { display: none; }
+}
+
+/* event-scoped bar */
+.event-pages { display: flex; align-items: center; gap: .25rem; margin-top: 1.5rem; border-bottom: var(--bw) solid var(--line); }
+.event-pages button { font: 700 .95rem/1 var(--ui); padding: .85rem 1rem; border: 0; background: none; color: var(--muted); border-bottom: 3px solid transparent; margin-bottom: -2px; cursor: pointer; }
+.event-pages button.active { color: var(--ink); border-bottom-color: var(--action); }
+.ep-login { margin-left: auto; display: flex; align-items: center; gap: .6rem; font-size: .85rem; color: var(--muted); }
+
+/* cards, panels, controls: 2px boundaries, small radius */
+.card, .ev-card, .tier, .buy-box, .faq details, .order, .pf-stats, .login-panel, .featured, .metric, .console-nav {
+  border: var(--bw) solid var(--line); border-radius: var(--radius); background: var(--panel);
+}
+.ev-card:hover, .order:hover { transform: none; border-color: var(--line-strong); }
+.buy-box, .login-panel { border-top-width: var(--bw); border-top-color: var(--line); }
+.buy-box { border-color: var(--line-strong); }
+.tier-art { border-bottom: 0; }
+.fact, .facts { border-color: var(--line); }
+.facts { background: var(--panel); border: var(--bw) solid var(--line-strong); border-radius: var(--radius); }
+.fact { border-top: 0 !important; }
+.event-tabs { background: var(--paper); backdrop-filter: none; border-bottom: var(--bw) solid var(--line); }
+.event-tabs a.active, :root[data-theme='dark'] .event-tabs a.active { border-bottom-color: var(--action); color: var(--ink); }
+.pf-tabs button.active, :root[data-theme='dark'] .pf-tabs button.active { border-bottom-color: var(--action); color: var(--ink); }
+.chip { border: var(--bw) solid var(--line-strong); border-radius: var(--radius); }
+.chip.active { background: var(--action); border-color: var(--action); color: var(--on-action); }
+
+/* status badges: neutral by default; action colour only for "can buy now" */
+.badge, .badge.blue, .badge.gray, .badge.collect, .buy-state, .buy-state.blue { background: var(--sunk); color: var(--ink); border: 1px solid var(--line); }
+.badge.red, .buy-state.on { background: var(--action); color: var(--on-action); border-color: var(--action); }
+.ev-img .badge, .ev-img .cat, .slide .badge { border: 0; }
+.ev-img .cat { background: var(--panel); color: var(--ink); }
+.event-grid.past .ev-img { filter: grayscale(1); }
+
+/* image and text kept apart: no tinted overlays on artwork */
+.hero, body[data-page]:not([data-page='event']) .hero {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); align-items: stretch; min-height: 0;
+  background: var(--paper); color: var(--ink); width: min(var(--width), 100% - 2.5rem); margin: 2rem auto 0; gap: 2rem;
+}
+.hero::before { content: none; }
+.hero::after { content: ''; order: 2; aspect-ratio: 16 / 9; border-radius: 2rem 0; background: var(--sunk) var(--hero-img, url('/images/hero-live-v1.webp')) center / cover no-repeat; }
+.hero-copy { width: auto; margin: 0; padding: 1rem 0; display: flex; flex-direction: column; justify-content: center; }
+.hero h1 { font-size: clamp(2.25rem, 1.5rem + 3vw, 4rem); line-height: 1.15; color: var(--ink); margin-bottom: 1rem; }
+.crumbs, .crumbs a { color: var(--muted); }
+.hero-meta { color: var(--ink); font-weight: 700; }
+.hero .btn:not(.ghost), .slide .btn { background: var(--action); border-color: var(--action); color: var(--on-action); }
+.event-strip { margin-top: 1.5rem; }
+@media (max-width: 860px) { .hero { grid-template-columns: 1fr; } .hero::after { order: -1; } }
+
+.carousel { height: auto; background: none; overflow: visible; width: min(var(--width), 100% - 2.5rem); margin: 2rem auto 0; display: grid; }
+.slides { display: grid; }
+.slide { position: relative; grid-area: 1 / 1; display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 2rem; align-items: center; background: none; color: var(--ink); opacity: 0; }
+.slide.on { opacity: 1; }
+.slide::before { content: ''; position: static; inset: auto; aspect-ratio: 16 / 9; border-radius: 2rem 0; background: var(--sunk) var(--img) center / cover no-repeat; }
+.slide-copy { width: auto; padding: 0; }
+.slide-copy p { color: var(--muted); }
+.dots { position: static; transform: none; margin-top: 1rem; justify-content: flex-start; }
+.dots button { background: var(--line); height: 6px; border-radius: 3px; }
+.dots button[aria-selected='true'] { background: var(--action); }
+@media (max-width: 860px) { .slide { grid-template-columns: 1fr; gap: 1rem; } }
+
+/* NFT ticket: flat card; collectible = 紅／藍 對照雙框 + 已入場 line */
+.nft-frame { transform: none; transition: none; border: var(--bw) solid var(--line-strong); border-radius: var(--radius); padding: 0; background: var(--panel); }
+.nft-art::after { content: none; }
+.nft-label, .nft-edition { background: var(--panel); color: var(--ink); backdrop-filter: none; border: 1px solid var(--line-strong); }
+.nft-blind .nft-art { filter: grayscale(.6) brightness(.8); }
+.nft-blind .nft-frame { border-color: var(--line-strong); border-style: dashed; }
+.nft-seal { background: var(--panel); color: var(--ink); border: var(--bw) solid var(--line-strong); }
+.nft-attended { margin: 0; padding: .55rem 1.1rem; font: 800 .9rem/1.2 var(--ui); border-bottom: 1px solid var(--line); }
+.nft-attended.void { color: var(--muted); }
+.nft-collectible .nft-frame { background: var(--panel); border: 4px solid var(--given-red, #db493d); outline: 4px solid var(--given-blue, #2d829e); outline-offset: -10px; padding: 10px; }
+:root[data-theme='dark'] .nft-collectible .nft-frame { border-color: #5fb3d4; outline-color: #e0665a; }
+.nft-collectible .nft-art { border-radius: 0; aspect-ratio: 4 / 3; }
+.nft-collectible .nft-info, .nft-collectible .nft-perf { background: var(--panel); color: var(--ink); }
+.nft-collectible .nft-info { border-radius: 0; }
+.nft-collectible .nft-when { color: var(--accent-text); }
+.nft-collectible .nft-where, .nft-collectible .nft-chain, .nft-collectible .nft-foot small { color: var(--muted); }
+.nft-collectible .nft-foot { border-top-color: var(--line); }
+.nft-collectible .nft-traits li { background: var(--sunk); color: var(--ink); border: 1px solid var(--line); }
+.nft-collectible .nft-traits li:first-child { background: var(--sunk); border-color: var(--line); }
+.nft-collectible .nft-label { background: var(--ink); color: var(--paper); }
+.nft-collectible .nft-attended { color: var(--accent-text); }
+.nft-traits li { border-radius: var(--radius); }
+.avatar { box-shadow: none; }
