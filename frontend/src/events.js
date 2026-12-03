@@ -24,3 +24,10 @@ export function dateLabel(iso) {
   const d = new Date(iso);
   return `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}（${WD[d.getDay()]}）${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
+
+// Printed-stub parts: big "01.23", weekday + time underneath.
+export function dateParts(iso) {
+  const d = new Date(iso);
+  const p = (n) => String(n).padStart(2, '0');
+  return { year: d.getFullYear(), md: `${p(d.getMonth() + 1)}.${p(d.getDate())}`, wd: `週${WD[d.getDay()]}`, time: `${p(d.getHours())}:${p(d.getMinutes())}` };
+}

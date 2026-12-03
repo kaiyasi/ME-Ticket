@@ -42,7 +42,7 @@ export const CONFIG = {
     contractAddress: '0x9b12C806bC57ba640d5052Dd569F8c31595C65e3', // ME Live 2026 demo event (default; event.html?e=0x… overrides)
     registryAddress: '0xDBaA9ec3764F40304497a5F2b0309Fbcd0E29abD', // shared weights + door staff
     relayAddress: '0x7cdb23E58B6EAF7Bc03bA1D92035D6Fc93f9565a', // MeRelay (ERC-2771)
-    relayerUrl: globalThis.location?.origin ?? '', // same-origin: the preview host proxies /api to backend/
+    relayerUrl: globalThis.location?.origin ?? '', // same-origin: the host (or next dev) proxies /api to backend/
     treasuryAddress: 'me1z66jr3jr53k74umptd8ywfcqyrqrm48nn8ltcv', // relayer's account: fans pay MEC here
     kycApi: 'https://beta-hub-1317.explorer-testnet.me/metaearth/kyc/DID',
     explorerUrl: 'https://www.explorer-testnet.me',
@@ -53,8 +53,8 @@ export const CONFIG = {
   testAddress: 'me1dvlwggzc8kgm5ltttq68pxjdu23sju6upj2g57',
 };
 
-// The event page follows ?e=<slug>; everything else reads CONFIG.testnet.contractAddress.
-import { bySlug } from './events.js';
-export const CURRENT_EVENT = bySlug(new URLSearchParams(globalThis.location?.search ?? '').get('e') ?? '') ?? bySlug('me-live-2026');
-if (CURRENT_EVENT.address) CONFIG.testnet.contractAddress = CURRENT_EVENT.address;
-CONFIG.eventName = CURRENT_EVENT.title;
+// Contract address for one event page. Pages pass it explicitly instead of
+// mutating CONFIG, so client-side navigation between events stays correct.
+export function contractFor(event) {
+  return event?.address ?? CONFIG.testnet.contractAddress;
+}

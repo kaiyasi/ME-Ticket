@@ -1,0 +1,79 @@
+'use client';
+// Event facts for the page: deadline, counts and prices. Reads the event
+// contract (testnet on a real host, the local Hardhat node on localhost) and
+// falls back to the demo config when no chain is reachable.
+import { useEffect, useState } from 'react';
+import { ethers } from 'ethers';
+import { CONFIG } from '@/config.js';
+import { TICKET_ABI } from '@/abi.js';
+import type { EventItem } from '@/lib/types';
+import { isLiveHost, localProvider, testnetProvider } from '@/lib/live';
+
+export type EventInfo = {
+  loaded: boolean; demo: boolean; contract: string | null; explorer: string | null;
+  deadline: number; drawn: boolean; cancelled: boolean;
+  total: number; general: number; blind: number; price: string; blindPrice: string;
+  registrants: number | null; minted: number | null;
+};
+
+export function initialInfo(ev: EventItem): EventInfo {
+  const price = ev.open ? CONFIG.ticketPriceMec : ev.price ?? CONFIG.ticketPriceMec;
+  return {
+    loaded: !ev.open, demo: true, contract: null, explorer: null, deadline: 0, drawn: false, cancelled: false,
+    total: CONFIG.totalTickets, general: 95, blind: 5, price, blindPrice: ev.open ? CONFIG.blindBoxPriceMec : String(Number(price) / 2),
+    registrants: null, minted: null,
+  };
+}
+
+export function useEventInfo(ev: EventItem) {
+  const [info, setInfo] = useState<EventInfo>(() => initialInfo(ev));
+  useEffect(() => {
+    if (!ev.open) return;
+    let gone = false;
+    const live = isLiveHost();
+    const addr = live ? ev.address! : CONFIG.localContractAddress;
+    (async () => {
+      try {
+        const provider = live ? testnetProvider() : localProvider();
+        const t = new ethers.Contract(addr, TICKET_ABI, provider);
+        const [dl, drawn, total, general, blind, price, blindPrice, regs, minted, cancelled] = await Promise.all([
+          t.registrationDeadline(), t.drawn(), t.totalTickets(), t.generalTickets(), t.blindBoxCount(),
+          t.ticketPrice(), t.blindBoxPrice(), t.registrantCount(), t.mintedCount(), t.cancelled(),
+        ]);
+        if (gone) return;
+        setInfo({
+          loaded: true, demo: false, contract: addr, explorer: live ? `${CONFIG.testnet.explorerUrl}/zh-TW/address/${addr}` : null,
+          deadline: Number(dl), drawn, cancelled, total: Number(total), general: Number(general), blind: Number(blind),
+          price: ethers.formatEther(price), blindPrice: ethers.formatEther(blindPrice), registrants: Number(regs), minted: Number(minted),
+        });
+      } catch {
+        if (gone) return;
+        setInfo((i) => ({ ...i, loaded: true, demo: true, contract: addr, deadline: Date.now() / 1000 + CONFIG.registrationWindowHours * 3600, registrants: CONFIG.demoRegistrants, minted: 0 }));
+      }
+    })();
+    return () => { gone = true; };
+  }, [ev]);
+  return info;
+}
+
+export type SaleState = { text: string; tone: 'pink' | 'blue' | 'muted' };
+export function saleState(ev: EventItem, info: EventInfo, now: number): SaleState {
+  if (!ev.open) return { text: '已結束', tone: 'muted' };
+  if (info.cancelled) return { text: '已取消', tone: 'muted' };
+  if (!info.loaded) return { text: '售票中', tone: 'pink' };
+  if (info.drawn) return { text: '領票中', tone: 'blue' };
+  if (info.deadline > now) return { text: '登記中', tone: 'pink' };
+  return { text: '等待開獎', tone: 'muted' };
+}
+
+/** Ticks once a second; null until mounted so prerendered HTML stays stable. */
+export function useNow(active = true) {
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => {
+    if (!active) return;
+    setNow(Date.now() / 1000);
+    const id = setInterval(() => setNow(Date.now() / 1000), 1000);
+    return () => clearInterval(id);
+  }, [active]);
+  return now;
+}

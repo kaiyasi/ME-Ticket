@@ -1,0 +1,322 @@
+'use client';
+// Organizer console. Organizer actions are direct EVM transactions signed by
+// the organizer's own key (the contract refuses them through the relayer).
+// Door staff use the same page for check-in.
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { ethers } from 'ethers';
+import { CONFIG } from '@/config.js';
+import { TICKET_ABI } from '@/abi.js';
+import { errText, isLiveHost, localProvider, testnetProvider } from '@/lib/live';
+import { Roll } from '@/components/ui/roll';
+import { Stamp } from '@/components/ui/stamp';
+
+const REGISTRY_ABI = [
+  'function setStaff(address eventContract, address staff, bool allowed)',
+  'function isStaff(address eventContract, address account) view returns (bool)',
+];
+type Res = { text: string; tone?: 'ok' | 'bad' } | null;
+type Data = {
+  regs: number; minted: number; total: number; general: number; blindCount: number; genClaimed: number; blindClaimed: number;
+  price: string; blindPrice: string; drawn: boolean; revealed: boolean; cancelled: boolean; deadline: number; seed: string; randomness: string; balance: string;
+};
+type LogLine = { id: number; t: string; text: string; tone?: 'ok' | 'bad' };
+
+/** ME ID: a DID number becomes keccak256("me-did:" + DID); 0x… is taken as is. */
+function meIdOf(text: string) {
+  const t = text.trim();
+  if (/^0x[0-9a-fA-F]{64}$/.test(t)) return t;
+  if (/^\d+$/.test(t)) return ethers.keccak256(ethers.toUtf8Bytes(`me-did:${t}`));
+  return ethers.keccak256(ethers.toUtf8Bytes(t));
+}
+const when = (sec: number) => (sec ? new Date(sec * 1000).toLocaleString('zh-TW', { hour12: false }) : '—');
+
+const PHASES = [
+  { id: 'ph-draw', label: '開獎', dot: 'bg-pink' },
+  { id: 'ph-sale', label: '售票', dot: 'bg-yellow' },
+  { id: 'ph-door', label: '入場', dot: 'bg-blue' },
+  { id: 'ph-close', label: '結算', dot: 'bg-ink' },
+  { id: 'ph-log', label: '操作紀錄', dot: 'bg-rule' },
+];
+
+function Op({ title, children, action, res }: { title: string; children: React.ReactNode; action: React.ReactNode; res: Res }) {
+  return (
+    <div className="grid gap-x-6 gap-y-2 border-b border-dashed border-rule py-5 first:pt-0 last:border-0 last:pb-0 sm:grid-cols-[minmax(0,1fr)_auto]">
+      <div>
+        <h3 className="text-[1.05rem]">{title}</h3>
+        <div className="mt-1 text-[.93rem] text-muted">{children}</div>
+      </div>
+      <div className="sm:pt-1">{action}</div>
+      <AnimatePresence initial={false}>
+        {res && <motion.p key={res.text} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
+          className={`result sm:col-span-2 ${res.tone === 'ok' ? 'result-ok' : res.tone === 'bad' ? 'result-bad' : ''}`} aria-live="polite">{res.text}</motion.p>}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+export function OrganizerConsole() {
+  const live = useRef(false);
+  const provider = useRef<ethers.JsonRpcProvider | null>(null);
+  const signer = useRef<ethers.Signer | null>(null);
+  const ticket = useRef<ethers.Contract | null>(null);
+  const registry = useRef<ethers.Contract | null>(null);
+  const [addr, setAddr] = useState('');
+  const [me, setMe] = useState<string | null>(null);
+  const [role, setRole] = useState({ owner: false, staff: false });
+  const [data, setData] = useState<Data | null>(null);
+  const [res, setRes] = useState<Record<string, Res>>({});
+  const [log, setLog] = useState<LogLine[]>([]);
+  const [netLine, setNetLine] = useState('');
+  const [f, setF] = useState({ expireId: '', ciToken: '', ciMeId: '', staff: '' });
+  const [active, setActive] = useState('ph-draw');
+  const logBox = useRef<HTMLOListElement>(null);
+  const seq = useRef(0);
+
+  const note = useCallback((text: string, tone?: 'ok' | 'bad') => {
+    setLog((l) => [...l, { id: ++seq.current, t: new Date().toLocaleTimeString('zh-TW', { hour12: false }), text, tone }]);
+  }, []);
+  useEffect(() => { logBox.current?.scrollTo({ top: logBox.current.scrollHeight, behavior: 'smooth' }); }, [log]);
+  const put = (k: string, text: string, tone?: 'ok' | 'bad') => setRes((r) => ({ ...r, [k]: { text, tone } }));
+
+  const refresh = useCallback(async () => {
+    const t = ticket.current;
+    if (!t || !provider.current) return;
+    const [regs, minted, total, general, blindCount, genClaimed, blindClaimed, price, blindPrice, drawn, revealed, cancelled, deadline, seed, randomness, owner, balance] = await Promise.all([
+      t.registrantCount(), t.mintedCount(), t.totalTickets(), t.generalTickets(), t.blindBoxCount(), t.generalClaimed(), t.blindBoxClaimed(),
+      t.ticketPrice(), t.blindBoxPrice(), t.drawn(), t.blindBoxRevealed(), t.cancelled(), t.registrationDeadline(), t.publishedSeed(), t.drawRandomness(),
+      t.owner(), provider.current.getBalance(t.target),
+    ]);
+    setData({
+      regs: Number(regs), minted: Number(minted), total: Number(total), general: Number(general), blindCount: Number(blindCount),
+      genClaimed: Number(genClaimed), blindClaimed: Number(blindClaimed), price: ethers.formatEther(price), blindPrice: ethers.formatEther(blindPrice),
+      drawn, revealed, cancelled, deadline: Number(deadline), seed, randomness, balance: ethers.formatEther(balance),
+    });
+    const a = signer.current ? await signer.current.getAddress() : null;
+    const isOwner = !!a && String(owner).toLowerCase() === a.toLowerCase();
+    const isStaff = isOwner || (!!a && await registry.current!.isStaff(t.target, a).catch(() => false));
+    setRole({ owner: isOwner, staff: isStaff });
+  }, []);
+
+  const loadEvent = useCallback(async (address: string) => {
+    if (!ethers.isAddress(address)) { note('活動合約地址格式不對。', 'bad'); return; }
+    const runner = signer.current ?? provider.current!;
+    ticket.current = new ethers.Contract(address, TICKET_ABI, runner);
+    try {
+      const regAddr = await ticket.current.registry();
+      registry.current = new ethers.Contract(regAddr, REGISTRY_ABI, runner);
+      await refresh();
+      note(`讀取活動 ${address}`);
+    } catch (err) { setData(null); note(`讀取失敗：${errText(err)}`, 'bad'); }
+  }, [note, refresh]);
+
+  useEffect(() => {
+    live.current = isLiveHost();
+    provider.current = live.current ? testnetProvider() : localProvider();
+    const a = live.current ? CONFIG.testnet.contractAddress : CONFIG.localContractAddress;
+    setAddr(a);
+    setNetLine(live.current ? `ME Network 測試網，chainId ${CONFIG.testnet.chainId}` : `本機 Hardhat 節點 ${CONFIG.localRpcUrl}`);
+    void loadEvent(a);
+  }, [loadEvent]);
+
+  // Side nav follows the phase in view.
+  useEffect(() => {
+    const io = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && setActive(e.target.id)), { rootMargin: '-30% 0px -60% 0px' });
+    PHASES.forEach((p) => { const el = document.getElementById(p.id); if (el) io.observe(el); });
+    return () => io.disconnect();
+  }, []);
+
+  async function signIn() {
+    try {
+      if (live.current) {
+        const key = window.prompt('貼上主辦方或驗票人員帳號的私鑰。\n只存在這個分頁的記憶體，重新整理就登出。僅限測試網帳號。');
+        if (!key) return;
+        const k = key.trim();
+        signer.current = new ethers.Wallet(k.startsWith('0x') ? k : `0x${k}`, provider.current!);
+      } else {
+        signer.current = await provider.current!.getSigner(0);
+      }
+      const a = await signer.current.getAddress();
+      setMe(a);
+      note(`登入 ${a}`);
+      await loadEvent(addr);
+    } catch (err) { note(`登入失敗：${errText(err)}`, 'bad'); }
+  }
+
+  async function send(key: string, label: string, fn: () => Promise<ethers.ContractTransactionResponse>) {
+    try {
+      put(key, `${label}：送出中…`);
+      const tx = await fn();
+      put(key, `${label}：等待上鏈 ${tx.hash}`);
+      const r = await tx.wait();
+      put(key, `${label}完成：區塊 ${r!.blockNumber}，交易 ${r!.hash}`, 'ok');
+      note(`${label} 完成 ${r!.hash}`, 'ok');
+      await refresh();
+    } catch (err) {
+      put(key, `${label}失敗：${errText(err)}`, 'bad');
+      note(`${label} 失敗：${errText(err)}`, 'bad');
+    }
+  }
+  const t = () => ticket.current!;
+  const signedIn = !!me;
+  const d = data;
+  const roleText = !me ? '尚未登入，只能檢視' : role.owner ? '主辦方' : role.staff ? '驗票人員' : '不是這場活動的主辦方或驗票人員';
+  const now = Date.now() / 1000;
+  const staffAddr = () => { if (!ethers.isAddress(f.staff.trim())) { put('staff', '請輸入有效的 0x 地址。', 'bad'); return null; } return f.staff.trim(); };
+
+  return (
+    <>
+      <section aria-labelledby="consoleTitle" className="relative overflow-hidden bg-band text-band-ink">
+        <div className="absolute inset-y-0 right-0 hidden w-[34%] border-l-2 border-dashed border-band-ink/50 bg-[url('/images/organizer-desk-v1.webp')] bg-cover bg-center lg:block" aria-hidden="true" />
+        <div className="relative mx-auto w-[min(var(--container-page),100%-2.5rem)] py-12">
+          <div className="max-w-[40rem] lg:max-w-[58%]">
+            <p className="mb-3 inline-flex items-center gap-2 text-[.9rem] font-bold"><span className="size-2 rounded-full bg-yellow" aria-hidden="true" />{netLine || ' '}</p>
+            <h1 id="consoleTitle" className="wide text-[clamp(2.4rem,1.6rem+3vw,4rem)] leading-none">活動管理</h1>
+            <p className="mt-4 text-band-ink/85">開獎、揭曉盲盒、指派驗票人員、入場驗票與活動結算。每個動作都是主辦方帳號自己送出的鏈上交易，平台的轉送服務無法代為操作。</p>
+            <form className="mt-6 flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); void loadEvent(addr.trim()); }}>
+              <label className="field min-w-[18rem] flex-1">活動合約地址
+                <input className="input border-band-ink/50 bg-band-ink/10 font-mono text-[.88rem] text-band-ink hover:border-band-ink" value={addr} onChange={(e) => setAddr(e.target.value)} spellCheck={false} />
+              </label>
+              <button type="submit" className="btn btn-on-band">讀取</button>
+            </form>
+            <div className="mt-5 flex flex-wrap items-center gap-3">
+              <button type="button" className="btn btn-on-band" onClick={signIn}>{signedIn ? '切換帳號' : '登入主辦方帳號'}</button>
+              <p className="text-[.9rem] text-band-ink/85">{me ? `${me.slice(0, 8)}…${me.slice(-6)}，${roleText}` : roleText}</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div className="mx-auto w-[min(var(--container-page),100%-2.5rem)]">
+        <dl aria-label="活動數據" className="tfield mt-8 grid grid-cols-2 border-y-2 border-ink sm:grid-cols-3 lg:grid-cols-5">
+          {[
+            ['登記人數', d ? d.regs.toLocaleString() : '—', '一個 ME ID 一筆', 'text-blue-text'],
+            ['已領票', d ? d.minted : '—', d ? `總票數 ${d.total}` : '總票數 —', 'text-pink-text'],
+            ['一般票', d ? `${d.genClaimed}/${d.general}` : '—', d ? `票價 ${d.price} MEC` : '票價 —', ''],
+            ['盲盒票', d ? `${d.blindClaimed}/${d.blindCount}` : '—', d ? `票價 ${d.blindPrice} MEC` : '票價 —', ''],
+            ['合約餘額', d ? d.balance : '—', 'MEC', ''],
+          ].map(([k, v, sub, tone]) => (
+            <div key={k as string} className="border-dashed border-rule px-4 py-4 [&:not(:first-child)]:border-l">
+              <dt>{k}</dt>
+              <dd className={`wide mt-1 text-[1.75rem] leading-none ${tone}`}><Roll value={v as string} /></dd>
+              <small className="mt-1 block text-[.78rem] text-muted">{sub}</small>
+            </div>
+          ))}
+        </dl>
+        {d && (
+          <ul aria-label="活動狀態" className="mt-4 flex flex-wrap gap-2">
+            <li><Stamp tone={d.cancelled ? 'pink' : 'blue'}>{d.cancelled ? '已取消' : '進行中'}</Stamp></li>
+            <li><Stamp tone={now < d.deadline ? 'blue' : 'muted'}>{now < d.deadline ? '登記中' : '登記已截止'}</Stamp></li>
+            <li><Stamp tone={d.drawn ? 'blue' : 'muted'} slam={d.drawn}>{d.drawn ? '已開獎' : '尚未開獎'}</Stamp></li>
+            <li><Stamp tone={d.revealed ? 'blue' : 'muted'}>{d.revealed ? '盲盒已揭曉' : '盲盒未揭曉'}</Stamp></li>
+          </ul>
+        )}
+
+        <div className="mt-10 grid gap-8 lg:grid-cols-[11rem_minmax(0,1fr)]">
+          <nav aria-label="後台段落" className="top-[calc(var(--head)+1.25rem)] flex gap-1 self-start overflow-x-auto lg:sticky lg:grid">
+            {PHASES.map((p) => (
+              <a key={p.id} href={`#${p.id}`} className={`relative flex shrink-0 items-center gap-2.5 rounded-[var(--radius-ctl)] px-3 py-2 text-[.93rem] font-bold no-underline ${active === p.id ? 'text-ink' : 'text-muted hover:text-ink'}`}>
+                {active === p.id && <motion.span layoutId="phase" className="absolute inset-0 rounded-[var(--radius-ctl)] bg-stock" transition={{ type: 'spring', stiffness: 500, damping: 40 }} />}
+                <span className={`relative size-2 rounded-full ${p.dot}`} aria-hidden="true" /><span className="relative">{p.label}</span>
+              </a>
+            ))}
+          </nav>
+
+          <div className="grid min-w-0 gap-12">
+            <section id="ph-draw" aria-labelledby="ph-draw-h" className="scroll-mt-[calc(var(--head)+1rem)]">
+              <h2 id="ph-draw-h" className="mb-4 flex flex-wrap items-baseline gap-x-3 border-b-2 border-ink pb-2 text-[1.4rem]">開獎 <small className="text-[.88rem] font-normal text-muted">登記截止後由主辦方執行，只能一次</small></h2>
+              <dl className="tfield mb-5 grid gap-3 sm:grid-cols-3">
+                <div><dt>登記截止</dt><dd>{d ? when(d.deadline) : '—'}</dd></div>
+                <div><dt>公開種子（雜湊）</dt><dd><code>{d ? `${d.seed.slice(0, 14)}…` : '—'}</code></dd></div>
+                <div><dt>抽籤亂數</dt><dd><code>{d ? (d.drawn ? `${d.randomness.slice(0, 14)}…` : '尚未開獎') : '—'}</code></dd></div>
+              </dl>
+              <div className="ticket p-6">
+                <Op title="執行開獎" res={res.draw ?? null} action={<button type="button" className="btn" disabled={!role.owner || !d || d.drawn || d.cancelled}
+                  onClick={() => send('draw', '開獎', async () => { const est = await t().drawWinners.estimateGas(); return t().drawWinners({ gasLimit: (est * 3n) / 2n }); })}>開獎</button>}>
+                  依共用權重做單次加權抽籤，結果寫上鏈，任何人都能用公開種子與開獎區塊重算。
+                </Op>
+              </div>
+            </section>
+
+            <section id="ph-sale" aria-labelledby="ph-sale-h" className="scroll-mt-[calc(var(--head)+1rem)]">
+              <h2 id="ph-sale-h" className="mb-4 flex flex-wrap items-baseline gap-x-3 border-b-2 border-ink pb-2 text-[1.4rem]">售票 <small className="text-[.88rem] font-normal text-muted">抽中者 24 小時內領票，逾期遞補候補</small></h2>
+              <div className="ticket p-6">
+                <Op title="揭曉盲盒座位" res={res.reveal ?? null} action={<button type="button" className="btn btn-ghost" disabled={!role.owner || !d || d.revealed || !d.drawn || d.cancelled}
+                  onClick={() => send('reveal', '揭曉盲盒', () => t().revealBlindBox())}>揭曉盲盒</button>}>
+                  一般票售完後才能揭曉，盲盒票會換成正式票面。
+                </Op>
+                <Op title="處理逾期未領" res={res.expire ?? null} action={<button type="button" className="btn btn-ghost" disabled={!signedIn}
+                  onClick={() => { if (!f.expireId.trim()) return put('expire', '請輸入 ME ID。', 'bad'); void send('expire', '遞補', () => t().expireClaim(meIdOf(f.expireId))); }}>遞補</button>}>
+                  輸入逾期者的 ME ID（DID 數字或 0x 雜湊），名額遞補給候補第一位。任何人都能送出。
+                  <label className="field mt-3 text-ink">ME ID<input className="input" value={f.expireId} onChange={(e) => setF({ ...f, expireId: e.target.value })} spellCheck={false} /></label>
+                </Op>
+              </div>
+            </section>
+
+            <section id="ph-door" aria-labelledby="ph-door-h" className="scroll-mt-[calc(var(--head)+1rem)]">
+              <h2 id="ph-door-h" className="mb-4 flex flex-wrap items-baseline gap-x-3 border-b-2 border-ink pb-2 text-[1.4rem]">入場 <small className="text-[.88rem] font-normal text-muted">驗票人員核對 ME Pass 與票上的 ME ID</small></h2>
+              <div className="grid gap-4 md:grid-cols-2">
+                <div className="ticket p-6">
+                  <h3 className="text-[1.05rem]">驗票</h3>
+                  <p className="mt-1 text-[.9rem] text-muted">持票人出示 ME Pass，輸入票券編號與對方的 ME ID。通過後票券變成收藏版，持票人下一場權重 +1%。</p>
+                  <div className="mt-4 grid gap-3 sm:grid-cols-[8rem_1fr]">
+                    <label className="field">票券編號<input className="input" inputMode="numeric" value={f.ciToken} onChange={(e) => setF({ ...f, ciToken: e.target.value })} /></label>
+                    <label className="field">持票人 ME ID<input className="input" value={f.ciMeId} onChange={(e) => setF({ ...f, ciMeId: e.target.value })} spellCheck={false} /></label>
+                  </div>
+                  <button type="button" className="btn mt-4" disabled={!role.staff} onClick={() => {
+                    const id = f.ciToken.trim().replace(/^#/, '');
+                    if (!/^\d+$/.test(id) || !f.ciMeId.trim()) return put('checkin', '請輸入票券編號和持票人的 ME ID。', 'bad');
+                    void send('checkin', `票券 #${id} 入場`, () => t().checkIn(id, meIdOf(f.ciMeId)));
+                  }}>確認入場</button>
+                  {res.checkin && <p className={`result mt-3 ${res.checkin.tone === 'ok' ? 'result-ok' : res.checkin.tone === 'bad' ? 'result-bad' : ''}`} aria-live="polite">{res.checkin.text}</p>}
+                </div>
+                <div className="ticket p-6">
+                  <h3 className="text-[1.05rem]">驗票人員</h3>
+                  <p className="mt-1 text-[.9rem] text-muted">指派或取消驗票人員的 EVM 地址。只有這場活動的主辦方可以設定。</p>
+                  <label className="field mt-4">驗票人員地址<input className="input font-mono text-[.88rem]" placeholder="0x…" value={f.staff} onChange={(e) => setF({ ...f, staff: e.target.value })} spellCheck={false} /></label>
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <button type="button" className="btn" disabled={!role.owner} onClick={() => { const a = staffAddr(); if (a) void send('staff', '指派驗票人員', () => registry.current!.setStaff(t().target, a, true)); }}>指派</button>
+                    <button type="button" className="btn btn-ghost" disabled={!role.owner} onClick={() => { const a = staffAddr(); if (a) void send('staff', '取消指派', () => registry.current!.setStaff(t().target, a, false)); }}>取消指派</button>
+                    <button type="button" className="btn btn-quiet" onClick={async () => { const a = staffAddr(); if (!a || !registry.current) return; const yes = await registry.current.isStaff(t().target, a); put('staff', yes ? `${a} 是這場活動的驗票人員。` : `${a} 不是驗票人員。`); }}>查詢</button>
+                  </div>
+                  {res.staff && <p className={`result mt-3 ${res.staff.tone === 'ok' ? 'result-ok' : res.staff.tone === 'bad' ? 'result-bad' : ''}`} aria-live="polite">{res.staff.text}</p>}
+                </div>
+              </div>
+            </section>
+
+            <section id="ph-close" aria-labelledby="ph-close-h" className="scroll-mt-[calc(var(--head)+1rem)]">
+              <h2 id="ph-close-h" className="mb-4 flex flex-wrap items-baseline gap-x-3 border-b-2 border-ink pb-2 text-[1.4rem]">結算 <small className="text-[.88rem] font-normal text-muted">活動結束後</small></h2>
+              <div className="ticket p-6">
+                <Op title="結算缺席" res={res.settle ?? null} action={<button type="button" className="btn btn-ghost" disabled={!role.owner} onClick={() => send('settle', '結算缺席', () => t().settleNoShows())}>結算缺席</button>}>
+                  領了票卻沒入場的人，下一場權重 −5%。
+                </Op>
+                <Op title="提領收入" res={res.withdraw ?? null} action={<button type="button" className="btn btn-ghost" disabled={!role.owner} onClick={() => send('withdraw', '提領', () => t().withdrawOrganizer())}>提領</button>}>
+                  把票款與轉讓版稅提領到主辦方地址。
+                </Op>
+                <Op title="取消活動" res={res.cancel ?? null} action={<button type="button" className="btn btn-danger" disabled={!role.owner || !d || d.cancelled}
+                  onClick={() => { if (window.confirm('確定取消這場活動？所有已領的票會自動退款，無法復原。')) void send('cancel', '取消活動', () => t().cancelEvent()); }}>取消活動</button>}>
+                  所有已領的票自動以 MEC 按票面價退款（含套票加價）。無法復原。
+                </Op>
+              </div>
+            </section>
+
+            <section id="ph-log" aria-labelledby="ph-log-h" className="scroll-mt-[calc(var(--head)+1rem)]">
+              <h2 id="ph-log-h" className="mb-4 border-b-2 border-ink pb-2 text-[1.4rem]">操作紀錄</h2>
+              <ol ref={logBox} className="max-h-64 overflow-auto rounded-[12px] bg-ink p-4 font-mono text-[.84rem] leading-relaxed text-paper">
+                {log.length === 0 && <li className="opacity-60">尚無操作。</li>}
+                <AnimatePresence initial={false}>
+                  {log.map((l) => (
+                    <motion.li key={l.id} initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} className="wrap-anywhere">
+                      <span className="opacity-55">{l.t}</span>{'  '}<span className={l.tone === 'bad' ? 'text-[#ff8fb5]' : l.tone === 'ok' ? 'text-[#7fe0b0]' : ''}>{l.text}</span>
+                    </motion.li>
+                  ))}
+                </AnimatePresence>
+              </ol>
+              <p className="mt-3 text-[.85rem] text-muted">主辦方的私鑰只存在這個分頁的記憶體，重新整理就登出。僅限測試網帳號。</p>
+            </section>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}
