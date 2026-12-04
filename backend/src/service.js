@@ -2,7 +2,7 @@
 import { ethers } from "ethers";
 import { resolveIdentity, AuthError } from "./identity.js";
 import { planCall, sendRelayed, contracts } from "./relay.js";
-import { PersistentSet, SessionStore } from "./store.js";
+import { PersistentSet, SessionStore, ProfileStore } from "./store.js";
 import { depositAddress, depositWallet } from "./deposits.js";
 
 const REGISTRY_ABI = ["function isEvent(address) view returns (bool)"];
@@ -13,6 +13,7 @@ export function createService(config, { signer, fetchMeIdImpl, fetchImpl, now } 
   const deposits = new PersistentSet(config.dataDir, "used-deposits");
   const knownMeIds = new PersistentSet(config.dataDir, "verified-me-ids");
   const sessions = new SessionStore(config.dataDir);
+  const profiles = new ProfileStore(config.dataDir);
   const registry = new ethers.Contract(config.registryAddress, REGISTRY_ABI, signer);
   const provider = signer.provider;
 
@@ -92,5 +93,39 @@ export function createService(config, { signer, fetchMeIdImpl, fetchImpl, now } 
     return { ...sent, meId: id.meId, wallet: id.wallet };
   }
 
-  return { whoami, login, sessionOf, logout, depositInfo, checkDeposit, handle };
+  function cleanProfile(p) {
+    const str = (v, n) => String(v ?? '').trim().slice(0, n);
+    return {
+      name: str(p?.name, 80),
+      contact: str(p?.contact, 60),
+      email: str(p?.email, 120),
+      phone: str(p?.phone, 40),
+      payout: str(p?.payout, 42),
+      note: str(p?.note, 300),
+    };
+  }
+
+  function profileMessage(address, ts, profile) {
+    return `ME Ticket organizer profile\n${address}\n${ts}\n${JSON.stringify(profile)}`;
+  }
+
+  async function saveProfile({ address, ts, signature, profile }) {
+    if (!ethers.isAddress(address)) throw new AuthError("bad_request", "valid organizer address required");
+    if (!Number.isFinite(Number(ts)) || Math.abs(Date.now() / 1000 - Number(ts)) > 600) {
+      throw new AuthError("expired", "profile signature expired");
+    }
+    const clean = cleanProfile(profile);
+    if (clean.payout && !ethers.isAddress(clean.payout)) throw new AuthError("bad_request", "payout must be an address");
+    let signer;
+    try { signer = ethers.verifyMessage(profileMessage(address, ts, clean), signature); } catch { throw new AuthError("bad_signature", "profile signature invalid"); }
+    if (signer.toLowerCase() !== address.toLowerCase()) throw new AuthError("bad_signature", "profile signature does not match the organizer");
+    return profiles.set(address, clean);
+  }
+
+  function getProfile(address) {
+    if (!ethers.isAddress(address)) throw new AuthError("bad_request", "valid organizer address required");
+    return profiles.get(address);
+  }
+
+  return { whoami, login, sessionOf, logout, depositInfo, checkDeposit, handle, saveProfile, getProfile };
 }

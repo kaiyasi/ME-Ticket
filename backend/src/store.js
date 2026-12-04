@@ -17,6 +17,7 @@ function open(dir) {
   db.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;");
   db.exec("CREATE TABLE IF NOT EXISTS used (kind TEXT NOT NULL, k TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (kind, k))");
   db.exec("CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, signer TEXT NOT NULL, wallet TEXT NOT NULL, did TEXT NOT NULL, me_id TEXT NOT NULL, kyc TEXT, expires INTEGER NOT NULL)");
+  db.exec("CREATE TABLE IF NOT EXISTS organizer_profiles (address TEXT PRIMARY KEY, json TEXT NOT NULL, updated INTEGER NOT NULL)");
   if (file !== ":memory:") dbs.set(file, db);
   return db;
 }
@@ -60,5 +61,24 @@ export class SessionStore {
   }
   delete(token) {
     if (token) this.delStmt.run(SessionStore.hash(token));
+  }
+}
+
+
+/** Off-chain organizer profile (name, contact, payout address). */
+export class ProfileStore {
+  constructor(dir) {
+    const db = open(dir);
+    this.db = db;
+    this.getStmt = db.prepare("SELECT json, updated FROM organizer_profiles WHERE address = ?");
+    this.putStmt = db.prepare("INSERT INTO organizer_profiles (address, json, updated) VALUES (?, ?, ?) ON CONFLICT(address) DO UPDATE SET json = excluded.json, updated = excluded.updated");
+  }
+  get(address) {
+    const row = this.getStmt.get(address.toLowerCase());
+    return row ? { ...JSON.parse(row.json), updated: row.updated } : null;
+  }
+  set(address, profile) {
+    this.putStmt.run(address.toLowerCase(), JSON.stringify(profile), Date.now());
+    return { ...profile, updated: Date.now() };
   }
 }

@@ -61,6 +61,30 @@ http.createServer(async (req, res) => {
     if (!session) return send(res, 401, { error: "session_expired" });
     return send(res, 200, { did: session.did, meId: session.meId, wallet: session.wallet, kycLevel: session.kycLevel, signer: session.signer });
   }
+  if (req.url.startsWith("/api/organizer/profile")) {
+    if (!sameOrigin(req)) return send(res, 403, { error: "cross_origin" });
+    try {
+      if (req.method === "GET") {
+        const address = new URL(req.url, "http://local").searchParams.get("address");
+        return send(res, 200, { profile: service.getProfile(address) });
+      }
+      if (req.method === "PUT") {
+        let raw = "";
+        for await (const chunk of req) {
+          raw += chunk;
+          if (raw.length > MAX_BODY) return send(res, 413, { error: "too_large" });
+        }
+        let body;
+        try { body = JSON.parse(raw); } catch { return send(res, 400, { error: "bad_request" }); }
+        return send(res, 200, { profile: await service.saveProfile(body) });
+      }
+      return send(res, 405, { error: "method_not_allowed" });
+    } catch (e) {
+      if (e instanceof AuthError) return send(res, 400, { error: e.code, message: e.message });
+      console.error(e);
+      return send(res, 500, { error: "server_error" });
+    }
+  }
   if (req.method !== "POST" || !["/api/relay", "/api/whoami", "/api/login", "/api/logout", "/api/deposit", "/api/deposit/check"].includes(req.url)) {
     return send(res, 404, { error: "not_found" });
   }

@@ -144,7 +144,7 @@ call, and logs each relay in `Relayed`.
 | `src/payments.js` | Legacy payment path: fan's MEC `MsgSend` to the treasury, checked on chain. Amount must be ≥ the price, and each payment is used once (1 MEC = 1e8 umec = 1e18 wei). |
 | `src/deposits.js` | Per-fan deposit addresses derived from `ME_DEPOSIT_SEED` (keccak of seed + event + ME ID). The fan pays their own address; the relayer validates the balance, sweeps it to itself and fronts the same value to the contract. |
 | `src/relay.js` | Turns each action into exactly one contract call. The fan's ME ID and wallet always come from the verified identity. |
-| `src/server.js` | HTTP API: `POST /api/login`, `POST /api/logout`, `GET /api/session`, `POST /api/whoami`, `POST /api/deposit`, `POST /api/deposit/check`, `POST /api/relay`, `GET /health`. |
+| `src/server.js` | HTTP API: `POST /api/login`, `POST /api/logout`, `GET /api/session`, `GET/PUT /api/organizer/profile`, `POST /api/whoami`, `POST /api/deposit`, `POST /api/deposit/check`, `POST /api/relay`, `GET /health`. |
 
 To run it:
 
