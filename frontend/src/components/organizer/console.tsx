@@ -11,6 +11,7 @@ import { errText, isLiveHost, localProvider, testnetProvider } from '@/lib/live'
 import { Roll } from '@/components/ui/roll';
 import { Stamp } from '@/components/ui/stamp';
 import { askSecret } from '@/components/ui/secret-dialog';
+import { EVENTS } from '@/lib/events';
 
 const REGISTRY_ABI = [
   'function setStaff(address eventContract, address staff, bool allowed)',
@@ -73,6 +74,7 @@ export function OrganizerConsole() {
   const [active, setActive] = useState('ph-draw');
   const [scope, setScope] = useState<{ id: string; label: string; organizer: string } | null>(null);
   const [seriesName, setSeriesName] = useState('');
+  const [owned, setOwned] = useState<{ slug: string; title: string; date: string; address: string }[]>([]);
   const logBox = useRef<HTMLOListElement>(null);
   const seq = useRef(0);
 
@@ -134,6 +136,35 @@ export function OrganizerConsole() {
     void setScopeTo(id, name);
   };
 
+  const discover = useCallback(async (who: string) => {
+    const p = provider.current;
+    if (!p) return [] as { slug: string; title: string; date: string; address: string }[];
+    const found: { slug: string; title: string; date: string; address: string }[] = [];
+    await Promise.all(EVENTS.filter((e) => e.open).map(async (e) => {
+      try {
+        const c = new ethers.Contract(e.address!, ['function owner() view returns (address)'], p);
+        if (String(await c.owner()).toLowerCase() === who.toLowerCase()) {
+          found.push({ slug: e.slug, title: e.title, date: e.date, address: e.address! });
+        }
+      } catch { /* not an event contract */ }
+    }));
+    found.sort((a, b) => a.date.localeCompare(b.date));
+    setOwned(found);
+    return found;
+  }, []);
+
+  async function applyScopeAll(id: string, label: string) {
+    if (!signer.current || !owned.length) return note('沒有可套用的活動。', 'bad');
+    try {
+      for (const e of owned) {
+        const c = new ethers.Contract(e.address, TICKET_ABI, signer.current);
+        await (await c.setScope(id, label)).wait();
+      }
+      await refresh();
+      note(`已套用到 ${owned.length} 場活動：${label}`, 'ok');
+    } catch (err) { note(`套用失敗：${errText(err)}`, 'bad'); }
+  }
+
   useEffect(() => {
     live.current = isLiveHost();
     provider.current = live.current ? testnetProvider() : localProvider();
@@ -171,7 +202,9 @@ export function OrganizerConsole() {
       const a = await signer.current.getAddress();
       setMe(a);
       note(`登入 ${a}`);
-      await loadEvent(addr);
+      const list = await discover(a);
+      if (list.length && !list.some((e) => e.address.toLowerCase() === addr.toLowerCase())) await loadEvent(list[0].address);
+      else if (addr) await loadEvent(addr);
     } catch (err) { note(`登入失敗：${errText(err)}`, 'bad'); }
   }
 
@@ -205,16 +238,34 @@ export function OrganizerConsole() {
             <p className="mb-3 inline-flex items-center gap-2 text-[.9rem] font-bold"><span className="size-2 rounded-full bg-yellow" aria-hidden="true" />{netLine || ' '}</p>
             <h1 id="consoleTitle" className="wide text-[clamp(2.4rem,1.6rem+3vw,4rem)] leading-none">活動管理</h1>
             <p className="mt-4 text-band-ink/85">開獎、揭曉盲盒、指派驗票人員、入場驗票與活動結算。每個動作都是主辦方帳號自己送出的鏈上交易，平台的轉送服務無法代為操作。</p>
-            <form className="mt-6 flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); void loadEvent(addr.trim()); }}>
-              <label className="field min-w-[18rem] flex-1">活動合約地址
-                <input className="input border-band-ink/50 bg-band-ink/10 font-mono text-[.88rem] text-band-ink hover:border-band-ink" value={addr} onChange={(e) => setAddr(e.target.value)} spellCheck={false} />
-              </label>
-              <button type="submit" className="btn btn-on-band">讀取</button>
-            </form>
             <div className="mt-5 flex flex-wrap items-center gap-3">
               <button type="button" className="btn btn-on-band" onClick={signIn}>{signedIn ? '切換帳號' : '登入主辦方帳號'}</button>
               <p className="text-[.9rem] text-band-ink/85">{me ? `${me.slice(0, 8)}…${me.slice(-6)}，${roleText}` : roleText}</p>
             </div>
+            {signedIn && (
+              <div className="mt-4">
+                <p className="text-[.8rem] font-bold tracking-wide">你的活動（{owned.length}）</p>
+                <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                  {owned.map((e) => (
+                    <button key={e.address} type="button" onClick={() => void loadEvent(e.address)}
+                      className={`rounded-[var(--radius-ctl)] border p-3 text-left transition-colors ${addr.toLowerCase() === e.address.toLowerCase() ? 'border-band-ink bg-band-ink/15' : 'border-band-ink/30 hover:bg-band-ink/10'}`}>
+                      <span className="block text-[.95rem] font-bold">{e.title}</span>
+                      <span className="block text-[.78rem] opacity-75">{e.date.slice(0, 10)} · {e.address.slice(0, 8)}…{e.address.slice(-6)}</span>
+                    </button>
+                  ))}
+                  {owned.length === 0 && <p className="text-[.9rem] opacity-80">這個帳號目前不是任何活動的 owner；可用下方地址手動開啟。</p>}
+                </div>
+              </div>
+            )}
+            <details className="mt-3 text-[.85rem]">
+              <summary className="cursor-pointer opacity-80">用合約地址開啟其他活動</summary>
+              <form className="mt-2 flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); void loadEvent(addr.trim()); }}>
+                <label className="field min-w-[18rem] flex-1">活動合約地址
+                  <input className="input border-band-ink/50 bg-band-ink/10 font-mono text-[.88rem] text-band-ink hover:border-band-ink" value={addr} onChange={(e) => setAddr(e.target.value)} spellCheck={false} />
+                </label>
+                <button type="submit" className="btn btn-on-band">讀取</button>
+              </form>
+            </details>
             <div className="mt-5 rounded-[var(--radius-ctl)] border border-band-ink/30 p-4">
               <p className="text-[.8rem] font-bold tracking-wide">獎勵範圍</p>
               <p className="mt-1 text-[.95rem]">目前：<span className="font-bold">{scopeText}</span></p>
@@ -222,6 +273,7 @@ export function OrganizerConsole() {
                 <button type="button" className="btn btn-sm btn-on-band" disabled={!role.owner || !scope} onClick={() => void setScopeTo(organizerScope, '主辦方全部活動')}>主辦方全部</button>
                 <button type="button" className="btn btn-sm btn-on-band" disabled={!role.owner || !scope} onClick={() => void setScopeTo(eventScope, '本場專屬')}>本場專屬</button>
                 <button type="button" className="btn btn-sm btn-on-band" disabled={!role.owner || !scope} onClick={() => void setScopeTo(ethers.ZeroHash, '全站共用')}>全站共用</button>
+                <button type="button" className="btn btn-sm btn-on-band" disabled={!role.owner || !owned.length || !scope} onClick={() => void applyScopeAll(organizerScope, '主辦方全部活動')}>套用到我的全部活動</button>
               </div>
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <input className="input h-9 min-w-[14rem] flex-1 border-band-ink/50 bg-band-ink/10 text-band-ink" placeholder="系列名稱，例如：ME 2026 巡演" value={seriesName} onChange={(e) => setSeriesName(e.target.value)} />
@@ -348,7 +400,7 @@ export function OrganizerConsole() {
 
             <section id="ph-log" aria-labelledby="ph-log-h" className="scroll-mt-[calc(var(--head)+1rem)]">
               <h2 id="ph-log-h" className="mb-4 border-b-2 border-ink pb-2 text-[1.4rem]">操作紀錄</h2>
-              <ol ref={logBox} className="max-h-64 overflow-auto rounded-[12px] bg-ink p-4 font-mono text-[.84rem] leading-relaxed text-paper">
+              <ol ref={logBox} className="max-h-64 overflow-auto rounded-[12px] bg-[var(--footer)] p-4 font-mono text-[.84rem] leading-relaxed text-[var(--footer-ink)]">
                 {log.length === 0 && <li className="opacity-60">尚無操作。</li>}
                 <AnimatePresence initial={false}>
                   {log.map((l) => (
@@ -358,7 +410,6 @@ export function OrganizerConsole() {
                   ))}
                 </AnimatePresence>
               </ol>
-              <p className="mt-3 text-[.85rem] text-muted">主辦方的私鑰只存在這個分頁的記憶體，重新整理就登出。僅限測試網帳號。</p>
             </section>
           </div>
         </div>

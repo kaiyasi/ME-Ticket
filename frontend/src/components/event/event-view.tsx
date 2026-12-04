@@ -186,7 +186,7 @@ export function EventView({ ev }: { ev: EventItem }) {
                 {s.drawing !== null && s.drawing > 0 && <DrawReel left={s.drawing} />}
                 <div className="mt-4 flex flex-wrap gap-2">
                   <button type="button" className="btn" onClick={flow.draw} disabled={s.drawing !== null}>查看開獎</button>
-                  <button type="button" className="btn btn-ghost" onClick={flow.recompute}>重新計算抽籤結果</button>
+                  <button type="button" className="btn btn-ghost" onClick={flow.recompute}>查看抽籤亂數</button>
                 </div>
                 <Result msg={s.msg.draw} />
                 <Result msg={s.msg.recompute} />

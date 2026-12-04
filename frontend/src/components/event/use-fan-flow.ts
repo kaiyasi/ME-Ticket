@@ -307,16 +307,14 @@ export function useFanFlow(ev: EventItem) {
 
   const recompute = useCallback(async () => {
     try {
-      const c = chain.current.contract;
-      if (c) {
-        const block = await (c.runner!.provider as ethers.Provider).getBlock('latest');
-        const r = await c.computeRandomness(block!.hash);
-        say('recompute', `重算結果：${shortHash(r)}（公開種子 + 區塊雜湊，任何人都能重算）`);
-      } else {
-        const r = ethers.keccak256(ethers.toUtf8Bytes(`${CONFIG.publishedSeed}:demo-block`));
-        say('recompute', `重算結果（本地模擬）：${shortHash(r)}（公開種子 + 區塊雜湊，任何人都能重算）`);
+      const c = chain.current.read ?? chain.current.contract;
+      if (!c) return say('recompute', '尚未連上合約，無法讀取抽籤亂數。', 'bad');
+      if (!(await c.drawn())) {
+        return say('recompute', '尚未開獎：抽籤亂數要等開獎交易上鏈、產生開獎區塊後才能驗證。');
       }
-    } catch (err) { say('recompute', `重算失敗：${errText(err)}`, 'bad'); }
+      const r = await c.drawRandomness();
+      say('recompute', `鏈上抽籤亂數：${shortHash(r)}（開獎時以公開種子 + 前一區塊雜湊計算；任何人都能用驗證工具獨立重算）`);
+    } catch (err) { say('recompute', `讀取失敗：${errText(err)}`, 'bad'); }
   }, [say]);
 
   // ---- 4. claim ----
