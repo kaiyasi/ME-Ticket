@@ -83,13 +83,15 @@ function Login() {
       },
     });
     if (!secret) return;
+    let derived: { address: string } | null = null;
     try {
       const t = secret.trim();
       const wallet = t.split(/\s+/).length >= 12 ? walletFromPhrase(t) : walletFromKey(t.startsWith('0x') ? t : `0x${t}`);
-      setMsg('驗證 ME ID 中…');
+      derived = wallet;
+      setMsg(`驗證 ME ID 中：${wallet.address}…`);
       const me = await createRelayerClient({ signer: wallet.address, signArbitrary: wallet.signArbitrary }).whoami();
       setAccount({ address: wallet.address, evm: wallet.evmAddress, did: me.did, kyc: me.kycLevel });
-    } catch (err) { setMsg(`登入失敗：${errText(err)}`); }
+    } catch (err) { setMsg(`登入失敗：${errText(err)}${derived ? `（這組助記詞／私鑰的地址是 ${derived.address}）` : ''}`); }
   }
   return (
     <motion.section aria-labelledby="loginTitle" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}

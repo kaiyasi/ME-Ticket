@@ -132,9 +132,11 @@ export function useFanFlow(ev: EventItem) {
       },
     });
     if (!secret) return;
+    let derived: { address: string } | null = null;
     try {
       const t = secret.trim();
       const wallet = /^(0x)?[0-9a-fA-F]{64}$/.test(t) ? walletFromKey(t.startsWith('0x') ? t : `0x${t}`) : walletFromPhrase(t);
+      derived = wallet;
       say('login', `驗證 ME ID 中：${wallet.address}…`);
       const client = createRelayerClient({ signer: wallet.address, signArbitrary: wallet.signArbitrary, contract: ev.address });
       const me = await client.whoami();
@@ -156,7 +158,7 @@ export function useFanFlow(ev: EventItem) {
       }
       if (!ref.current.claimed) patch({ buyMode: true });
     } catch (err) {
-      say('login', `登入失敗：${errText(err)}`, 'bad');
+      say('login', `登入失敗：${errText(err)}${derived ? `（這組助記詞／私鑰的地址是 ${derived.address}）` : ''}`, 'bad');
     }
   }, [ev, patch, say, loadLiveDraw, findMyToken]);
 

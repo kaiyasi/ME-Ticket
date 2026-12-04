@@ -12,7 +12,7 @@ const ERRORS = {
   bad_signature: 'ME Pass 簽章驗證失敗，請重新簽署。',
   expired: '請求已逾時，請重新操作。',
   replayed: '這個請求已經用過，請重新操作。',
-  no_me_id: '這個地址還沒有 ME ID，請先到 ME Pass 完成認證。',
+  no_me_id: '這個地址在 ME 測試網查無 ME ID（主網與測試網的 ID 是分開的）。',
   me_id_inactive: 'ME ID 未啟用。',
   kyc_level: 'ME ID 認證等級不足，這場活動需要較高等級的認證。',
   key_mismatch: '簽署地址和 ME ID 不符。',
