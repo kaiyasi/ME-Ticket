@@ -48,7 +48,8 @@ const send = (res, code, obj, headers = {}) => {
 function sameOrigin(req) {
   const o = req.headers.origin;
   if (!o) return true;
-  try { return new URL(o).host === req.headers.host; } catch { return false; }
+  if (config.allowedOrigin) return o === config.allowedOrigin;
+  try { return new URL(o).host === (req.headers["x-forwarded-host"] ?? req.headers.host); } catch { return false; }
 }
 let queue = Promise.resolve(); // one relayed tx at a time: nonces stay ordered
 
