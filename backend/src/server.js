@@ -1,7 +1,9 @@
 // ME Ticket relayer HTTP API.
 //   GET  /health
-//   POST /api/whoami   {signer, pubkey, signature, payload}  -> ME ID, wallet
-//   POST /api/relay    {signer, pubkey, signature, payload}  -> tx hash
+//   POST /api/whoami          {signer, pubkey, signature, payload}  -> ME ID, wallet
+//   POST /api/deposit         -> this fan's payment address + price
+//   POST /api/deposit/check   -> { paid, balanceWei }
+//   POST /api/relay           {signer, pubkey, signature, payload}  -> tx hash
 // payload is the exact JSON string the fan signed in ME Pass (ADR-036):
 //   {"app":"ME Ticket","chainId":400,"contract":"0x..","action":"register",
 //    "args":{},"nonce":"<random>","expires":<unix seconds>}
@@ -34,7 +36,7 @@ let queue = Promise.resolve(); // one relayed tx at a time: nonces stay ordered
 http.createServer(async (req, res) => {
   if (req.method === "OPTIONS") return send(res, 204, {});
   if (req.method === "GET" && req.url === "/health") return send(res, 200, { ok: true, chainId: config.chainId });
-  if (req.method !== "POST" || !["/api/relay", "/api/whoami"].includes(req.url)) return send(res, 404, { error: "not_found" });
+  if (req.method !== "POST" || !["/api/relay", "/api/whoami", "/api/deposit", "/api/deposit/check"].includes(req.url)) return send(res, 404, { error: "not_found" });
   let raw = "";
   for await (const chunk of req) {
     raw += chunk;
@@ -45,7 +47,11 @@ http.createServer(async (req, res) => {
   try {
     const out = req.url === "/api/whoami"
       ? await service.whoami(body)
-      : await (queue = queue.catch(() => {}).then(() => service.handle(body)));
+      : req.url === "/api/deposit"
+        ? await service.depositInfo(body)
+        : req.url === "/api/deposit/check"
+          ? await service.checkDeposit(body)
+          : await (queue = queue.catch(() => {}).then(() => service.handle(body)));
     send(res, 200, out);
   } catch (e) {
     if (e instanceof AuthError) return send(res, 400, { error: e.code, message: e.message });

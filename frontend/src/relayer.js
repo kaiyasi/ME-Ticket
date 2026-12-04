@@ -19,6 +19,7 @@ const ERRORS = {
   payment_used: '這筆付款已經用過。',
   underpaid: '付款金額不足。',
   bad_payment: '找不到這筆付款，請確認交易已完成。',
+  deposit_unavailable: '付款地址尚未設定，請稍後再試。',
   unknown_event: '不是 ME Ticket 的活動。',
   unknown_member: '有團員還沒驗證 ME ID。',
   upstream: 'ME Network 服務暫時連不上，請稍後再試。',
@@ -72,9 +73,11 @@ export function createRelayerClient({ signer, signArbitrary, baseUrl = CONFIG.te
   }
   return {
     whoami: async () => post('/api/whoami', await signed('whoami'), baseUrl),
+    deposit: async () => post('/api/deposit', await signed('deposit'), baseUrl),
+    checkDeposit: async () => post('/api/deposit/check', await signed('checkDeposit'), baseUrl),
     register: async (bundle = 0) => post('/api/relay', await signed('register', { bundle }), baseUrl),
     registerGroup: async (members, bundle = 0) => post('/api/relay', await signed('registerGroup', { members, bundle }), baseUrl),
-    claim: async (paymentTx) => post('/api/relay', await signed('claim', { paymentTx }), baseUrl),
+    claim: async (paymentTx) => post('/api/relay', await signed('claim', paymentTx ? { paymentTx } : {}), baseUrl),
     transfer: async (tokenId, paymentTx) => post('/api/relay', await signed('transfer', { tokenId: String(tokenId), paymentTx }), baseUrl),
     returnTicket: async (tokenId) => post('/api/relay', await signed('return', { tokenId: String(tokenId) }), baseUrl),
   };

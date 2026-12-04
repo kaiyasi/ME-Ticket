@@ -24,6 +24,7 @@ export type FlowState = {
   drawn: boolean; drawing: number | null; winner: boolean; blindBox: boolean; waitlistPosition: number; waitlistAhead: number;
   claimed: boolean; checkedIn: boolean; checkedInAt: string | null; transferred: boolean; returned: boolean; cancelled: boolean;
   claimDeadlineMs: number | null; tokenId: number | null; buyMode: boolean;
+  deposit: { address: string; me1: string; priceMec: string } | null; depositChecking: boolean;
   msg: Record<'login' | 'register' | 'draw' | 'recompute' | 'claim' | 'transfer' | 'checkin' | 'cancel', Msg>;
   verifyPrefill: { seed: string; blockHash: string; tickets: string; onchain: string; note: string } | null;
 };
@@ -33,6 +34,7 @@ const initial: FlowState = {
   drawn: false, drawing: null, winner: false, blindBox: false, waitlistPosition: 0, waitlistAhead: 0,
   claimed: false, checkedIn: false, checkedInAt: null, transferred: false, returned: false, cancelled: false,
   claimDeadlineMs: null, tokenId: null, buyMode: false,
+  deposit: null, depositChecking: false,
   msg: { login: null, register: null, draw: null, recompute: null, claim: null, transfer: null, checkin: null, cancel: null },
   verifyPrefill: null,
 };
@@ -114,6 +116,18 @@ export function useFanFlow(ev: EventItem) {
     if (!winner) waitlistPosition = Number(await c.waitlistPositionOf(h));
     patch({ drawn: true, winner, blindBox, waitlistPosition, waitlistAhead: Math.max(0, waitlistPosition - 1) });
   }, [patch]);
+
+  // ---- deposit address (live): one address per fan, shown before paying ----
+  useEffect(() => {
+    if (!live.current || !state.meId || !state.winner || state.claimed) return;
+    const client = chain.current.client;
+    if (!client) return;
+    let gone = false;
+    client.deposit()
+      .then((d) => { if (!gone) patch({ deposit: { address: d.address, me1: d.me1, priceMec: d.priceMec } }); })
+      .catch(() => { /* the check button will report the error */ });
+    return () => { gone = true; };
+  }, [state.meId, state.winner, state.claimed, patch]);
 
   // ---- 1. login ----
   const login = useCallback(async () => {
@@ -289,19 +303,24 @@ export function useFanFlow(ev: EventItem) {
     const s = ref.current;
     try {
       if (live.current) {
-        const priceMec = ethers.formatEther(await chain.current.read!.priceFor(s.meIdHash));
-        const paymentTx = await askText({
-          title: '付款交易雜湊',
-          description: `請在 ME Pass 轉 ${priceMec} MEC 到 ${CONFIG.testnet.treasuryAddress}，完成後貼上交易雜湊。`,
-          placeholder: '0x… 交易雜湊',
-        });
-        if (!paymentTx) return;
-        say('claim', '確認付款並領票中…');
-        const r = await chain.current.client!.claim(paymentTx.trim());
-        addHistory({ event: ev.slug, action: '付款領票', tx: r.txHash });
-        const tokenId = await findMyToken();
-        patch({ claimed: true, claimPriceMec: priceMec, tokenId });
-        say('claim', `領票成功（ME 測試網）：票券 #${tokenId}，已付 ${priceMec} MEC，交易 ${r.txHash}。`, 'ok');
+        const client = chain.current.client;
+        if (!client) return say('claim', '請先登入。', 'bad');
+        patch({ depositChecking: true });
+        try {
+          const info = await client.checkDeposit();
+          if (!info.paid) {
+            say('claim', `尚未收到付款（目前 ${Number(info.balanceMec).toFixed(4)} / ${info.priceMec} MEC）。轉帳後約 15–30 秒再按一次。`);
+            return;
+          }
+          say('claim', '已收到付款，領票中…');
+          const r = await client.claim();
+          addHistory({ event: ev.slug, action: '付款領票', tx: r.txHash });
+          const tokenId = await findMyToken();
+          patch({ claimed: true, claimPriceMec: info.priceMec, tokenId, depositChecking: false });
+          say('claim', `領票成功（ME 測試網）：票券 #${tokenId}，已付 ${info.priceMec} MEC，交易 ${r.txHash}。`, 'ok');
+        } finally {
+          patch({ depositChecking: false });
+        }
         return;
       }
       const c = chain.current.contract;
