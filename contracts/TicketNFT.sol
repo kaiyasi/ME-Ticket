@@ -102,10 +102,14 @@ contract TicketNFT is ERC721URIStorage, Ownable, ReentrancyGuard, ERC2771Context
     uint256[] public groupIds;
     uint256 private nextGroupId = 1;
 
-    // ---- On-chain weighting per ME ID ----
+    // ---- On-chain weighting per ME ID (scoped) ----
     // Weights live in the shared MeTicketRegistry so they carry over to the
-    // next event (one contract per event would otherwise reset them).
+    // next event, inside the reward scope the organizer chose. The default
+    // scope is the organizer's whole programme; onlyOwner can point this
+    // event at a series, at itself, or at the global pool instead.
     IMeTicketRegistry public immutable registry;
+    bytes32 public scopeId;
+    string public scopeLabel; // organizer-facing name for the reward group
     // Weighted draw order of group indices, stored at draw time. The
     // waitlist is derived from it (weights change after the draw, so the
     // order cannot be recomputed from live weights). uint32 packs 8/slot.
@@ -172,11 +176,10 @@ contract TicketNFT is ERC721URIStorage, Ownable, ReentrancyGuard, ERC2771Context
         OrganizerOptions memory _options,
         address _registry
     ) ERC721("ME Ticket", "METICKET") Ownable(_organizer) ERC2771Context(IMeTicketRegistry(_registry).forwarder()) {
-        require(_organizer != address(0), "organizer required");
-        require(_registry != address(0), "registry required");
         registry = IMeTicketRegistry(_registry);
-        require(_totalTickets > 0, "totalTickets required");
-        require(_blindBoxPrice < _ticketPrice, "blind-box must be cheaper");
+        scopeId = keccak256(abi.encodePacked("me-ticket:organizer:", _organizer));
+        require(_totalTickets > 0, "no tickets");
+        require(_blindBoxPrice < _ticketPrice, "blind price");
         organizer = _organizer;
         totalTickets = _totalTickets;
         blindBoxCount = (_totalTickets * BLIND_BOX_BPS) / 10_000;
@@ -301,19 +304,27 @@ contract TicketNFT is ERC721URIStorage, Ownable, ReentrancyGuard, ERC2771Context
         });
         registrantIds.push(meId);
         groupMembers[gid].push(meId);
-        registry.init(meId);
+        registry.init(scopeId, meId);
         emit Registered(meId, wallet, gid);
         if (bundle != BUNDLE_NONE) emit BundleChosen(meId, bundle);
     }
 
     // ---- Weighting ----
-    /// @notice On-chain weight of an ME ID, in basis points (10000 = base).
+    /// @notice On-chain weight of an ME ID in this event's current scope,
+    /// in basis points (10000 = base).
     function weightOf(bytes32 meId) public view returns (int256) {
-        return registry.weightOf(meId);
+        return registry.weightOf(scopeId, meId);
     }
 
     function _setWeight(bytes32 meId, int256 w) internal {
-        registry.setWeight(meId, w);
+        registry.setWeight(scopeId, meId, w);
+    }
+
+    /// @notice The organizer chooses the reward group: organizer-wide
+    /// (default), a series, this event only, or the global pool.
+    function setScope(bytes32 next, string calldata label) external onlyOwner {
+        scopeId = next;
+        scopeLabel = label;
     }
 
     /// @notice Priority is only a probability tweak in the same pool, with cap.
@@ -374,7 +385,7 @@ contract TicketNFT is ERC721URIStorage, Ownable, ReentrancyGuard, ERC2771Context
                 for (uint256 i = 0; i < members.length; i++) ids[c++] = members[i];
             }
         }
-        int256[] memory ws = registry.weightsOf(ids);
+        int256[] memory ws = registry.weightsOf(scopeId, ids);
         // Weighted lottery order, computed by the shared registry's pure
         // rule (same rule for every event; see MeTicketRegistry).
         uint256[] memory order = registry.weightedOrder(sizes, ws, drawRandomness);
@@ -420,7 +431,7 @@ contract TicketNFT is ERC721URIStorage, Ownable, ReentrancyGuard, ERC2771Context
             mstore(missIds, waitlistCount)
             mstore(missW, waitlistCount)
         }
-        registry.setWeights(missIds, missW);
+        registry.setWeights(scopeId, missIds, missW);
 
         // Blind-box: the last blindBoxCount winners pay the cheaper price.
         // Fixed at draw time (see blindBoxOf note above).
@@ -706,7 +717,7 @@ contract TicketNFT is ERC721URIStorage, Ownable, ReentrancyGuard, ERC2771Context
         require(tokenMeId[tokenId] == meId, "ticket ME ID does not match");
         require(!registrants[meId].checkedIn, "already checked in");
         registrants[meId].checkedIn = true;
-        registry.attended(meId);
+        registry.attended(scopeId, meId);
         _setTokenURI(tokenId, _ticketURI(tokenId, true));
         emit CheckedIn(tokenId, meId);
     }

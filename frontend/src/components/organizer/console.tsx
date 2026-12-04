@@ -71,6 +71,8 @@ export function OrganizerConsole() {
   const [netLine, setNetLine] = useState('');
   const [f, setF] = useState({ expireId: '', ciToken: '', ciMeId: '', staff: '' });
   const [active, setActive] = useState('ph-draw');
+  const [scope, setScope] = useState<{ id: string; label: string; organizer: string } | null>(null);
+  const [seriesName, setSeriesName] = useState('');
   const logBox = useRef<HTMLOListElement>(null);
   const seq = useRef(0);
 
@@ -83,11 +85,12 @@ export function OrganizerConsole() {
   const refresh = useCallback(async () => {
     const t = ticket.current;
     if (!t || !provider.current) return;
-    const [regs, minted, total, general, blindCount, genClaimed, blindClaimed, price, blindPrice, drawn, revealed, cancelled, deadline, seed, randomness, owner, balance] = await Promise.all([
+    const [regs, minted, total, general, blindCount, genClaimed, blindClaimed, price, blindPrice, drawn, revealed, cancelled, deadline, seed, randomness, owner, balance, scopeId, scopeLabel, organizer] = await Promise.all([
       t.registrantCount(), t.mintedCount(), t.totalTickets(), t.generalTickets(), t.blindBoxCount(), t.generalClaimed(), t.blindBoxClaimed(),
       t.ticketPrice(), t.blindBoxPrice(), t.drawn(), t.blindBoxRevealed(), t.cancelled(), t.registrationDeadline(), t.publishedSeed(), t.drawRandomness(),
-      t.owner(), provider.current.getBalance(t.target),
+      t.owner(), provider.current.getBalance(t.target), t.scopeId(), t.scopeLabel(), t.organizer(),
     ]);
+    setScope({ id: scopeId, label: scopeLabel, organizer });
     setData({
       regs: Number(regs), minted: Number(minted), total: Number(total), general: Number(general), blindCount: Number(blindCount),
       genClaimed: Number(genClaimed), blindClaimed: Number(blindClaimed), price: ethers.formatEther(price), blindPrice: ethers.formatEther(blindPrice),
@@ -110,6 +113,26 @@ export function OrganizerConsole() {
       note(`讀取活動 ${address}`);
     } catch (err) { setData(null); note(`讀取失敗：${errText(err)}`, 'bad'); }
   }, [note, refresh]);
+
+  async function setScopeTo(id: string, label: string) {
+    if (!ticket.current || !signer.current) return note('請先登入主辦方帳號。', 'bad');
+    if (!role.owner) return note('只有主辦方可以更改獎勵範圍。', 'bad');
+    try {
+      await (await ticket.current.setScope(id, label)).wait();
+      await refresh();
+      note(`獎勵範圍已改為：${label}`, 'ok');
+    } catch (err) { note(`更改失敗：${errText(err)}`, 'bad'); }
+  }
+
+  const organizerScope = scope ? ethers.keccak256(ethers.solidityPacked(['string', 'address'], ['me-ticket:organizer:', scope.organizer])) : '';
+  const eventScope = ethers.isAddress(addr) ? ethers.keccak256(ethers.solidityPacked(['string', 'address'], ['me-ticket:event:', addr])) : '';
+  const scopeText = scope ? (scope.label || (scope.id === ethers.ZeroHash ? '全站共用' : scope.id === organizerScope ? '主辦方全部活動' : scope.id === eventScope ? '本場專屬' : '系列活動')) : '尚未讀取';
+  const applySeries = () => {
+    const name = seriesName.trim();
+    if (!name) return note('請先輸入系列名稱。', 'bad');
+    const id = ethers.keccak256(ethers.solidityPacked(['string', 'bytes32'], ['me-ticket:series:', ethers.keccak256(ethers.toUtf8Bytes(name))]));
+    void setScopeTo(id, name);
+  };
 
   useEffect(() => {
     live.current = isLiveHost();
@@ -191,6 +214,20 @@ export function OrganizerConsole() {
             <div className="mt-5 flex flex-wrap items-center gap-3">
               <button type="button" className="btn btn-on-band" onClick={signIn}>{signedIn ? '切換帳號' : '登入主辦方帳號'}</button>
               <p className="text-[.9rem] text-band-ink/85">{me ? `${me.slice(0, 8)}…${me.slice(-6)}，${roleText}` : roleText}</p>
+            </div>
+            <div className="mt-5 rounded-[var(--radius-ctl)] border border-band-ink/30 p-4">
+              <p className="text-[.8rem] font-bold tracking-wide">獎勵範圍</p>
+              <p className="mt-1 text-[.95rem]">目前：<span className="font-bold">{scopeText}</span></p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button type="button" className="btn btn-sm btn-on-band" disabled={!role.owner || !scope} onClick={() => void setScopeTo(organizerScope, '主辦方全部活動')}>主辦方全部</button>
+                <button type="button" className="btn btn-sm btn-on-band" disabled={!role.owner || !scope} onClick={() => void setScopeTo(eventScope, '本場專屬')}>本場專屬</button>
+                <button type="button" className="btn btn-sm btn-on-band" disabled={!role.owner || !scope} onClick={() => void setScopeTo(ethers.ZeroHash, '全站共用')}>全站共用</button>
+              </div>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <input className="input h-9 min-w-[14rem] flex-1 border-band-ink/50 bg-band-ink/10 text-band-ink" placeholder="系列名稱，例如：ME 2026 巡演" value={seriesName} onChange={(e) => setSeriesName(e.target.value)} />
+                <button type="button" className="btn btn-sm btn-on-band" disabled={!role.owner} onClick={applySeries}>套用系列</button>
+              </div>
+              <p className="mt-2 text-[.78rem] text-band-ink/70">預設是主辦方全部活動；入場 +1% 只在同一範圍內累計。</p>
             </div>
           </div>
         </div>

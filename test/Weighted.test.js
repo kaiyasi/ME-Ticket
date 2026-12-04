@@ -78,8 +78,9 @@ describe("ME Ticket — weighted lottery (weights read from the shared registry)
     await drawAndRecover(first);
     const [winner] = await first.getWinners();
     const [loser] = await first.getWaitlist();
-    expect(await registry.weightOf(loser)).to.equal(10200n); // miss +2%
-    expect(await registry.weightOf(winner)).to.equal(10000n); // win resets
+    const scope = await first.scopeId();
+    expect(await registry.weightOf(scope, loser)).to.equal(10200n); // miss +2%
+    expect(await registry.weightOf(scope, winner)).to.equal(10000n); // win resets
 
     // Next event, same registry: the +2% is still there and is used.
     const second = await deployEvent(registry, 1, "event two");
@@ -97,7 +98,7 @@ describe("ME Ticket — weighted lottery (weights read from the shared registry)
     const registry = await deployRegistry();
     let reverted = false;
     try {
-      await registry.setWeight(meId("X"), 15000);
+      await registry.setWeight(ethers.ZeroHash, meId("X"), 15000);
     } catch (e) {
       reverted = /not an authorised event/.test(e.message);
     }
