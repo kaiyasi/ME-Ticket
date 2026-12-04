@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { Archivo, Noto_Sans_TC } from 'next/font/google';
-import { SiteHeader } from '@/components/layout/site-header';
-import { SiteFooter } from '@/components/layout/site-footer';
+import { Chrome } from '@/components/layout/chrome';
 import { SecretDialogHost } from '@/components/ui/secret-dialog';
 import './globals.css';
 
@@ -28,9 +27,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head><script dangerouslySetInnerHTML={{ __html: themeScript }} /></head>
       <body className="flex min-h-dvh flex-col">
         <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-[var(--radius-ctl)] focus:bg-stock focus:px-3 focus:py-2">跳到主要內容</a>
-        <SiteHeader />
-        <main id="main" className="flex-1">{children}</main>
-        <SiteFooter />
+        <Chrome><main id="main" className="flex-1">{children}</main></Chrome>
         <SecretDialogHost />
       </body>
     </html>
