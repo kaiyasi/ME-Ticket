@@ -14,6 +14,7 @@ import { createRelayerClient } from '@/relayer.js';
 import { walletFromKey, walletFromPhrase, type BrowserWallet } from '@/browserWallet.js';
 import { addHistory, setAccount } from '@/lib/account';
 import { errText, isLiveHost, localProvider, testnetProvider } from '@/lib/live';
+import { askSecret, askText } from '@/components/ui/secret-dialog';
 import type { EventItem } from '@/lib/types';
 
 export type Msg = { text: string; tone?: 'ok' | 'bad' } | null;
@@ -122,7 +123,14 @@ export function useFanFlow(ev: EventItem) {
       say('login', `已登入：${id}（ME ID 已驗證）。`, 'ok');
       return;
     }
-    const secret = window.prompt('貼上 ME Pass 帳號的助記詞或私鑰。\n只存在這個分頁的記憶體，重新整理就登出。僅限測試網帳號。');
+    const secret = await askSecret({
+      title: '登入 ME Pass',
+      description: '用 ME Pass 帳號的助記詞或私鑰簽名，驗證 ME ID。',
+      validate: (s) => {
+        try { if (/^(0x)?[0-9a-fA-F]{64}$/.test(s)) walletFromKey(s.startsWith('0x') ? s : `0x${s}`); else walletFromPhrase(s); return null; }
+        catch { return '助記詞或私鑰不正確，請確認單字與順序。'; }
+      },
+    });
     if (!secret) return;
     try {
       const t = secret.trim();
@@ -280,7 +288,11 @@ export function useFanFlow(ev: EventItem) {
     try {
       if (live.current) {
         const priceMec = ethers.formatEther(await chain.current.read!.priceFor(s.meIdHash));
-        const paymentTx = window.prompt(`請在 ME Pass 轉 ${priceMec} MEC 到 ${CONFIG.testnet.treasuryAddress}，完成後貼上交易雜湊。`);
+        const paymentTx = await askText({
+          title: '付款交易雜湊',
+          description: `請在 ME Pass 轉 ${priceMec} MEC 到 ${CONFIG.testnet.treasuryAddress}，完成後貼上交易雜湊。`,
+          placeholder: '0x… 交易雜湊',
+        });
         if (!paymentTx) return;
         say('claim', '確認付款並領票中…');
         const r = await chain.current.client!.claim(paymentTx.trim());
@@ -314,7 +326,11 @@ export function useFanFlow(ev: EventItem) {
       if (!/^\d+$/.test(tokenId)) return say('transfer', '請輸入要購買的票券編號（由賣方提供）。', 'bad');
       try {
         const priceMec = ethers.formatEther(await chain.current.read!.tokenPricePaid(tokenId));
-        const paymentTx = window.prompt(`以票面價 ${priceMec} MEC 購買票券 #${tokenId}：請在 ME Pass 轉 ${priceMec} MEC 到 ${CONFIG.testnet.treasuryAddress}，完成後貼上交易雜湊。`);
+        const paymentTx = await askText({
+          title: '付款交易雜湊',
+          description: `以票面價 ${priceMec} MEC 購買票券 #${tokenId}：請在 ME Pass 轉 ${priceMec} MEC 到 ${CONFIG.testnet.treasuryAddress}，完成後貼上交易雜湊。`,
+          placeholder: '0x… 交易雜湊',
+        });
         if (!paymentTx) return;
         say('transfer', '確認付款並轉讓中…');
         const r = await chain.current.client!.transfer(tokenId, paymentTx.trim());

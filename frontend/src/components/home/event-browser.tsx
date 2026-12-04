@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useRef, useState } from 'react';
+import { useRef, useState, Suspense } from 'react';
 import { AnimatePresence, motion, useMotionValue, useReducedMotion, useSpring } from 'motion/react';
 import type { EventItem } from '@/lib/types';
 import { EVENTS, cardImage, catLabel, dateParts } from '@/lib/events';
@@ -89,13 +89,26 @@ function TourDates({ list }: { list: EventItem[] }) {
 }
 
 export function EventBrowser() {
-  const params = useSearchParams();
+  // useSearchParams suspends the prerender; the fallback renders the full list
+  // so the event cards are in the static HTML instead of arriving with JS.
+  return (
+    <Suspense fallback={<Browser params={null} />}>
+      <WithParams />
+    </Suspense>
+  );
+}
+
+function WithParams() {
+  return <Browser params={useSearchParams()} />;
+}
+
+function Browser({ params }: { params: URLSearchParams | null }) {
   const router = useRouter();
-  const c = params.get('c');
+  const c = params?.get('c');
   const filter: Filter = c === 'concert' || c === 'campus' ? c : 'all';
-  const q = (params.get('q') ?? '').trim().toLowerCase();
+  const q = (params?.get('q') ?? '').trim().toLowerCase();
   const setFilter = (f: Filter) => {
-    const next = new URLSearchParams(params.toString());
+    const next = new URLSearchParams(params?.toString() ?? '');
     if (f === 'all') next.delete('c'); else next.set('c', f);
     const s = next.toString();
     router.replace(`/${s ? `?${s}` : ''}`, { scroll: false });
@@ -117,7 +130,7 @@ export function EventBrowser() {
         ]} />
         {q && (
           <p className="pb-3 text-[.92rem] text-muted">
-            搜尋「<span className="font-bold text-ink">{params.get('q')}</span>」共 {list.length} 場
+            搜尋「<span className="font-bold text-ink">{params?.get('q')}</span>」共 {list.length} 場
             <button type="button" className="link ml-3 cursor-pointer" onClick={() => router.replace(filter === 'all' ? '/' : `/?c=${filter}`, { scroll: false })}>清除搜尋</button>
           </p>
         )}
@@ -148,7 +161,7 @@ export function EventBrowser() {
 
       {list.length === 0 && (
         <div className="mt-10 border-y-2 border-dashed border-rule py-10">
-          <p className="font-bold">沒有符合「{params.get('q')}」的活動。</p>
+          <p className="font-bold">沒有符合「{params?.get('q')}」的活動。</p>
           <p className="mt-1 text-muted">換個關鍵字，或看看全部活動。</p>
           <button type="button" className="btn btn-ghost mt-4" onClick={() => router.replace('/', { scroll: false })}>看全部活動</button>
         </div>

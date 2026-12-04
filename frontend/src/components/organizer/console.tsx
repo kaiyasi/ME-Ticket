@@ -10,6 +10,7 @@ import { TICKET_ABI } from '@/abi.js';
 import { errText, isLiveHost, localProvider, testnetProvider } from '@/lib/live';
 import { Roll } from '@/components/ui/roll';
 import { Stamp } from '@/components/ui/stamp';
+import { askSecret } from '@/components/ui/secret-dialog';
 
 const REGISTRY_ABI = [
   'function setStaff(address eventContract, address staff, bool allowed)',
@@ -129,7 +130,15 @@ export function OrganizerConsole() {
   async function signIn() {
     try {
       if (live.current) {
-        const key = window.prompt('貼上主辦方或驗票人員帳號的私鑰。\n只存在這個分頁的記憶體，重新整理就登出。僅限測試網帳號。');
+        const key = await askSecret({
+          title: '主辦方登入',
+          description: '用主辦方或驗票人員帳號的私鑰簽名。主辦方操作直接上鏈，不經 relayer。',
+          secretKinds: ['key'],
+          validate: (s) => {
+            const hex = s.startsWith('0x') ? s : `0x${s}`;
+            try { new ethers.Wallet(hex); return null; } catch { return '私鑰格式不正確。'; }
+          },
+        });
         if (!key) return;
         const k = key.trim();
         signer.current = new ethers.Wallet(k.startsWith('0x') ? k : `0x${k}`, provider.current!);
