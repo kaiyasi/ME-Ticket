@@ -76,6 +76,8 @@ export function OrganizerConsole() {
   const [seriesName, setSeriesName] = useState('');
   const [owned, setOwned] = useState<{ slug: string; title: string; date: string; address: string }[]>([]);
   const [view, setView] = useState<'events' | 'settings' | 'event'>('events');
+  const [profile, setProfile] = useState({ name: '', contact: '', email: '', phone: '', payout: '', note: '' });
+  const [profileMsg, setProfileMsg] = useState<string | null>(null);
   const logBox = useRef<HTMLOListElement>(null);
   const seq = useRef(0);
 
@@ -217,8 +219,36 @@ export function OrganizerConsole() {
       setMe(a);
       note(`登入 ${a}`);
       await discover(a);
+      try {
+        const r = await fetch(`/api/organizer/profile?address=${a}`);
+        const j = await r.json();
+        if (j.profile) setProfile({ name: j.profile.name ?? '', contact: j.profile.contact ?? '', email: j.profile.email ?? '', phone: j.profile.phone ?? '', payout: j.profile.payout ?? '', note: j.profile.note ?? '' });
+      } catch { /* no profile yet */ }
       setView('events');
     } catch (err) { note(`登入失敗：${errText(err)}`, 'bad'); }
+  }
+
+  async function saveProfile() {
+    if (!signer.current || !me) return;
+    const clean = {
+      name: profile.name.trim().slice(0, 80),
+      contact: profile.contact.trim().slice(0, 60),
+      email: profile.email.trim().slice(0, 120),
+      phone: profile.phone.trim().slice(0, 40),
+      payout: profile.payout.trim().slice(0, 42),
+      note: profile.note.trim().slice(0, 300),
+    };
+    if (clean.payout && !ethers.isAddress(clean.payout)) return setProfileMsg('收款地址格式不正確（0x…）。');
+    try {
+      const ts = Math.floor(Date.now() / 1000);
+      const message = `ME Ticket organizer profile\n${me}\n${ts}\n${JSON.stringify(clean)}`;
+      const signature = await signer.current.signMessage(message);
+      const r = await fetch('/api/organizer/profile', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ address: me, ts, signature, profile: clean }) });
+      const j = await r.json();
+      if (!r.ok) return setProfileMsg(`儲存失敗：${j.message ?? j.error}`);
+      setProfile(j.profile);
+      setProfileMsg('已儲存');
+    } catch (err) { setProfileMsg(`儲存失敗：${errText(err)}`); }
   }
 
   async function send(key: string, label: string, fn: () => Promise<ethers.ContractTransactionResponse>) {
@@ -285,22 +315,54 @@ export function OrganizerConsole() {
                         className={`cursor-pointer px-4 pt-2 pb-2.5 text-[.95rem] font-bold ${view === 'settings' ? 'border-b-[3px] border-band-ink text-band-ink' : 'text-band-ink/70 hover:text-band-ink'}`}>獎勵設定</button>
                     </div>
                     {view === 'events' ? (
-                      <div className="mt-4 grid gap-2 sm:grid-cols-2">
+                      <ul className="mt-4 divide-y divide-band-ink/30 border-y border-band-ink/30">
                         {owned.map((e) => (
-                          <button key={e.address} type="button" onClick={() => void openEvent(e.address)}
-                            className="rounded-[var(--radius-ctl)] border border-band-ink/30 p-3 text-left transition-colors hover:bg-band-ink/10">
-                            <span className="block text-[.95rem] font-bold">{e.title}</span>
-                            <span className="block text-[.78rem] opacity-75">{e.date.slice(0, 10)} · {e.address.slice(0, 8)}…{e.address.slice(-6)}</span>
-                            <span className="mt-2 inline-block text-[.82rem] font-bold underline-offset-4 group-hover:underline">管理 →</span>
-                          </button>
+                          <li key={e.address}>
+                            <button type="button" onClick={() => void openEvent(e.address)}
+                              className="flex w-full flex-wrap items-center justify-between gap-3 py-3 text-left transition-colors hover:bg-band-ink/10">
+                              <span className="min-w-0">
+                                <span className="block text-[.98rem] font-bold">{e.title}</span>
+                                <span className="block text-[.78rem] opacity-75">{e.date.slice(0, 10)} · {e.address.slice(0, 10)}…{e.address.slice(-6)}</span>
+                              </span>
+                              <span className="shrink-0 text-[.85rem] font-bold">管理 →</span>
+                            </button>
+                          </li>
                         ))}
-                        {owned.length === 0 && <p className="text-[.9rem] opacity-80">這個帳號目前不是任何活動的 owner。</p>}
-                      </div>
+                        {owned.length === 0 && <li className="py-3 text-[.9rem] opacity-80">這個帳號目前不是任何活動的 owner。</li>}
+                      </ul>
                     ) : (
                       <div className="mt-4 grid gap-4">
                         <div className="rounded-[var(--radius-ctl)] border border-band-ink/30 p-4">
                           <p className="text-[.8rem] font-bold tracking-wide">登入帳號</p>
                           <p className="mt-1 font-mono text-[.88rem]">{me}</p>
+                        </div>
+                        <div className="rounded-[var(--radius-ctl)] border border-band-ink/30 p-4">
+                          <p className="text-[.8rem] font-bold tracking-wide">主辦方資料</p>
+                          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                            <label className="field text-band-ink/80">主辦方名稱
+                              <input className="input border-band-ink/50 bg-band-ink/10 text-band-ink" value={profile.name} onChange={(e) => setProfile({ ...profile, name: e.target.value })} placeholder="例如：ME Live 製作" />
+                            </label>
+                            <label className="field text-band-ink/80">聯絡人
+                              <input className="input border-band-ink/50 bg-band-ink/10 text-band-ink" value={profile.contact} onChange={(e) => setProfile({ ...profile, contact: e.target.value })} />
+                            </label>
+                            <label className="field text-band-ink/80">Email
+                              <input className="input border-band-ink/50 bg-band-ink/10 text-band-ink" type="email" value={profile.email} onChange={(e) => setProfile({ ...profile, email: e.target.value })} />
+                            </label>
+                            <label className="field text-band-ink/80">電話
+                              <input className="input border-band-ink/50 bg-band-ink/10 text-band-ink" value={profile.phone} onChange={(e) => setProfile({ ...profile, phone: e.target.value })} />
+                            </label>
+                          </div>
+                          <label className="field mt-3 text-band-ink/80">收款地址（0x…）
+                            <input className="input border-band-ink/50 bg-band-ink/10 font-mono text-[.88rem] text-band-ink" value={profile.payout} onChange={(e) => setProfile({ ...profile, payout: e.target.value })} placeholder="0x…" spellCheck={false} />
+                          </label>
+                          <label className="field mt-3 text-band-ink/80">備註
+                            <textarea className="input border-band-ink/50 bg-band-ink/10 text-band-ink" rows={2} value={profile.note} onChange={(e) => setProfile({ ...profile, note: e.target.value })} />
+                          </label>
+                          <p className="mt-2 text-[.78rem] text-band-ink/70">收款地址作為結算與聯絡用途；鏈上提領目前仍轉給主辦方 owner。</p>
+                          <div className="mt-3 flex flex-wrap items-center gap-3">
+                            <button type="button" className="btn btn-sm btn-on-band" onClick={saveProfile}>儲存主辦方資料</button>
+                            {profileMsg && <p className="text-[.85rem]">{profileMsg}</p>}
+                          </div>
                         </div>
                         <div className="rounded-[var(--radius-ctl)] border border-band-ink/30 p-4">
                           <p className="text-[.8rem] font-bold tracking-wide">預設獎勵範圍</p>
