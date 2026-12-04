@@ -41,9 +41,10 @@ describe("ME Ticket — door check-in by staff, attendance weight, transfer cool
     const { registry, ticket, fanA } = await setup();
     await winAndClaim(ticket, fanA, "A"); // win resets to 10000
     await (await ticket.checkIn(1, meId("A"))).wait();
-    expect(await registry.weightOf(meId("A"))).to.equal(10100n);
+    const scope = await ticket.scopeId();
+    expect(await registry.weightOf(scope, meId("A"))).to.equal(10100n);
     await (await ticket.applyPriorityTweak(meId("A"), 5000)).wait(); // to the cap
-    expect(await registry.weightOf(meId("A"))).to.equal(15000n);
+    expect(await registry.weightOf(scope, meId("A"))).to.equal(15000n);
   });
 
   it("after a transfer the ticket cannot be returned for 24 hours", async function () {

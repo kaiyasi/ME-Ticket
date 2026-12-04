@@ -3,7 +3,7 @@
 // Usage: ME_DEPLOYER_KEY=… SEED="slug:tickets:price:blind,…" npx hardhat run scripts/seed-events.js --network meTestnet
 import { network } from "hardhat";
 
-const REGISTRY = "0xDBaA9ec3764F40304497a5F2b0309Fbcd0E29abD";
+const REGISTRY = "0x3D658BA01c168e896832b7b0785D14a43FCf1250";
 const { ethers } = await network.connect();
 const [org] = await ethers.getSigners();
 const OPTIONS = { multiRoundDraw: false, split8020: false, guarantee: false, commitmentDraw: false,

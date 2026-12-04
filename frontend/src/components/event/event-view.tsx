@@ -5,6 +5,7 @@ import { CONFIG } from '@/config.js';
 import type { EventItem } from '@/lib/types';
 import { EVENTS, dateLabel } from '@/lib/events';
 import { useLive } from '@/lib/live';
+import { scopeKind, scopeKindLabel, useScopeStats } from '@/lib/scope';
 import { Tabs } from '@/components/ui/tabs';
 import { Stamp } from '@/components/ui/stamp';
 import { NftTicket, type NftState } from '@/components/ticket/nft-ticket';
@@ -35,6 +36,9 @@ export function EventView({ ev }: { ev: EventItem }) {
   const flow = useFanFlow(ev);
   const s = flow.state;
   const steps = flowSteps(s);
+  const scopeStats = useScopeStats(info.scopeId, s.meIdHash);
+  const scopeLabel = info.scopeLabel || scopeKindLabel(scopeKind(info.scopeId, info.organizer, ev.address ?? ''));
+  const bonusPct = Math.max(0, Math.round((scopeStats.weight - 10000) / 100));
   const [tab, setTab] = useState<Tab>('buy');
   const [mode, setMode] = useState<'single' | 'group'>('single');
   const [groupText, setGroupText] = useState('');
@@ -55,7 +59,6 @@ export function EventView({ ev }: { ev: EventItem }) {
   const owns = s.claimed && !s.returned && !s.transferred;
   const claimLeft = s.claimDeadlineMs && now ? s.claimDeadlineMs - now * 1000 : null;
   const elapsedH = claimLeft != null ? CONFIG.claimWindowHours - claimLeft / 3600e3 : 0;
-  const pastSample = EVENTS.find((e) => !e.open)!;
 
   const stepper = (
     <ol aria-label="購票進度" className="relative mb-8 grid grid-cols-5">
@@ -309,17 +312,17 @@ export function EventView({ ev }: { ev: EventItem }) {
 
       <section aria-labelledby="wall-h" className="mt-12">
         <h3 id="wall-h" className="mb-1 border-b-2 border-ink pb-2 text-[1.3rem]">收藏</h3>
-        <p className="mt-3 mb-4 text-muted">入場過的票會升級成收藏版。</p>
+        <p className="mt-3 text-muted">入場過的票會升級成收藏版；獎勵在同一範圍內累計。</p>
+        <p className="mt-1 mb-4 text-[.9rem] text-muted">獎勵範圍：<span className="font-bold text-ink">{scopeLabel}</span></p>
         <ul className="mb-6 flex flex-wrap gap-2">
-          <li><Stamp tone={s.checkedIn ? 'solid' : 'muted'}>首次入場{s.checkedIn ? '' : '（未解鎖）'}</Stamp></li>
-          <li><Stamp tone={s.checkedIn ? 'solid' : 'muted'}>抽籤權重 +1%{s.checkedIn ? '' : '（未解鎖）'}</Stamp></li>
-          <li><Stamp>連續參加 2 場（未解鎖）</Stamp></li>
+          <li><Stamp tone={scopeStats.attendance >= 1 ? 'solid' : 'muted'}>首次入場{scopeStats.attendance >= 1 ? ' +1%' : '（未解鎖）'}</Stamp></li>
+          <li><Stamp tone={bonusPct > 0 ? 'solid' : 'muted'}>抽籤權重 +{bonusPct}%{bonusPct > 0 ? '' : '（未解鎖）'}</Stamp></li>
+          <li><Stamp tone={scopeStats.attendance >= 2 ? 'solid' : 'muted'}>參加 {scopeStats.attendance} 場{scopeStats.attendance >= 2 ? '' : `（還差 ${2 - scopeStats.attendance} 場）`}</Stamp></li>
         </ul>
         <div className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] justify-items-center gap-6">
-          {s.claimed && <NftTicket state={ticketState} title={ev.title} image={ev.image} date={dateLabel(ev.date)} venue={`${ev.city} ${ev.venue}`} holder={s.meId}
-            tokenId={s.tokenId} total={info.total} kind={s.blindBox ? '盲盒票' : '一般票'} bundle={bundle.name} checkedInAt={s.checkedInAt} voidText={s.returned ? 'RETURNED' : 'TRANSFERRED'} />}
-          <NftTicket state="collectible" title={pastSample.title} image={pastSample.image} date={dateLabel(pastSample.date)} venue={`${pastSample.city} ${pastSample.venue}`}
-            holder="範例" tokenId={12} total={40} kind="一般票" checkedInAt={pastSample.date.slice(0, 10)} />
+          {s.claimed ? <NftTicket state={ticketState} title={ev.title} image={ev.image} date={dateLabel(ev.date)} venue={`${ev.city} ${ev.venue}`} holder={s.meId}
+            tokenId={s.tokenId} total={info.total} kind={s.blindBox ? '盲盒票' : '一般票'} bundle={bundle.name} checkedInAt={s.checkedInAt} voidText={s.returned ? 'RETURNED' : 'TRANSFERRED'} />
+            : <div className="grid h-[16rem] w-full max-w-[20rem] place-items-center rounded-[var(--radius-ticket)] border-2 border-dashed border-rule p-6 text-center text-[.9rem] text-muted">領票並入場後，收藏版票券會出現在這裡。</div>}
         </div>
       </section>
     </div>

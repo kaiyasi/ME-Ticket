@@ -14,6 +14,7 @@ export type EventInfo = {
   deadline: number; drawn: boolean; cancelled: boolean;
   total: number; general: number; blind: number; price: string; blindPrice: string;
   registrants: number | null; minted: number | null;
+  scopeId: string; scopeLabel: string; organizer: string;
 };
 
 export function initialInfo(ev: EventItem): EventInfo {
@@ -21,7 +22,7 @@ export function initialInfo(ev: EventItem): EventInfo {
   return {
     loaded: !ev.open, demo: true, contract: null, explorer: null, deadline: 0, drawn: false, cancelled: false,
     total: CONFIG.totalTickets, general: 95, blind: 5, price, blindPrice: ev.open ? CONFIG.blindBoxPriceMec : String(Number(price) / 2),
-    registrants: null, minted: null,
+    registrants: null, minted: null, scopeId: '', scopeLabel: '', organizer: '',
   };
 }
 
@@ -36,15 +37,17 @@ export function useEventInfo(ev: EventItem) {
       try {
         const provider = live ? testnetProvider() : localProvider();
         const t = new ethers.Contract(addr, TICKET_ABI, provider);
-        const [dl, drawn, total, general, blind, price, blindPrice, regs, minted, cancelled] = await Promise.all([
+        const [dl, drawn, total, general, blind, price, blindPrice, regs, minted, cancelled, scopeId, scopeLabel, organizer] = await Promise.all([
           t.registrationDeadline(), t.drawn(), t.totalTickets(), t.generalTickets(), t.blindBoxCount(),
           t.ticketPrice(), t.blindBoxPrice(), t.registrantCount(), t.mintedCount(), t.cancelled(),
+          t.scopeId(), t.scopeLabel(), t.organizer(),
         ]);
         if (gone) return;
         setInfo({
           loaded: true, demo: false, contract: addr, explorer: live ? `${CONFIG.testnet.explorerUrl}/zh-TW/address/${addr}` : null,
           deadline: Number(dl), drawn, cancelled, total: Number(total), general: Number(general), blind: Number(blind),
           price: ethers.formatEther(price), blindPrice: ethers.formatEther(blindPrice), registrants: Number(regs), minted: Number(minted),
+          scopeId, scopeLabel, organizer,
         });
       } catch {
         if (gone) return;

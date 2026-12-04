@@ -3,15 +3,17 @@ pragma solidity ^0.8.28;
 
 import "@openzeppelin/contracts/access/Ownable.sol";
 
-/// @notice Weight store shared by every ME Ticket event.
+/// @notice Weight store shared by every ME Ticket event, scoped per reward
+/// group (organizer by default, or a series / one event / global).
 interface IMeTicketRegistry {
     function forwarder() external view returns (address);
-    function weightOf(bytes32 meId) external view returns (int256);
-    function weightsOf(bytes32[] calldata meIds) external view returns (int256[] memory);
-    function init(bytes32 meId) external;
-    function setWeight(bytes32 meId, int256 weightBps) external;
-    function setWeights(bytes32[] calldata meIds, int256[] calldata weightBps) external;
-    function attended(bytes32 meId) external;
+    function weightOf(bytes32 scope, bytes32 meId) external view returns (int256);
+    function weightsOf(bytes32 scope, bytes32[] calldata meIds) external view returns (int256[] memory);
+    function attendanceOf(bytes32 scope, bytes32 meId) external view returns (uint256);
+    function init(bytes32 scope, bytes32 meId) external;
+    function setWeight(bytes32 scope, bytes32 meId, int256 weightBps) external;
+    function setWeights(bytes32 scope, bytes32[] calldata meIds, int256[] calldata weightBps) external;
+    function attended(bytes32 scope, bytes32 meId) external;
     function isStaff(address eventContract, address account) external view returns (bool);
     function weightedOrder(uint256[] calldata sizes, int256[] calldata ws, bytes32 drawRandomness)
         external
@@ -19,15 +21,14 @@ interface IMeTicketRegistry {
         returns (uint256[] memory);
 }
 
-/// @title ME Ticket — cross-event weight registry
-/// @notice One registry, deployed once, holds every ME ID's lottery weight
-/// (basis points, 10000 = base). Each event contract (TicketNFT) reads it
-/// at draw time and writes the locked-rule changes back (miss +2% capped,
-/// win resets to base, no-show -5% with no floor), so the tweaks carry
-/// over to the NEXT event instead of dying with one event's contract.
-/// Only event contracts the owner authorised can write. Anyone can read
-/// the current weight, and every change is logged in WeightChanged, so
-/// the weights a draw used are publicly checkable.
+/// @title ME Ticket — cross-event weight registry (scoped)
+/// @notice Every ME ID has one lottery weight per SCOPE. A scope is a reward
+/// group chosen by the organizer: their whole programme (default), a series
+/// of events, one event, or the global pool. Check-in adds +1% to the scope
+/// the event currently points at, so rewards accumulate inside that group
+/// instead of leaking across unrelated organizers.
+/// Only event contracts the owner authorised can write. Anyone can read the
+/// current weight and attendance count, and every change is logged.
 contract MeTicketRegistry is IMeTicketRegistry, Ownable {
     int256 public constant BASE_WEIGHT_BPS = 10_000;
     int256 public constant ATTEND_BONUS_BPS = 100; // +1% per attended event
@@ -36,9 +37,10 @@ contract MeTicketRegistry is IMeTicketRegistry, Ownable {
 
     struct Weight {
         int128 bps;
-        bool set; // false = never registered anywhere -> reads as base
+        bool set; // false = never registered in this scope -> reads as base
     }
-    mapping(bytes32 => Weight) private weightOfId;
+    mapping(bytes32 => mapping(bytes32 => Weight)) private weightOfId; // scope => meId
+    mapping(bytes32 => mapping(bytes32 => uint32)) private attendedCount; // scope => meId
     mapping(address => bool) public isEvent;
     /// @notice Trusted ERC-2771 forwarder (MeRelay). Read by each event
     /// contract once, at deployment; changing it affects later events only.
@@ -49,7 +51,8 @@ contract MeTicketRegistry is IMeTicketRegistry, Ownable {
     event ForwarderSet(address forwarder);
     event StaffSet(address indexed eventContract, address indexed staff, bool allowed);
     event EventAuthorized(address indexed eventContract, bool allowed);
-    event WeightChanged(bytes32 indexed meId, int256 weightBps, address indexed eventContract);
+    event WeightChanged(bytes32 indexed scope, bytes32 indexed meId, int256 weightBps, address indexed eventContract);
+    event AttendanceRecorded(bytes32 indexed scope, bytes32 indexed meId, uint256 count);
 
     constructor(address _owner) Ownable(_owner) {}
 
@@ -57,6 +60,21 @@ contract MeTicketRegistry is IMeTicketRegistry, Ownable {
         require(isEvent[msg.sender], "not an authorised event");
         _;
     }
+
+    // ---- Scope ids (kept on-chain so every client derives them the same way) ----
+    function organizerScope(address organizer) public pure returns (bytes32) {
+        return keccak256(abi.encodePacked("me-ticket:organizer:", organizer));
+    }
+    function eventScope(address eventContract) public pure returns (bytes32) {
+        return keccak256(abi.encodePacked("me-ticket:event:", eventContract));
+    }
+    function seriesScope(bytes32 nameHash) public pure returns (bytes32) {
+        return keccak256(abi.encodePacked("me-ticket:series:", nameHash));
+    }
+    function seriesScopeOf(string calldata name) external pure returns (bytes32) {
+        return seriesScope(keccak256(bytes(name)));
+    }
+    bytes32 public constant GLOBAL_SCOPE = bytes32(0);
 
     function setEvent(address eventContract, bool allowed) external onlyOwner {
         isEvent[eventContract] = allowed;
@@ -77,40 +95,47 @@ contract MeTicketRegistry is IMeTicketRegistry, Ownable {
         emit StaffSet(eventContract, staff, allowed);
     }
 
-    /// @notice Attendance (check-in) record: +1%, capped like every bonus.
-    function attended(bytes32 meId) external onlyEvent {
-        int256 w = weightOf(meId) + ATTEND_BONUS_BPS;
+    /// @notice Attendance (check-in) record: +1% to this scope, capped like
+    /// every bonus, and a cumulative counter for the collection badges.
+    function attended(bytes32 scope, bytes32 meId) external onlyEvent {
+        int256 w = weightOf(scope, meId) + ATTEND_BONUS_BPS;
         if (w > WEIGHT_CAP_BPS) w = WEIGHT_CAP_BPS;
-        setWeight(meId, w);
+        setWeight(scope, meId, w);
+        attendedCount[scope][meId] += 1;
+        emit AttendanceRecorded(scope, meId, attendedCount[scope][meId]);
     }
 
-    function weightOf(bytes32 meId) public view returns (int256) {
-        Weight memory w = weightOfId[meId];
+    function weightOf(bytes32 scope, bytes32 meId) public view returns (int256) {
+        Weight memory w = weightOfId[scope][meId];
         return w.set ? int256(w.bps) : BASE_WEIGHT_BPS;
     }
 
-    function weightsOf(bytes32[] calldata meIds) external view returns (int256[] memory out) {
+    function weightsOf(bytes32 scope, bytes32[] calldata meIds) external view returns (int256[] memory out) {
         out = new int256[](meIds.length);
-        for (uint256 i = 0; i < meIds.length; i++) out[i] = weightOf(meIds[i]);
+        for (uint256 i = 0; i < meIds.length; i++) out[i] = weightOf(scope, meIds[i]);
+    }
+
+    function attendanceOf(bytes32 scope, bytes32 meId) external view returns (uint256) {
+        return attendedCount[scope][meId];
     }
 
     /// @notice Called at registration: first-time ME IDs get their slot
     /// written now (paid by the registrant), so the draw only updates
     /// existing slots and stays cheap at 1,000 registrants.
-    function init(bytes32 meId) external onlyEvent {
-        if (!weightOfId[meId].set) weightOfId[meId] = Weight(int128(BASE_WEIGHT_BPS), true);
+    function init(bytes32 scope, bytes32 meId) external onlyEvent {
+        if (!weightOfId[scope][meId].set) weightOfId[scope][meId] = Weight(int128(BASE_WEIGHT_BPS), true);
     }
 
-    function setWeight(bytes32 meId, int256 weightBps) public onlyEvent {
-        weightOfId[meId] = Weight(int128(weightBps), true);
-        emit WeightChanged(meId, weightBps, msg.sender);
+    function setWeight(bytes32 scope, bytes32 meId, int256 weightBps) public onlyEvent {
+        weightOfId[scope][meId] = Weight(int128(weightBps), true);
+        emit WeightChanged(scope, meId, weightBps, msg.sender);
     }
 
-    function setWeights(bytes32[] calldata meIds, int256[] calldata weightBps) external onlyEvent {
+    function setWeights(bytes32 scope, bytes32[] calldata meIds, int256[] calldata weightBps) external onlyEvent {
         require(meIds.length == weightBps.length, "length mismatch");
         for (uint256 i = 0; i < meIds.length; i++) {
-            weightOfId[meIds[i]] = Weight(int128(weightBps[i]), true);
-            emit WeightChanged(meIds[i], weightBps[i], msg.sender);
+            weightOfId[scope][meIds[i]] = Weight(int128(weightBps[i]), true);
+            emit WeightChanged(scope, meIds[i], weightBps[i], msg.sender);
         }
     }
 
