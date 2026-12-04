@@ -75,6 +75,7 @@ export function OrganizerConsole() {
   const [scope, setScope] = useState<{ id: string; label: string; organizer: string } | null>(null);
   const [seriesName, setSeriesName] = useState('');
   const [owned, setOwned] = useState<{ slug: string; title: string; date: string; address: string }[]>([]);
+  const [view, setView] = useState<'events' | 'settings' | 'event'>('events');
   const logBox = useRef<HTMLOListElement>(null);
   const seq = useRef(0);
 
@@ -126,7 +127,7 @@ export function OrganizerConsole() {
     } catch (err) { note(`更改失敗：${errText(err)}`, 'bad'); }
   }
 
-  const organizerScope = scope ? ethers.keccak256(ethers.solidityPacked(['string', 'address'], ['me-ticket:organizer:', scope.organizer])) : '';
+  const organizerScope = me ? ethers.keccak256(ethers.solidityPacked(['string', 'address'], ['me-ticket:organizer:', me])) : '';
   const eventScope = ethers.isAddress(addr) ? ethers.keccak256(ethers.solidityPacked(['string', 'address'], ['me-ticket:event:', addr])) : '';
   const scopeText = scope ? (scope.label || (scope.id === ethers.ZeroHash ? '全站共用' : scope.id === organizerScope ? '主辦方全部活動' : scope.id === eventScope ? '本場專屬' : '系列活動')) : '尚未讀取';
   const applySeries = () => {
@@ -153,6 +154,19 @@ export function OrganizerConsole() {
     return found;
   }, []);
 
+  function applySeriesAll() {
+    const name = seriesName.trim();
+    if (!name) return note('請先輸入系列名稱。', 'bad');
+    const id = ethers.keccak256(ethers.solidityPacked(['string', 'bytes32'], ['me-ticket:series:', ethers.keccak256(ethers.toUtf8Bytes(name))]));
+    void applyScopeAll(id, name);
+  }
+
+  async function openEvent(address: string) {
+    await loadEvent(address);
+    setView('event');
+    requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: 'smooth' }));
+  }
+
   async function applyScopeAll(id: string, label: string) {
     if (!signer.current || !owned.length) return note('沒有可套用的活動。', 'bad');
     try {
@@ -161,8 +175,9 @@ export function OrganizerConsole() {
         await (await c.setScope(id, label)).wait();
       }
       await refresh();
+      put('settings', `已套用到 ${owned.length} 場活動：${label}`, 'ok');
       note(`已套用到 ${owned.length} 場活動：${label}`, 'ok');
-    } catch (err) { note(`套用失敗：${errText(err)}`, 'bad'); }
+    } catch (err) { put('settings', `套用失敗：${errText(err)}`, 'bad'); note(`套用失敗：${errText(err)}`, 'bad'); }
   }
 
   useEffect(() => {
@@ -171,7 +186,6 @@ export function OrganizerConsole() {
     const a = live.current ? CONFIG.testnet.contractAddress : CONFIG.localContractAddress;
     setAddr(a);
     setNetLine(live.current ? `ME Network 測試網，chainId ${CONFIG.testnet.chainId}` : `本機 Hardhat 節點 ${CONFIG.localRpcUrl}`);
-    void loadEvent(a);
   }, [loadEvent]);
 
   // Side nav follows the phase in view.
@@ -202,9 +216,8 @@ export function OrganizerConsole() {
       const a = await signer.current.getAddress();
       setMe(a);
       note(`登入 ${a}`);
-      const list = await discover(a);
-      if (list.length && !list.some((e) => e.address.toLowerCase() === addr.toLowerCase())) await loadEvent(list[0].address);
-      else if (addr) await loadEvent(addr);
+      await discover(a);
+      setView('events');
     } catch (err) { note(`登入失敗：${errText(err)}`, 'bad'); }
   }
 
@@ -225,7 +238,7 @@ export function OrganizerConsole() {
   const t = () => ticket.current!;
   const signedIn = !!me;
   const d = data;
-  const roleText = !me ? '尚未登入，只能檢視' : role.owner ? '主辦方' : role.staff ? '驗票人員' : '不是這場活動的主辦方或驗票人員';
+  const roleText = !me ? '尚未登入，只能檢視' : !data ? '已登入' : role.owner ? '主辦方' : role.staff ? '驗票人員' : '不是這場活動的主辦方或驗票人員';
   const now = Date.now() / 1000;
   const staffAddr = () => { if (!ethers.isAddress(f.staff.trim())) { put('staff', '請輸入有效的 0x 地址。', 'bad'); return null; } return f.staff.trim(); };
 
@@ -235,56 +248,95 @@ export function OrganizerConsole() {
         <div className="absolute inset-y-0 right-0 hidden w-[34%] border-l-2 border-dashed border-band-ink/50 bg-[url('/images/organizer-desk-v1.webp')] bg-cover bg-center lg:block" aria-hidden="true" />
         <div className="relative mx-auto w-[min(var(--container-page),100%-2.5rem)] py-12">
           <div className="max-w-[40rem] lg:max-w-[58%]">
-            <p className="mb-3 inline-flex items-center gap-2 text-[.9rem] font-bold"><span className="size-2 rounded-full bg-yellow" aria-hidden="true" />{netLine || ' '}</p>
-            <h1 id="consoleTitle" className="wide text-[clamp(2.4rem,1.6rem+3vw,4rem)] leading-none">活動管理</h1>
-            <p className="mt-4 text-band-ink/85">開獎、揭曉盲盒、指派驗票人員、入場驗票與活動結算。每個動作都是主辦方帳號自己送出的鏈上交易，平台的轉送服務無法代為操作。</p>
-            <div className="mt-5 flex flex-wrap items-center gap-3">
-              <button type="button" className="btn btn-on-band" onClick={signIn}>{signedIn ? '切換帳號' : '登入主辦方帳號'}</button>
-              <p className="text-[.9rem] text-band-ink/85">{me ? `${me.slice(0, 8)}…${me.slice(-6)}，${roleText}` : roleText}</p>
-            </div>
-            {signedIn && (
-              <div className="mt-4">
-                <p className="text-[.8rem] font-bold tracking-wide">你的活動（{owned.length}）</p>
-                <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                  {owned.map((e) => (
-                    <button key={e.address} type="button" onClick={() => void loadEvent(e.address)}
-                      className={`rounded-[var(--radius-ctl)] border p-3 text-left transition-colors ${addr.toLowerCase() === e.address.toLowerCase() ? 'border-band-ink bg-band-ink/15' : 'border-band-ink/30 hover:bg-band-ink/10'}`}>
-                      <span className="block text-[.95rem] font-bold">{e.title}</span>
-                      <span className="block text-[.78rem] opacity-75">{e.date.slice(0, 10)} · {e.address.slice(0, 8)}…{e.address.slice(-6)}</span>
-                    </button>
-                  ))}
-                  {owned.length === 0 && <p className="text-[.9rem] opacity-80">這個帳號目前不是任何活動的 owner；可用下方地址手動開啟。</p>}
+            <p className="mb-3 inline-flex items-center gap-2 text-[.9rem] font-bold"><span className="size-2 rounded-full bg-yellow" aria-hidden="true" />{netLine || ' '}</p>
+            {view === 'event' ? (
+              <>
+                <button type="button" className="mb-3 cursor-pointer text-[.9rem] font-bold underline-offset-4 hover:underline" onClick={() => { setView('events'); setData(null); }}>← 我的活動</button>
+                <h1 id="consoleTitle" className="wide text-[clamp(2.4rem,1.4rem+3vw,3.6rem)] leading-none">{EVENTS.find((e) => e.address?.toLowerCase() === addr.toLowerCase())?.title ?? '活動管理'}</h1>
+                <p className="mt-3 font-mono text-[.85rem] text-band-ink/80">{addr}</p>
+                <div className="mt-5 rounded-[var(--radius-ctl)] border border-band-ink/30 p-4">
+                  <p className="text-[.8rem] font-bold tracking-wide">這場活動的獎勵範圍</p>
+                  <p className="mt-1 text-[.95rem]">目前：<span className="font-bold">{scopeText}</span></p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <button type="button" className="btn btn-sm btn-on-band" disabled={!role.owner || !scope} onClick={() => void setScopeTo(organizerScope, '主辦方全部活動')}>主辦方全部</button>
+                    <button type="button" className="btn btn-sm btn-on-band" disabled={!role.owner || !scope} onClick={() => void setScopeTo(eventScope, '本場專屬')}>本場專屬</button>
+                    <button type="button" className="btn btn-sm btn-on-band" disabled={!role.owner || !scope} onClick={() => void setScopeTo(ethers.ZeroHash, '全站共用')}>全站共用</button>
+                  </div>
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <input className="input h-9 min-w-[14rem] flex-1 border-band-ink/50 bg-band-ink/10 text-band-ink" placeholder="系列名稱，例如：ME 2026 巡演" value={seriesName} onChange={(e) => setSeriesName(e.target.value)} />
+                    <button type="button" className="btn btn-sm btn-on-band" disabled={!role.owner} onClick={applySeries}>套用系列</button>
+                  </div>
                 </div>
-              </div>
+              </>
+            ) : (
+              <>
+                <h1 id="consoleTitle" className="wide text-[clamp(2.4rem,1.6rem+3vw,4rem)] leading-none">主辦方</h1>
+                <p className="mt-4 text-band-ink/85">管理你的活動、獎勵範圍與現場驗票。所有操作都由主辦方帳號直接上鏈。</p>
+                <div className="mt-5 flex flex-wrap items-center gap-3">
+                  <button type="button" className="btn btn-on-band" onClick={signIn}>{signedIn ? '切換帳號' : '登入主辦方帳號'}</button>
+                  <p className="text-[.9rem] text-band-ink/85">{me ? `${me.slice(0, 8)}…${me.slice(-6)}，${roleText}` : roleText}</p>
+                </div>
+                {signedIn ? (
+                  <>
+                    <div role="tablist" aria-label="主辦方" className="mt-6 flex gap-1 border-b border-band-ink/30">
+                      <button type="button" role="tab" aria-selected={view === 'events'} onClick={() => setView('events')}
+                        className={`cursor-pointer px-4 pt-2 pb-2.5 text-[.95rem] font-bold ${view === 'events' ? 'border-b-[3px] border-band-ink text-band-ink' : 'text-band-ink/70 hover:text-band-ink'}`}>我的活動 <span className="opacity-70">{owned.length}</span></button>
+                      <button type="button" role="tab" aria-selected={view === 'settings'} onClick={() => setView('settings')}
+                        className={`cursor-pointer px-4 pt-2 pb-2.5 text-[.95rem] font-bold ${view === 'settings' ? 'border-b-[3px] border-band-ink text-band-ink' : 'text-band-ink/70 hover:text-band-ink'}`}>獎勵設定</button>
+                    </div>
+                    {view === 'events' ? (
+                      <div className="mt-4 grid gap-2 sm:grid-cols-2">
+                        {owned.map((e) => (
+                          <button key={e.address} type="button" onClick={() => void openEvent(e.address)}
+                            className="rounded-[var(--radius-ctl)] border border-band-ink/30 p-3 text-left transition-colors hover:bg-band-ink/10">
+                            <span className="block text-[.95rem] font-bold">{e.title}</span>
+                            <span className="block text-[.78rem] opacity-75">{e.date.slice(0, 10)} · {e.address.slice(0, 8)}…{e.address.slice(-6)}</span>
+                            <span className="mt-2 inline-block text-[.82rem] font-bold underline-offset-4 group-hover:underline">管理 →</span>
+                          </button>
+                        ))}
+                        {owned.length === 0 && <p className="text-[.9rem] opacity-80">這個帳號目前不是任何活動的 owner。</p>}
+                      </div>
+                    ) : (
+                      <div className="mt-4 grid gap-4">
+                        <div className="rounded-[var(--radius-ctl)] border border-band-ink/30 p-4">
+                          <p className="text-[.8rem] font-bold tracking-wide">登入帳號</p>
+                          <p className="mt-1 font-mono text-[.88rem]">{me}</p>
+                        </div>
+                        <div className="rounded-[var(--radius-ctl)] border border-band-ink/30 p-4">
+                          <p className="text-[.8rem] font-bold tracking-wide">預設獎勵範圍</p>
+                          <p className="mt-1 text-[.9rem] text-band-ink/80">套用到你名下所有活動（{owned.length} 場）。活動內仍可個別調整。</p>
+                          <div className="mt-3 flex flex-wrap gap-2">
+                            <button type="button" className="btn btn-sm btn-on-band" disabled={!owned.length} onClick={() => void applyScopeAll(organizerScope, '主辦方全部活動')}>主辦方全部</button>
+                            <button type="button" className="btn btn-sm btn-on-band" disabled={!owned.length} onClick={() => void applyScopeAll(ethers.ZeroHash, '全站共用')}>全站共用</button>
+                          </div>
+                          <div className="mt-3 flex flex-wrap items-center gap-2">
+                            <input className="input h-9 min-w-[14rem] flex-1 border-band-ink/50 bg-band-ink/10 text-band-ink" placeholder="系列名稱，例如：ME 2026 巡演" value={seriesName} onChange={(e) => setSeriesName(e.target.value)} />
+                            <button type="button" className="btn btn-sm btn-on-band" disabled={!owned.length} onClick={applySeriesAll}>套用系列到全部活動</button>
+                          </div>
+                          {res.settings && <p className={`mt-3 text-[.88rem] ${res.settings.tone === 'ok' ? 'text-[#7fe0b0]' : 'text-[#ff8fb5]'}`}>{res.settings.text}</p>}
+                        </div>
+                        <details className="text-[.85rem]">
+                          <summary className="cursor-pointer opacity-80">用合約地址開啟其他活動</summary>
+                          <form className="mt-2 flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); void openEvent(addr.trim()); }}>
+                            <label className="field min-w-[18rem] flex-1">活動合約地址
+                              <input className="input border-band-ink/50 bg-band-ink/10 font-mono text-[.88rem] text-band-ink hover:border-band-ink" value={addr} onChange={(e) => setAddr(e.target.value)} spellCheck={false} />
+                            </label>
+                            <button type="submit" className="btn btn-on-band">開啟</button>
+                          </form>
+                        </details>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <p className="mt-6 text-band-ink/80">登入後會列出你名下的活動。</p>
+                )}
+              </>
             )}
-            <details className="mt-3 text-[.85rem]">
-              <summary className="cursor-pointer opacity-80">用合約地址開啟其他活動</summary>
-              <form className="mt-2 flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); void loadEvent(addr.trim()); }}>
-                <label className="field min-w-[18rem] flex-1">活動合約地址
-                  <input className="input border-band-ink/50 bg-band-ink/10 font-mono text-[.88rem] text-band-ink hover:border-band-ink" value={addr} onChange={(e) => setAddr(e.target.value)} spellCheck={false} />
-                </label>
-                <button type="submit" className="btn btn-on-band">讀取</button>
-              </form>
-            </details>
-            <div className="mt-5 rounded-[var(--radius-ctl)] border border-band-ink/30 p-4">
-              <p className="text-[.8rem] font-bold tracking-wide">獎勵範圍</p>
-              <p className="mt-1 text-[.95rem]">目前：<span className="font-bold">{scopeText}</span></p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <button type="button" className="btn btn-sm btn-on-band" disabled={!role.owner || !scope} onClick={() => void setScopeTo(organizerScope, '主辦方全部活動')}>主辦方全部</button>
-                <button type="button" className="btn btn-sm btn-on-band" disabled={!role.owner || !scope} onClick={() => void setScopeTo(eventScope, '本場專屬')}>本場專屬</button>
-                <button type="button" className="btn btn-sm btn-on-band" disabled={!role.owner || !scope} onClick={() => void setScopeTo(ethers.ZeroHash, '全站共用')}>全站共用</button>
-                <button type="button" className="btn btn-sm btn-on-band" disabled={!role.owner || !owned.length || !scope} onClick={() => void applyScopeAll(organizerScope, '主辦方全部活動')}>套用到我的全部活動</button>
-              </div>
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                <input className="input h-9 min-w-[14rem] flex-1 border-band-ink/50 bg-band-ink/10 text-band-ink" placeholder="系列名稱，例如：ME 2026 巡演" value={seriesName} onChange={(e) => setSeriesName(e.target.value)} />
-                <button type="button" className="btn btn-sm btn-on-band" disabled={!role.owner} onClick={applySeries}>套用系列</button>
-              </div>
-              <p className="mt-2 text-[.78rem] text-band-ink/70">預設是主辦方全部活動；入場 +1% 只在同一範圍內累計。</p>
-            </div>
           </div>
         </div>
       </section>
 
+      {view === 'event' && (
       <div className="mx-auto w-[min(var(--container-page),100%-2.5rem)]">
         <dl aria-label="活動數據" className="tfield mt-8 grid grid-cols-2 border-y-2 border-ink sm:grid-cols-3 lg:grid-cols-5">
           {[
@@ -414,6 +466,7 @@ export function OrganizerConsole() {
           </div>
         </div>
       </div>
+      )}
     </>
   );
 }
