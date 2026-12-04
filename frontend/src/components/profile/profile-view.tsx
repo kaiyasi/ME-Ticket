@@ -8,7 +8,7 @@ import { ethers } from 'ethers';
 import { TICKET_ABI } from '@/abi.js';
 import { toBech32, walletFromKey, walletFromPhrase } from '@/browserWallet.js';
 import { createRelayerClient } from '@/relayer.js';
-import { EVENTS, dateLabel } from '@/lib/events';
+import { EVENTS, cardImage, dateLabel } from '@/lib/events';
 import type { EventItem } from '@/lib/types';
 import { clearAccount, getHistory, setAccount, short, useAccount, type Account, type HistoryEntry } from '@/lib/account';
 import { errText, testnetProvider } from '@/lib/live';
@@ -170,7 +170,7 @@ function Profile({ acc }: { acc: Account }) {
                   <motion.li key={r.ev.slug} initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.05 }}>
                     <Link href={`/events/${r.ev.slug}/`} transitionTypes={['nav-forward']}
                       className="ticket notch-x group grid grid-cols-[7rem_minmax(0,1fr)] text-ink no-underline [--cut:7rem] sm:grid-cols-[10rem_minmax(0,1fr)_auto] sm:[--cut:10rem]">
-                      <div className="min-h-[6.5rem] rounded-l-[var(--radius-ticket)] bg-sunk bg-cover bg-center" style={{ backgroundImage: `url('${r.ev.image}')` }} />
+                      <div className="min-h-[6.5rem] rounded-l-[var(--radius-ticket)] bg-sunk bg-cover bg-center" style={{ backgroundImage: `url('${cardImage(r.ev.image)}')` }} />
                       <div className="perf-l px-5 py-4">
                         <p className="text-[.82rem] font-bold text-pink-text">{dateLabel(r.ev.date)}</p>
                         <h3 className="text-[1.08rem]"><span className="link-draw">{r.ev.title}</span></h3>

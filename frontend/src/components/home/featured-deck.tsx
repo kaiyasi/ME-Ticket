@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion, type PanInfo } from 'motion/react';
 import type { EventItem } from '@/lib/types';
-import { dateParts } from '@/lib/events';
+import { cardImage, dateParts } from '@/lib/events';
 import { statusOf, useListing } from '@/lib/listing';
 import { Stamp } from '@/components/ui/stamp';
 import { ArrowLeft, ArrowRight } from '@/components/ui/icons';
@@ -79,7 +79,7 @@ export function FeaturedDeck({ events }: { events: EventItem[] }) {
                 onClick={() => claim({ slug: e.slug, from: 'deck' })}
                 className="ticket notch-x group grid min-h-[22rem] grid-cols-1 text-ink no-underline md:min-h-[27rem] md:grid-cols-[minmax(0,1fr)_22rem] md:[--cut:calc(100%-22rem)] max-md:notch-y max-md:[--cut:13rem]">
                 <KeyVisual slug={e.slug} from="deck" className="h-[13rem] rounded-t-[var(--radius-ticket)] bg-sunk bg-cover bg-center md:h-auto md:rounded-l-[var(--radius-ticket)] md:rounded-tr-none"
-                  style={{ backgroundImage: `url('${e.image}')` }} />
+                  style={{ backgroundImage: `url('${cardImage(e.image)}')` }} />
                 <div className="perf-t mx-4 flex flex-col items-start gap-1 px-1 pt-5 pb-6 md:perf-l md:mx-0 md:border-t-0 md:px-7 md:pt-7">
                   <Stamp tone={st.tone} tilt={-3}>{st.text}</Stamp>
                   <p className="wide mt-auto pt-6 text-[clamp(3.4rem,2rem+4vw,5.4rem)] leading-[.88] text-pink-text">{d.md}</p>

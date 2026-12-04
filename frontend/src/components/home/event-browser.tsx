@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { AnimatePresence, motion, useMotionValue, useReducedMotion, useSpring } from 'motion/react';
 import type { EventItem } from '@/lib/types';
-import { EVENTS, catLabel, dateParts } from '@/lib/events';
+import { EVENTS, cardImage, catLabel, dateParts } from '@/lib/events';
 import { statusOf, useListing } from '@/lib/listing';
 import { Stamp } from '@/components/ui/stamp';
 import { Tabs } from '@/components/ui/tabs';
@@ -21,8 +21,10 @@ function TicketCard({ e }: { e: EventItem }) {
     <Link href={`/events/${e.slug}/`} transitionTypes={['nav-forward']} onClick={() => claim({ slug: e.slug, from: 'grid' })}
       className="ticket notch-y group flex h-full flex-col text-ink no-underline [--cut:11rem]">
       <div className="relative">
-        <KeyVisual slug={e.slug} from="grid" className="h-[11rem] rounded-t-[var(--radius-ticket)] bg-sunk bg-cover bg-center transition-[filter] duration-[var(--d-fast)] group-hover:saturate-[1.15]"
-          style={{ backgroundImage: `url('${e.image}')` }} />
+        <KeyVisual slug={e.slug} from="grid" className="relative h-[11rem] overflow-hidden rounded-t-[var(--radius-ticket)] bg-sunk">
+          <img src={cardImage(e.image)} alt="" loading="lazy" decoding="async"
+            className="h-full w-full object-cover transition-[filter] duration-[var(--d-fast)] group-hover:saturate-[1.15]" />
+        </KeyVisual>
         <span className="absolute top-3 right-3 rounded-[4px] bg-stock px-2 py-1 text-[.76rem] leading-none font-bold">{catLabel(e)}</span>
       </div>
       <div className="perf-t mx-4 flex flex-1 flex-col gap-1.5 px-1 pt-4 pb-5">
@@ -76,7 +78,7 @@ function TourDates({ list }: { list: EventItem[] }) {
             initial={{ opacity: 0, scale: 0.85, rotate: -4 }} animate={{ opacity: 1, scale: 1, rotate: 2 }} exit={{ opacity: 0, scale: 0.85 }}
             transition={{ duration: 0.2 }}>
             <AnimatePresence initial={false}>
-              <motion.div key={hover.slug} className="absolute inset-0 bg-cover bg-center grayscale-[.4]" style={{ backgroundImage: `url('${hover.image}')` }}
+              <motion.div key={hover.slug} className="absolute inset-0 bg-cover bg-center grayscale-[.4]" style={{ backgroundImage: `url('${cardImage(hover.image)}')` }}
                 initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }} />
             </AnimatePresence>
           </motion.div>

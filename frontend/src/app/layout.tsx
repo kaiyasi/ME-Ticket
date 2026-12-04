@@ -5,7 +5,7 @@ import { SiteFooter } from '@/components/layout/site-footer';
 import './globals.css';
 
 const archivo = Archivo({ subsets: ['latin'], axes: ['wdth'], variable: '--font-archivo', display: 'swap' });
-const noto = Noto_Sans_TC({ weight: ['400', '500', '700', '900'], variable: '--font-noto', display: 'swap', preload: false });
+const noto = Noto_Sans_TC({ weight: 'variable', variable: '--font-noto', display: 'swap', preload: false });
 
 export const metadata: Metadata = {
   title: { default: 'ME Ticket：實名抽籤售票', template: '%s｜ME Ticket' },
