@@ -5,6 +5,7 @@
 //   A state change turns the ticket over to its new face.
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Stamp } from '@/components/ui/stamp';
+import { cardImage } from '@/lib/events';
 
 export type NftState = 'pass' | 'blind' | 'collectible' | 'void';
 export type NftProps = {
@@ -21,7 +22,7 @@ function Face(o: NftProps) {
   return (
     <div className={`notch-y relative rounded-[var(--radius-ticket)] [--cut:11.5rem] ${gold ? 'bg-yellow text-on-yellow' : 'bg-stock text-ink outline outline-1 -outline-offset-1 outline-rule'}`}>
       <div className={`relative h-[11.5rem] rounded-t-[var(--radius-ticket)] bg-sunk bg-cover bg-center ${st === 'blind' ? 'brightness-75 grayscale-[.5]' : ''} ${st === 'void' ? 'grayscale brightness-75' : ''}`}
-        style={{ backgroundImage: `url('${o.image}')` }}>
+        style={{ backgroundImage: `url('${cardImage(o.image)}')` }}>
         <span className={`absolute top-3 left-3 rounded-[4px] px-2 py-1 text-[.74rem] leading-none font-bold ${gold ? 'bg-on-yellow text-yellow' : 'bg-stock text-ink'}`}>{label}</span>
         <span className="wide absolute top-3 right-3 rounded-[4px] bg-stock px-2 py-1 text-[.74rem] leading-none text-ink">No. {no}{o.total ? ` / ${o.total}` : ''}</span>
         {st === 'blind' && <span className="absolute inset-0 m-auto h-fit w-fit rounded-[4px] bg-yellow px-3 py-2 text-[.95rem] font-black text-on-yellow">座位待揭曉</span>}
