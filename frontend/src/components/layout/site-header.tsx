@@ -7,9 +7,8 @@ import { ThemeToggle } from './theme-toggle';
 import { AccountChip } from './account-chip';
 import { SiteSearch } from './site-search';
 
-function Nav() {
+function NavLinks({ c }: { c?: string | null }) {
   const path = usePathname();
-  const c = useSearchParams().get('c');
   const items = [{ href: '/?c=concert', label: '演唱會', on: path === '/' && c === 'concert' }, { href: '/?c=campus', label: '校園', on: path === '/' && c === 'campus' }];
   return (
     <nav aria-label="主選單" className="hidden items-center gap-1 md:flex">
@@ -23,6 +22,10 @@ function Nav() {
   );
 }
 
+function Nav() {
+  return <NavLinks c={useSearchParams().get('c')} />;
+}
+
 export function SiteHeader() {
   const path = usePathname();
   const organizer = path.startsWith('/organizer');
@@ -30,8 +33,8 @@ export function SiteHeader() {
     <header className="site-header sticky top-0 z-20 bg-paper" style={{ viewTransitionName: 'site-header' }}>
       <div className="mx-auto flex min-h-[var(--head)] w-[min(var(--container-page),100%-2.5rem)] flex-wrap items-center gap-x-5 gap-y-2 py-2 md:flex-nowrap">
         <Wordmark role={organizer ? '主辦方' : undefined} />
-        {!organizer && <Suspense><Nav /></Suspense>}
-        {!organizer && <div className="order-last w-full md:order-none md:ml-auto md:max-w-[22rem]"><Suspense><SiteSearch /></Suspense></div>}
+        {!organizer && <Suspense fallback={<NavLinks />}><Nav /></Suspense>}
+        {!organizer && <div className="order-last w-full md:order-none md:ml-auto md:max-w-[22rem]"><SiteSearch /></div>}
         <div className="ml-auto flex items-center gap-1 md:ml-0">
           {organizer
             ? <Link href="/" className="btn-quiet btn btn-sm">回到購票頁</Link>
