@@ -163,8 +163,8 @@ claim without `paymentTx` uses and sweeps that deposit. The older
 Login verifies the ADR-036 signature once and sets an HttpOnly `me_session`
 cookie (12 h, `ME_SESSION_TTL_SEC`). After that the browser calls the API with
 the cookie, so the recovery phrase/private key is not needed for register,
-claim, transfer or the deposit check. Set `ME_COOKIE_SECURE=1` behind HTTPS
-(the NAS deployment does). The key is never stored: it only lives in the tab
+claim, transfer or the deposit check. Set `ME_COOKIE_SECURE=1` and `ME_ALLOWED_ORIGIN=https://your.host` behind
+HTTPS (the NAS deployment does). The key is never stored: it only lives in the tab
 during the login request.
 
 On 2026-12-03 a real testnet ME ID was checked end to end: the KYC API

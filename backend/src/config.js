@@ -18,6 +18,8 @@ export const config = {
   requestTtlSec: 300,
   // Browser login session lifetime (the private key is only needed to log in).
   sessionTtlSec: Number(process.env.ME_SESSION_TTL_SEC ?? 43200),
+  // Exact browser origin allowed to use the session cookie (prod: https://ticket.serelix.xyz).
+  allowedOrigin: process.env.ME_ALLOWED_ORIGIN ?? "",
   // Master seed for per-fan deposit addresses (see deposits.js). Keep it
   // secret; rotating it strands funds in previously derived addresses.
   depositSeed: process.env.ME_DEPOSIT_SEED ?? "",
