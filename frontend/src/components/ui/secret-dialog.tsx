@@ -204,7 +204,6 @@ export function SecretDialogHost() {
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => close(null)}>取消</button>
             <button type="submit" className="btn btn-sm">{req.mode === 'secret' ? '登入' : '確定'}</button>
           </div>
-          {req.mode === 'secret' && <p className="text-[.78rem] leading-relaxed text-muted">只留在這個分頁的記憶體，重新整理就登出。僅限測試網帳號，請勿輸入主網資產。</p>}
         </form>
       </div>
     </div>
