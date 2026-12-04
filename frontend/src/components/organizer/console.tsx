@@ -312,7 +312,7 @@ export function OrganizerConsole() {
                       <button type="button" role="tab" aria-selected={view === 'events'} onClick={() => setView('events')}
                         className={`cursor-pointer px-4 pt-2 pb-2.5 text-[.95rem] font-bold ${view === 'events' ? 'border-b-[3px] border-band-ink text-band-ink' : 'text-band-ink/70 hover:text-band-ink'}`}>我的活動 <span className="opacity-70">{owned.length}</span></button>
                       <button type="button" role="tab" aria-selected={view === 'settings'} onClick={() => setView('settings')}
-                        className={`cursor-pointer px-4 pt-2 pb-2.5 text-[.95rem] font-bold ${view === 'settings' ? 'border-b-[3px] border-band-ink text-band-ink' : 'text-band-ink/70 hover:text-band-ink'}`}>獎勵設定</button>
+                        className={`cursor-pointer px-4 pt-2 pb-2.5 text-[.95rem] font-bold ${view === 'settings' ? 'border-b-[3px] border-band-ink text-band-ink' : 'text-band-ink/70 hover:text-band-ink'}`}>設定</button>
                     </div>
                     {view === 'events' ? (
                       <ul className="mt-4 divide-y divide-band-ink/30 border-y border-band-ink/30">
