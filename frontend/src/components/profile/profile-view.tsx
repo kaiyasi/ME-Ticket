@@ -18,6 +18,7 @@ import { Stamp } from '@/components/ui/stamp';
 import { Tabs } from '@/components/ui/tabs';
 import { Swap } from '@/components/ui/icon-swap';
 import { Check, Copy } from '@/components/ui/icons';
+import { askSecret } from '@/components/ui/secret-dialog';
 
 // ---- address parsing: me1… (bech32) or 0x… ----
 const CHARSET = 'qpzry9x8gf2tvdw0s3jn54khce6mua7l';
@@ -73,7 +74,14 @@ function Login() {
   const [addr, setAddr] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
   async function keyLogin() {
-    const secret = window.prompt('貼上 ME Pass 帳號的助記詞或私鑰（只留在這個分頁的記憶體）。');
+    const secret = await askSecret({
+      title: '登入 ME Pass',
+      description: '用 ME Pass 帳號的助記詞或私鑰簽名，驗證 ME ID。',
+      validate: (s) => {
+        try { if (s.split(/\s+/).length >= 12) walletFromPhrase(s); else walletFromKey(s.startsWith('0x') ? s : `0x${s}`); return null; }
+        catch { return '助記詞或私鑰不正確，請確認單字與順序。'; }
+      },
+    });
     if (!secret) return;
     try {
       const t = secret.trim();
