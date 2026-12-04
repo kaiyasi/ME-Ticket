@@ -2,7 +2,7 @@
 import { ethers } from "ethers";
 import { resolveIdentity, AuthError } from "./identity.js";
 import { planCall, sendRelayed, contracts } from "./relay.js";
-import { PersistentSet } from "./store.js";
+import { PersistentSet, SessionStore } from "./store.js";
 import { depositAddress, depositWallet } from "./deposits.js";
 
 const REGISTRY_ABI = ["function isEvent(address) view returns (bool)"];
@@ -12,10 +12,17 @@ export function createService(config, { signer, fetchMeIdImpl, fetchImpl, now } 
   const payments = new PersistentSet(config.dataDir, "used-payments");
   const deposits = new PersistentSet(config.dataDir, "used-deposits");
   const knownMeIds = new PersistentSet(config.dataDir, "verified-me-ids");
+  const sessions = new SessionStore(config.dataDir);
   const registry = new ethers.Contract(config.registryAddress, REGISTRY_ABI, signer);
   const provider = signer.provider;
 
-  async function identify(req) {
+  async function identify(req, session) {
+    if (session) {
+      return {
+        request: { contract: req.contract, action: req.action, args: req.args ?? {} },
+        signer: session.signer, did: session.did, meId: session.meId, wallet: session.wallet, kycLevel: session.kycLevel,
+      };
+    }
     const id = await resolveIdentity(req, { config, nonces, fetchMeIdImpl, now });
     knownMeIds.add(id.meId);
     return id;
@@ -33,9 +40,24 @@ export function createService(config, { signer, fetchMeIdImpl, fetchImpl, now } 
     return { meId: id.meId, wallet: id.wallet, did: id.did, kycLevel: id.kycLevel };
   }
 
-  /** The fan's own deposit address + the exact price for this order. */
-  async function depositInfo(req) {
+  /** Verify the key once and issue a browser session cookie. */
+  async function login(req) {
     const id = await identify(req);
+    const token = sessions.create(id, config.sessionTtlSec);
+    return { token, meId: id.meId, wallet: id.wallet, did: id.did, kycLevel: id.kycLevel, signer: id.signer };
+  }
+
+  function sessionOf(token) {
+    return sessions.get(token);
+  }
+
+  function logout(token) {
+    sessions.delete(token);
+  }
+
+  /** The fan's own deposit address + the exact price for this order. */
+  async function depositInfo(req, session) {
+    const id = await identify(req, session);
     const { ticket } = await eventOf(id);
     const price = await ticket.priceFor(id.meId);
     const d = depositAddress(config.depositSeed, id.request.contract, id.meId);
@@ -43,8 +65,8 @@ export function createService(config, { signer, fetchMeIdImpl, fetchImpl, now } 
   }
 
   /** Has the deposit address received enough yet? */
-  async function checkDeposit(req) {
-    const id = await identify(req);
+  async function checkDeposit(req, session) {
+    const id = await identify(req, session);
     const { ticket } = await eventOf(id);
     const price = await ticket.priceFor(id.meId);
     const d = depositAddress(config.depositSeed, id.request.contract, id.meId);
@@ -55,8 +77,8 @@ export function createService(config, { signer, fetchMeIdImpl, fetchImpl, now } 
     };
   }
 
-  async function handle(req) {
-    const id = await identify(req);
+  async function handle(req, session) {
+    const id = await identify(req, session);
     const { relay, ticket } = await eventOf(id);
     const plan = await planCall(id, ticket, { config, payments, knownMeIds, fetchImpl, provider });
     // Deposit path: move the fan's payment to the relayer first, so the
@@ -70,5 +92,5 @@ export function createService(config, { signer, fetchMeIdImpl, fetchImpl, now } 
     return { ...sent, meId: id.meId, wallet: id.wallet };
   }
 
-  return { whoami, depositInfo, checkDeposit, handle };
+  return { whoami, login, sessionOf, logout, depositInfo, checkDeposit, handle };
 }

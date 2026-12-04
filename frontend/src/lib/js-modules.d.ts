@@ -21,6 +21,10 @@ declare module '@/relayer.js' {
   type Deposit = { address: string; me1: string; priceWei: string; priceMec: string };
   type DepositCheck = Deposit & { balanceWei: string; balanceMec: string; paid: boolean };
   export function createRelayerClient(o: { signer: string; signArbitrary: unknown; baseUrl?: string; contract?: string }): {
+    readonly hasSession: boolean;
+    login(): Promise<{ did: string; meId: string; wallet: string; kycLevel: string; signer: string }>;
+    session(): Promise<{ did: string; meId: string; wallet: string; kycLevel: string; signer: string } | null>;
+    logout(): Promise<unknown>;
     whoami(): Promise<{ did: string; meId: string; kycLevel: string }>;
     deposit(): Promise<Deposit>;
     checkDeposit(): Promise<DepositCheck>;

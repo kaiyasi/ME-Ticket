@@ -144,7 +144,7 @@ call, and logs each relay in `Relayed`.
 | `src/payments.js` | Legacy payment path: fan's MEC `MsgSend` to the treasury, checked on chain. Amount must be ≥ the price, and each payment is used once (1 MEC = 1e8 umec = 1e18 wei). |
 | `src/deposits.js` | Per-fan deposit addresses derived from `ME_DEPOSIT_SEED` (keccak of seed + event + ME ID). The fan pays their own address; the relayer validates the balance, sweeps it to itself and fronts the same value to the contract. |
 | `src/relay.js` | Turns each action into exactly one contract call. The fan's ME ID and wallet always come from the verified identity. |
-| `src/server.js` | HTTP API: `POST /api/whoami`, `POST /api/deposit`, `POST /api/deposit/check`, `POST /api/relay`, `GET /health`. |
+| `src/server.js` | HTTP API: `POST /api/login`, `POST /api/logout`, `GET /api/session`, `POST /api/whoami`, `POST /api/deposit`, `POST /api/deposit/check`, `POST /api/relay`, `GET /health`. |
 
 To run it:
 
@@ -159,6 +159,13 @@ derived addresses). The claim screen shows the fan a dedicated address; the
 "check" button asks `/api/deposit/check` whether it has been funded, and a
 claim without `paymentTx` uses and sweeps that deposit. The older
 `paymentTx` route is still accepted.
+
+Login verifies the ADR-036 signature once and sets an HttpOnly `me_session`
+cookie (12 h, `ME_SESSION_TTL_SEC`). After that the browser calls the API with
+the cookie, so the recovery phrase/private key is not needed for register,
+claim, transfer or the deposit check. Set `ME_COOKIE_SECURE=1` behind HTTPS
+(the NAS deployment does). The key is never stored: it only lives in the tab
+during the login request.
 
 On 2026-12-03 a real testnet ME ID was checked end to end: the KYC API
 returned `KYC_LEVEL_TWO`, and the relayed registration went through
