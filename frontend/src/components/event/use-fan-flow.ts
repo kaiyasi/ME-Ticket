@@ -129,6 +129,43 @@ export function useFanFlow(ev: EventItem) {
     return () => { gone = true; };
   }, [state.meId, state.winner, state.claimed, patch]);
 
+  // Applies a verified identity (from a fresh signature or an existing
+  // session cookie) and restores this fan's state for the event.
+  const applyIdentity = useCallback(async (client: ReturnType<typeof createRelayerClient>, wallet: BrowserWallet, me: { did: string; meId: string; kycLevel: string }) => {
+    chain.current.client = client;
+    chain.current.wallet = wallet;
+    patch({ meId: `DID ${me.did}`, meIdHash: me.meId });
+    setAccount({ address: wallet.address, evm: wallet.evmAddress, did: me.did, kyc: me.kycLevel });
+    say('login', `已登入：${wallet.address}（ME ID ${me.did}，${me.kycLevel} 已驗證）`, 'ok');
+    const reg = await chain.current.read!.registrants(me.meId);
+    if (reg.wallet !== ethers.ZeroAddress) {
+      patch({ registered: true, bundle: Number(reg.bundle) });
+      say('register', '這個 ME ID 已經登記過這場活動。');
+      if (await chain.current.read!.drawn()) await loadLiveDraw();
+      const tokenId = await findMyToken();
+      if (tokenId !== null) {
+        patch({ claimed: true, tokenId });
+        say('claim', `你持有票券 #${tokenId}。`, 'ok');
+      }
+    }
+    if (!ref.current.claimed) patch({ buyMode: true });
+  }, [patch, say, loadLiveDraw, findMyToken]);
+
+  // A browser session (HttpOnly cookie) survives reloads: no key needed.
+  useEffect(() => {
+    if (!live.current || !ev.open || state.meId) return;
+    let gone = false;
+    (async () => {
+      try {
+        const client = createRelayerClient({ signer: '', signArbitrary: async () => { throw new Error('session only'); }, contract: ev.address });
+        const me = await client.session();
+        if (!me || gone) return;
+        await applyIdentity(client, { address: me.signer || me.wallet, evmAddress: me.wallet, signArbitrary: async () => { throw new Error('session only'); } } as BrowserWallet, me);
+      } catch { /* not logged in */ }
+    })();
+    return () => { gone = true; };
+  }, [ev, state.meId, applyIdentity]);
+
   // ---- 1. login ----
   const login = useCallback(async () => {
     if (!live.current) {
@@ -153,28 +190,12 @@ export function useFanFlow(ev: EventItem) {
       derived = wallet;
       say('login', `驗證 ME ID 中：${wallet.address}…`);
       const client = createRelayerClient({ signer: wallet.address, signArbitrary: wallet.signArbitrary, contract: ev.address });
-      const me = await client.whoami();
-      chain.current.client = client;
-      chain.current.wallet = wallet;
-      patch({ meId: `DID ${me.did}`, meIdHash: me.meId });
-      setAccount({ address: wallet.address, evm: wallet.evmAddress, did: me.did, kyc: me.kycLevel });
-      say('login', `已登入：${wallet.address}（ME ID ${me.did}，${me.kycLevel} 已驗證）`, 'ok');
-      const reg = await chain.current.read!.registrants(me.meId);
-      if (reg.wallet !== ethers.ZeroAddress) {
-        patch({ registered: true, bundle: Number(reg.bundle) });
-        say('register', '這個 ME ID 已經登記過這場活動。');
-        if (await chain.current.read!.drawn()) await loadLiveDraw();
-        const tokenId = await findMyToken();
-        if (tokenId !== null) {
-          patch({ claimed: true, tokenId });
-          say('claim', `你持有票券 #${tokenId}。`, 'ok');
-        }
-      }
-      if (!ref.current.claimed) patch({ buyMode: true });
+      const me = await client.login();
+      await applyIdentity(client, wallet, me);
     } catch (err) {
       say('login', `登入失敗：${errText(err)}${derived ? `（這組助記詞／私鑰的地址是 ${derived.address}）` : ''}`, 'bad');
     }
-  }, [ev, patch, say, loadLiveDraw, findMyToken]);
+  }, [ev, patch, say, applyIdentity]);
 
   // ---- 2. register ----
   const register = useCallback(async (mode: 'single' | 'group', groupText: string) => {

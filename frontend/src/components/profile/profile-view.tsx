@@ -89,7 +89,7 @@ function Login() {
       const wallet = t.split(/\s+/).length >= 12 ? walletFromPhrase(t) : walletFromKey(t.startsWith('0x') ? t : `0x${t}`);
       derived = wallet;
       setMsg(`驗證 ME ID 中：${wallet.address}…`);
-      const me = await createRelayerClient({ signer: wallet.address, signArbitrary: wallet.signArbitrary }).whoami();
+      const me = await createRelayerClient({ signer: wallet.address, signArbitrary: wallet.signArbitrary }).login();
       setAccount({ address: wallet.address, evm: wallet.evmAddress, did: me.did, kyc: me.kycLevel });
     } catch (err) { setMsg(`登入失敗：${errText(err)}${derived ? `（這組助記詞／私鑰的地址是 ${derived.address}）` : ''}`); }
   }
@@ -155,7 +155,7 @@ function Profile({ acc }: { acc: Account }) {
           }}>
             <Swap k={copied ? 'y' : 'n'}>{copied ? <><Check size={16} />已複製</> : <><Copy size={16} />複製地址</>}</Swap>
           </button>
-          <button type="button" className="btn btn-quiet" onClick={clearAccount}>登出</button>
+          <button type="button" className="btn btn-quiet" onClick={() => { void fetch('/api/logout', { method: 'POST', headers: { 'x-me-ticket': '1' } }).catch(() => {}); clearAccount(); }}>登出</button>
         </div>
       </header>
 

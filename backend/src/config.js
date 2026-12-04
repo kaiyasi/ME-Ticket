@@ -16,6 +16,8 @@ export const config = {
   // Minimum ME ID level per event contract (lowercased address), default 1.
   kycMinimum: JSON.parse(process.env.ME_KYC_MINIMUM ?? "{}"),
   requestTtlSec: 300,
+  // Browser login session lifetime (the private key is only needed to log in).
+  sessionTtlSec: Number(process.env.ME_SESSION_TTL_SEC ?? 43200),
   // Master seed for per-fan deposit addresses (see deposits.js). Keep it
   // secret; rotating it strands funds in previously derived addresses.
   depositSeed: process.env.ME_DEPOSIT_SEED ?? "",

@@ -1,11 +1,9 @@
 // ME Ticket — client for the backend relayer (backend/src/server.js).
-// The fan signs each request in ME Pass (ADR-036, "sign arbitrary data");
-// the relayer verifies it, checks the ME ID, and sends the transaction.
+// Login verifies an ADR-036 signature once and sets an HttpOnly session
+// cookie; after that the key is not needed for register/claim/transfer.
 //
 // The signing call is injected: `signArbitrary(signerAddress, text)` must
 // resolve to { pubkey: base64 compressed key, signature: base64 r||s }.
-// Wire it to the ME Pass extension once its method is confirmed; until
-// then nothing here assumes a provider name.
 import { CONFIG } from './config.js';
 
 const ERRORS = {
@@ -23,6 +21,9 @@ const ERRORS = {
   unknown_event: '不是 ME Ticket 的活動。',
   unknown_member: '有團員還沒驗證 ME ID。',
   upstream: 'ME Network 服務暫時連不上，請稍後再試。',
+  session_expired: '登入已過期，請重新登入。',
+  csrf_header: '請求來源不明，請重新整理後再試。',
+  cross_origin: '請求來源不明，請重新整理後再試。',
 };
 
 function randomNonce() {
@@ -50,8 +51,18 @@ export class RelayerError extends Error {
 
 async function post(path, body, baseUrl) {
   const res = await fetch(`${baseUrl}${path}`, {
-    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'content-type': 'application/json', 'x-me-ticket': '1' },
+    body: JSON.stringify(body),
   });
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok) throw new RelayerError(out.error ?? 'chain_error', out.message);
+  return out;
+}
+
+async function get(path, baseUrl) {
+  const res = await fetch(`${baseUrl}${path}`, { credentials: 'same-origin', headers: { 'x-me-ticket': '1' } });
   const out = await res.json().catch(() => ({}));
   if (!res.ok) throw new RelayerError(out.error ?? 'chain_error', out.message);
   return out;
@@ -66,19 +77,49 @@ async function post(path, body, baseUrl) {
  */
 export function createRelayerClient({ signer, signArbitrary, baseUrl = CONFIG.testnet.relayerUrl || globalThis.location?.origin, contract = CONFIG.testnet.contractAddress }) {
   if (!baseUrl) throw new Error('relayer URL not configured (CONFIG.testnet.relayerUrl)');
+  let session = false;
   async function signed(action, args) {
     const payload = buildPayload({ contract, action, args });
     const { pubkey, signature } = await signArbitrary(signer, payload);
     return { signer, pubkey, signature, payload };
   }
+  async function call(action, args = {}) {
+    if (session) return post('/api/relay', { contract, action, args }, baseUrl);
+    return post('/api/relay', await signed(action, args), baseUrl);
+  }
   return {
+    /** True after login() or a successful session() check. */
+    get hasSession() { return session; },
+    login: async () => {
+      const out = await post('/api/login', await signed('login'), baseUrl);
+      session = true;
+      return out;
+    },
+    session: async () => {
+      try {
+        const out = await get('/api/session', baseUrl);
+        session = true;
+        return out;
+      } catch {
+        session = false;
+        return null;
+      }
+    },
+    logout: async () => {
+      session = false;
+      return post('/api/logout', {}, baseUrl).catch(() => ({}));
+    },
     whoami: async () => post('/api/whoami', await signed('whoami'), baseUrl),
-    deposit: async () => post('/api/deposit', await signed('deposit'), baseUrl),
-    checkDeposit: async () => post('/api/deposit/check', await signed('checkDeposit'), baseUrl),
-    register: async (bundle = 0) => post('/api/relay', await signed('register', { bundle }), baseUrl),
-    registerGroup: async (members, bundle = 0) => post('/api/relay', await signed('registerGroup', { members, bundle }), baseUrl),
-    claim: async (paymentTx) => post('/api/relay', await signed('claim', paymentTx ? { paymentTx } : {}), baseUrl),
-    transfer: async (tokenId, paymentTx) => post('/api/relay', await signed('transfer', { tokenId: String(tokenId), paymentTx }), baseUrl),
-    returnTicket: async (tokenId) => post('/api/relay', await signed('return', { tokenId: String(tokenId) }), baseUrl),
+    deposit: async () => session
+      ? post('/api/deposit', { contract, action: 'deposit', args: {} }, baseUrl)
+      : post('/api/deposit', await signed('deposit'), baseUrl),
+    checkDeposit: async () => session
+      ? post('/api/deposit/check', { contract, action: 'checkDeposit', args: {} }, baseUrl)
+      : post('/api/deposit/check', await signed('checkDeposit'), baseUrl),
+    register: async (bundle = 0) => call('register', { bundle }),
+    registerGroup: async (members, bundle = 0) => call('registerGroup', { members, bundle }),
+    claim: async (paymentTx) => call('claim', paymentTx ? { paymentTx } : {}),
+    transfer: async (tokenId, paymentTx) => call('transfer', { tokenId: String(tokenId), paymentTx }),
+    returnTicket: async (tokenId) => call('return', { tokenId: String(tokenId) }),
   };
 }
