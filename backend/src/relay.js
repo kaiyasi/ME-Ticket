@@ -4,6 +4,7 @@
 import { ethers } from "ethers";
 import { AuthError } from "./identity.js";
 import { verifyPayment } from "./payments.js";
+import { depositAddress } from "./deposits.js";
 
 export const TICKET_ABI = [
   "function register(bytes32)",
@@ -57,8 +58,16 @@ export async function planCall(id, ticket, deps) {
     }
     case "claim": {
       const price = await ticket.priceFor(id.meId);
-      const payment = await verifyPayment({ txHash: args.paymentTx, from: id.signer, minWei: price }, deps);
-      return { fn: "claimTicket", params: [id.meId], value: price, payment };
+      // Legacy path: a Cosmos MsgSend tx hash. Deposit path: the fan pays
+      // their own derived address and no hash is needed.
+      if (args.paymentTx) {
+        const payment = await verifyPayment({ txHash: args.paymentTx, from: id.signer, minWei: price }, deps);
+        return { fn: "claimTicket", params: [id.meId], value: price, payment };
+      }
+      const dep = depositAddress(deps.config.depositSeed, id.request.contract, id.meId);
+      const balance = deps.provider ? await deps.provider.getBalance(dep.address) : 0n;
+      if (balance < price) throw new AuthError("underpaid", `deposit has ${ethers.formatEther(balance)} MEC, ${ethers.formatEther(price)} needed`);
+      return { fn: "claimTicket", params: [id.meId], value: price, depositKey: dep.address };
     }
     case "transfer": {
       const tokenId = BigInt(args.tokenId);
@@ -74,9 +83,12 @@ export async function planCall(id, ticket, deps) {
 }
 
 /** Send the planned call through MeRelay; marks the payment used first. */
-export async function sendRelayed(id, plan, { relay, payments }) {
+export async function sendRelayed(id, plan, { relay, payments, deposits }) {
   // Consume before sending (atomic): a payment can fund one call only.
   if (plan.payment && !payments.add(plan.payment.key)) throw new AuthError("payment_used", "payment already used");
+  if (plan.depositKey && deposits && !deposits.add(`${plan.depositKey}:${id.meId}`)) {
+    throw new AuthError("payment_used", "deposit already used");
+  }
   const data = ticketIface.encodeFunctionData(plan.fn, plan.params);
   const tx = await relay.relay(id.request.contract, id.wallet, data, { value: plan.value ?? 0n });
   const r = await tx.wait();

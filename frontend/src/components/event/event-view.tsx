@@ -4,6 +4,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { CONFIG } from '@/config.js';
 import type { EventItem } from '@/lib/types';
 import { EVENTS, dateLabel } from '@/lib/events';
+import { useLive } from '@/lib/live';
 import { Tabs } from '@/components/ui/tabs';
 import { Stamp } from '@/components/ui/stamp';
 import { NftTicket, type NftState } from '@/components/ticket/nft-ticket';
@@ -38,6 +39,8 @@ export function EventView({ ev }: { ev: EventItem }) {
   const [mode, setMode] = useState<'single' | 'group'>('single');
   const [groupText, setGroupText] = useState('');
   const [transferTo, setTransferTo] = useState('');
+  const [copied, setCopied] = useState(false);
+  const live = useLive();
   const reduce = useReducedMotion();
   const tabsRef = useRef<HTMLDivElement>(null);
   useEffect(() => { if (/#(tickets|verify)$/.test(location.hash)) setTab(location.hash.slice(1) as Tab); }, []);
@@ -238,8 +241,35 @@ export function EventView({ ev }: { ev: EventItem }) {
                 <div><dt>剩 12 小時提醒</dt><dd>{elapsedH >= 12 ? '已推播' : '尚未發送'}</dd></div>
                 <div><dt>剩 1 小時提醒</dt><dd>{elapsedH >= 23 ? '已推播' : '尚未發送'}</dd></div>
               </dl>
-              <button type="button" className="btn btn-lg mt-5" onClick={flow.claim} disabled={!(s.drawn && s.winner && !s.claimed) || (claimLeft != null && claimLeft <= 0)}>一鍵領票（{total} MEC）</button>
-              <Result msg={s.msg.claim} />
+              {live ? (
+                s.winner && !s.claimed ? (
+                  s.deposit ? (
+                    <div className="mt-4 rounded-[var(--radius-ctl)] border-2 border-dashed border-rule p-4">
+                      <p className="text-[.8rem] font-bold text-muted">付款地址（ME 測試網）</p>
+                      <div className="mt-1 flex items-start gap-2">
+                        <code className="flex-1 break-all font-mono text-[.85rem]">{s.deposit.address}</code>
+                        <button type="button" className="btn btn-quiet btn-sm shrink-0" onClick={() => {
+                          void navigator.clipboard?.writeText(s.deposit!.address);
+                          setCopied(true);
+                          setTimeout(() => setCopied(false), 1500);
+                        }}>{copied ? '已複製' : '複製'}</button>
+                      </div>
+                      <p className="mt-1 break-all text-[.8rem] text-muted">ME 地址：<code>{s.deposit.me1}</code></p>
+                      <p className="mt-3 text-[.9rem]">應付 <span className="wide text-[1.15rem]">{s.deposit.priceMec}</span> MEC</p>
+                      <p className="mt-1 text-[.82rem] text-muted">轉帳後約 15–30 秒（1 個區塊）再按檢查，不用轉完馬上按。</p>
+                      <button type="button" className="btn mt-3" onClick={flow.claim} disabled={s.depositChecking || (claimLeft != null && claimLeft <= 0)}>{s.depositChecking ? '檢查中…' : '檢查是否收到'}</button>
+                      <Result msg={s.msg.claim} />
+                    </div>
+                  ) : (
+                    <p className="mt-4 text-[.85rem] text-muted">正在取得付款地址…</p>
+                  )
+                ) : null
+              ) : (
+                <>
+                  <button type="button" className="btn btn-lg mt-5" onClick={flow.claim} disabled={!(s.drawn && s.winner && !s.claimed) || (claimLeft != null && claimLeft <= 0)}>一鍵領票（{total} MEC）</button>
+                  <Result msg={s.msg.claim} />
+                </>
+              )}
             </div>
           </div>
         </StepCard>

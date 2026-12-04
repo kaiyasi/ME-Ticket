@@ -18,11 +18,15 @@ declare module '@/events.js' {
 declare module '@/abi.js' { export const TICKET_ABI: import('ethers').InterfaceAbi; }
 declare module '@/relayer.js' {
   type Out = { txHash: string; block: number; did?: string; meId?: string; kycLevel?: string };
+  type Deposit = { address: string; me1: string; priceWei: string; priceMec: string };
+  type DepositCheck = Deposit & { balanceWei: string; balanceMec: string; paid: boolean };
   export function createRelayerClient(o: { signer: string; signArbitrary: unknown; baseUrl?: string; contract?: string }): {
     whoami(): Promise<{ did: string; meId: string; kycLevel: string }>;
+    deposit(): Promise<Deposit>;
+    checkDeposit(): Promise<DepositCheck>;
     register(bundle?: number): Promise<Out>;
     registerGroup(members: string[], bundle?: number): Promise<Out>;
-    claim(paymentTx: string): Promise<Out>;
+    claim(paymentTx?: string): Promise<Out>;
     transfer(tokenId: string | number | bigint, paymentTx: string): Promise<Out>;
     returnTicket(tokenId: string | number | bigint): Promise<Out>;
   };

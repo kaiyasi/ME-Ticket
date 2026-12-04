@@ -130,16 +130,24 @@ call, and logs each relay in `Relayed`.
 | `src/adr036.js` | ADR-036 signature check. It handles ME Network keys (eth_secp256k1: keccak address and digest) and classic Cosmos keys. |
 | `src/kyc.js` | ME ID lookup `GET /metaearth/kyc/DID?address=`. Uses `kycLevel`; `hasMeId` alone is not enough. |
 | `src/identity.js` | Signed request → verified identity. Checks domain, expiry, single-use nonce, active DID, KYC level and address match. |
-| `src/payments.js` | Fan's MEC `MsgSend` to the treasury, checked on chain. Amount must be ≥ the price, and each payment is used once (1 MEC = 1e8 umec = 1e18 wei). |
+| `src/payments.js` | Legacy payment path: fan's MEC `MsgSend` to the treasury, checked on chain. Amount must be ≥ the price, and each payment is used once (1 MEC = 1e8 umec = 1e18 wei). |
+| `src/deposits.js` | Per-fan deposit addresses derived from `ME_DEPOSIT_SEED` (keccak of seed + event + ME ID). The fan pays their own address; the relayer validates the balance, sweeps it to itself and fronts the same value to the contract. |
 | `src/relay.js` | Turns each action into exactly one contract call. The fan's ME ID and wallet always come from the verified identity. |
-| `src/server.js` | HTTP API: `POST /api/whoami`, `POST /api/relay`, `GET /health`. |
+| `src/server.js` | HTTP API: `POST /api/whoami`, `POST /api/deposit`, `POST /api/deposit/check`, `POST /api/relay`, `GET /health`. |
 
 To run it:
 
 ```bash
 cd backend && npm install
-ME_RELAYER_KEY=… ME_RELAY_ADDRESS=… ME_REGISTRY_ADDRESS=… ME_TREASURY_ADDRESS=me1… npm start
+ME_RELAYER_KEY=… ME_RELAY_ADDRESS=… ME_REGISTRY_ADDRESS=… ME_TREASURY_ADDRESS=me1… \
+ME_DEPOSIT_SEED=… npm start
 ```
+
+`ME_DEPOSIT_SEED` is a secret master seed (rotation strands funds in already
+derived addresses). The claim screen shows the fan a dedicated address; the
+"check" button asks `/api/deposit/check` whether it has been funded, and a
+claim without `paymentTx` uses and sweeps that deposit. The older
+`paymentTx` route is still accepted.
 
 On 2026-12-03 a real testnet ME ID was checked end to end: the KYC API
 returned `KYC_LEVEL_TWO`, and the relayed registration went through
