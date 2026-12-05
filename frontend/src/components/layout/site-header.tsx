@@ -26,7 +26,6 @@ function CatBar({ c }: { c?: string | null }) {
           </Link>
         );
       })}
-      <Link href="/verification/index.html" className="ml-auto hidden shrink-0 border-b-2 border-transparent px-3 py-2.5 text-[.88rem] text-muted no-underline hover:text-ink sm:block">抽籤公平性驗證</Link>
     </nav>
   );
 }
