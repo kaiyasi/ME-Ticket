@@ -40,7 +40,7 @@ const orgs = createOrgs({
 });
 
 const COOKIE = "me_session";
-const MAX_BODY = 64 * 1024;
+const MAX_BODY = 1536 * 1024; // org logo + cover as data URLs
 const secureCookie = process.env.ME_COOKIE_SECURE === "1";
 
 function cookies(req) {
@@ -110,6 +110,16 @@ http.createServer(async (req, res) => {
       return send(res, 500, { error: "server_error" });
     }
   }
+  if (req.method === "GET" && req.url.startsWith("/api/public/orgs")) {
+    const u = new URL(req.url, "http://local");
+    const id = u.pathname.split("/")[4];
+    try {
+      return send(res, 200, id ? orgs.publicById(id) : orgs.publicByWallet(u.searchParams.get("wallet") ?? ""));
+    } catch (e) {
+      if (e instanceof AuthError) return send(res, 404, { error: e.code });
+      throw e;
+    }
+  }
   if (req.url.startsWith("/api/orgs") || req.url.startsWith("/api/invites/")) {
     if (!sameOrigin(req)) return send(res, 403, { error: "cross_origin" });
     const session = service.sessionOf(cookies(req)[COOKIE]);
@@ -135,6 +145,7 @@ http.createServer(async (req, res) => {
         if (!id && M === "POST") return send(res, 200, orgs.create(body, session));
         if (id && !sub && M === "GET") return send(res, 200, orgs.get(id, session));
         if (id && !sub && M === "PATCH") return send(res, 200, orgs.update(id, body, session));
+        if (id && !sub && M === "DELETE") return send(res, 200, orgs.destroy(id, body, session));
         if (sub === "invites" && !subId && M === "POST") return send(res, 200, orgs.invite(id, body, session));
         if (sub === "invites" && subId && M === "DELETE") return send(res, 200, orgs.revokeInvite(id, subId, session));
         if (sub === "members" && subId && M === "PATCH") return send(res, 200, orgs.setRole(id, subId, body.role, session));
