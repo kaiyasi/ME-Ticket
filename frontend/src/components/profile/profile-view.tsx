@@ -241,7 +241,7 @@ function Profile({ acc }: { acc: Account }) {
             {tab !== 'orders' && (() => {
               const list = tab === 'tickets' ? active : collected;
               return list.length
-                ? <div className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] justify-items-center gap-6">{list.map(card)}</div>
+                ? <div className="grid grid-cols-[repeat(auto-fill,minmax(19rem,1fr))] justify-items-center gap-6">{list.map(card)}</div>
                 : <p className="card px-6 py-10 text-muted">{tab === 'tickets' ? '目前沒有持有中的票券。' : '入場後，票券會升級成收藏版出現在這裡。'}</p>;
             })()}
           </motion.div>

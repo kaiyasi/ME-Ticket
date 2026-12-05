@@ -286,3 +286,17 @@ a:hover .link-draw, a:focus-visible .link-draw { background-size: 100% 2px; }
 @keyframes theme-reveal { from { clip-path: circle(0 at var(--tx) var(--ty)); } to { clip-path: circle(150vmax at var(--tx) var(--ty)); } }
 html.theme-switching::view-transition-old(root) { animation: none; }
 html.theme-switching::view-transition-new(root) { animation: theme-reveal 560ms cubic-bezier(.4, 0, .2, 1); }
+
+/* Collectible ticket: rainbow-gold foil frame with a slow moving sheen. */
+.holo-frame {
+  background: linear-gradient(115deg, #f7d774, #c9962a 18%, #ffeeb0 30%, #8fe3ff 42%, #f6a6ff 54%, #ffe08a 66%, #b8831c 82%, #f7d774);
+  background-size: 220% 220%;
+  animation: holo-shift 6s ease-in-out infinite alternate;
+}
+.holo-sheen {
+  background: linear-gradient(120deg, transparent 30%, rgb(255 255 255 / .55) 45%, rgb(160 220 255 / .35) 50%, rgb(255 170 240 / .35) 55%, transparent 70%);
+  background-size: 250% 100%;
+  animation: holo-shift 4.5s ease-in-out infinite alternate;
+}
+@keyframes holo-shift { from { background-position: 0% 50%; } to { background-position: 100% 50%; } }
+@media (prefers-reduced-motion: reduce) { .holo-frame, .holo-sheen { animation: none; } }
