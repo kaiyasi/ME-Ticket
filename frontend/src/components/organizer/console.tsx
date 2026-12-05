@@ -1,7 +1,7 @@
 'use client';
-// Organizer console. Organizer actions are direct EVM transactions signed by
-// the organizer's own key (the contract refuses them through the relayer).
-// Door staff use the same page for check-in.
+// Organization workspace. Members sign in with their ME ID; on-chain owner
+// actions are signed by the organization wallet, unlocked only when needed.
+// Door staff check in through the relayer, no keys (spec organizations-v1).
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ethers } from 'ethers';
@@ -15,6 +15,9 @@ import { EVENTS } from '@/lib/events';
 import { SeatAdmin } from './seat-admin';
 import { QrScanner } from './qr-scanner';
 import { seatLabel, seatOfToken } from '@/lib/seats';
+import { RANK, ROLE_LABEL, api, type Org, type OrgDetail } from '@/lib/orgs';
+import type { Session } from '@/lib/me-login';
+import { OrgMembers, OrgSettings } from './org-admin';
 
 const REGISTRY_ABI = [
   'function setStaff(address eventContract, address staff, bool allowed)',
@@ -94,15 +97,18 @@ function Kpi({ label, value, sub, bar }: { label: string; value: string | number
   );
 }
 
-export function OrganizerConsole() {
+export function OrganizerConsole({ session, detail, orgs, onSwitch, onReload, onLeft }:
+  { session: Session; detail: OrgDetail; orgs: Org[]; onSwitch: (id: string | null) => void; onReload: () => Promise<void>; onLeft: () => void }) {
+  const me = detail.org.wallet;
+  const rank = RANK[detail.role];
+  const role = { owner: rank >= RANK.admin, staff: rank >= RANK.staff };
+  const [relayerStaff, setRelayerStaff] = useState<boolean | null>(null);
   const live = useRef(false);
   const provider = useRef<ethers.JsonRpcProvider | null>(null);
   const signer = useRef<ethers.Signer | null>(null);
   const ticket = useRef<ethers.Contract | null>(null);
   const registry = useRef<ethers.Contract | null>(null);
   const [addr, setAddr] = useState('');
-  const [me, setMe] = useState<string | null>(null);
-  const [role, setRole] = useState({ owner: false, staff: false });
   const [data, setData] = useState<Data | null>(null);
   const [res, setRes] = useState<Record<string, Res>>({});
   const [log, setLog] = useState<LogLine[]>([]);
@@ -114,9 +120,7 @@ export function OrganizerConsole() {
   const [scope, setScope] = useState<{ id: string; label: string; organizer: string } | null>(null);
   const [seriesName, setSeriesName] = useState('');
   const [owned, setOwned] = useState<{ slug: string; title: string; date: string; address: string }[]>([]);
-  const [view, setView] = useState<'events' | 'settings' | 'event'>('events');
-  const [profile, setProfile] = useState({ name: '', contact: '', email: '', phone: '', payout: '', note: '' });
-  const [profileMsg, setProfileMsg] = useState<string | null>(null);
+  const [view, setView] = useState<'events' | 'members' | 'settings' | 'event'>('events');
   const logBox = useRef<HTMLOListElement>(null);
   const seq = useRef(0);
 
@@ -140,11 +144,9 @@ export function OrganizerConsole() {
       genClaimed: Number(genClaimed), blindClaimed: Number(blindClaimed), price: ethers.formatEther(price), blindPrice: ethers.formatEther(blindPrice),
       drawn, revealed, cancelled, deadline: Number(deadline), seed, randomness, balance: ethers.formatEther(balance),
     });
-    const a = signer.current ? await signer.current.getAddress() : null;
-    const isOwner = !!a && String(owner).toLowerCase() === a.toLowerCase();
-    const isStaff = isOwner || (!!a && await registry.current!.isStaff(t.target, a).catch(() => false));
-    setRole({ owner: isOwner, staff: isStaff });
-  }, []);
+    void owner;
+    if (detail.relayer && registry.current) setRelayerStaff(await registry.current.isStaff(t.target, detail.relayer).catch(() => null));
+  }, [detail.relayer]);
 
   const loadEvent = useCallback(async (address: string) => {
     if (!ethers.isAddress(address)) { note('活動合約地址格式不對。', 'bad'); return; }
@@ -159,8 +161,8 @@ export function OrganizerConsole() {
   }, [note, refresh]);
 
   async function setScopeTo(id: string, label: string) {
-    if (!ticket.current || !signer.current) return note('請先登入主辦方帳號。', 'bad');
-    if (!role.owner) return note('只有主辦方可以更改獎勵範圍。', 'bad');
+    if (!ticket.current || !role.owner) return note('只有擁有者或管理者可以更改獎勵範圍。', 'bad');
+    if (!(await ensureSigner())) return;
     try {
       await (await ticket.current.setScope(id, label)).wait();
       await refresh();
@@ -204,13 +206,14 @@ export function OrganizerConsole() {
 
   async function openEvent(address: string) {
     await loadEvent(address);
-    setSection('overview');
+    setSection(rank === RANK.staff ? 'door' : 'overview');
     setView('event');
     requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: 'smooth' }));
   }
 
   async function applyScopeAll(id: string, label: string) {
-    if (!signer.current || !owned.length) return note('沒有可套用的活動。', 'bad');
+    if (!owned.length) return note('沒有可套用的活動。', 'bad');
+    if (!(await ensureSigner())) return;
     try {
       for (const e of owned) {
         const c = new ethers.Contract(e.address, TICKET_ABI, signer.current);
@@ -228,66 +231,36 @@ export function OrganizerConsole() {
     const a = live.current ? CONFIG.testnet.contractAddress : CONFIG.localContractAddress;
     setAddr(a);
     setNetLine(live.current ? `ME Network 測試網，chainId ${CONFIG.testnet.chainId}` : `本機 Hardhat 節點 ${CONFIG.localRpcUrl}`);
-  }, [loadEvent]);
+    void discover(me);
+  }, [loadEvent, discover, me]);
 
 
-  async function signIn() {
-    try {
-      if (live.current) {
-        const key = await askSecret({
-          title: '主辦方登入',
-          description: '用主辦方或驗票人員帳號的私鑰簽名。主辦方操作直接上鏈，不經 relayer。',
-          secretKinds: ['key'],
-          validate: (s) => {
-            const hex = s.startsWith('0x') ? s : `0x${s}`;
-            try { new ethers.Wallet(hex); return null; } catch { return '私鑰格式不正確。'; }
-          },
-        });
-        if (!key) return;
-        const k = key.trim();
-        signer.current = new ethers.Wallet(k.startsWith('0x') ? k : `0x${k}`, provider.current!);
-      } else {
-        signer.current = await provider.current!.getSigner(0);
-      }
-      const a = await signer.current.getAddress();
-      setMe(a);
-      note(`登入 ${a}`);
-      await discover(a);
-      try {
-        const ts = Math.floor(Date.now() / 1000);
-        const signature = await signer.current!.signMessage(`ME Ticket organizer profile read\n${a}\n${ts}`);
-        const r = await fetch('/api/organizer/profile/read', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ address: a, ts, signature }) });
-        const j = await r.json();
-        if (j.profile) setProfile({ name: j.profile.name ?? '', contact: j.profile.contact ?? '', email: j.profile.email ?? '', phone: j.profile.phone ?? '', payout: j.profile.payout ?? '', note: j.profile.note ?? '' });
-      } catch { /* no profile yet */ }
-      setView('events');
-    } catch (err) { note(`登入失敗：${errText(err)}`, 'bad'); }
-  }
-
-  async function saveProfile() {
-    if (!signer.current || !me) return;
-    const clean = {
-      name: profile.name.trim().slice(0, 80),
-      contact: profile.contact.trim().slice(0, 60),
-      email: profile.email.trim().slice(0, 120),
-      phone: profile.phone.trim().slice(0, 40),
-      payout: profile.payout.trim().slice(0, 42),
-      note: profile.note.trim().slice(0, 300),
-    };
-    if (clean.payout && !ethers.isAddress(clean.payout)) return setProfileMsg('收款地址格式不正確（0x…）。');
-    try {
-      const ts = Math.floor(Date.now() / 1000);
-      const message = `ME Ticket organizer profile\n${me}\n${ts}\n${JSON.stringify(clean)}`;
-      const signature = await signer.current.signMessage(message);
-      const r = await fetch('/api/organizer/profile', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ address: me, ts, signature, profile: clean }) });
-      const j = await r.json();
-      if (!r.ok) return setProfileMsg(`儲存失敗：${j.message ?? j.error}`);
-      setProfile(j.profile);
-      setProfileMsg('已儲存');
-    } catch (err) { setProfileMsg(`儲存失敗：${errText(err)}`); }
+  /** The organization wallet signs owner actions; ask for it only when needed. */
+  async function ensureSigner() {
+    if (signer.current) return signer.current;
+    if (!live.current) signer.current = await provider.current!.getSigner(0);
+    else {
+      const key = await askSecret({
+        title: '解鎖組織錢包',
+        description: `這個操作要由組織收款錢包 ${short(me)} 簽署上鏈。私鑰只留在這個分頁的記憶體，重新整理就會清除。`,
+        secretKinds: ['key'],
+        validate: (x) => {
+          try { const w = new ethers.Wallet(x.trim().startsWith('0x') ? x.trim() : `0x${x.trim()}`); return w.address.toLowerCase() === me.toLowerCase() ? null : '這把私鑰不是組織的收款錢包。'; }
+          catch { return '私鑰格式不正確。'; }
+        },
+      });
+      if (!key) return null;
+      const k = key.trim();
+      signer.current = new ethers.Wallet(k.startsWith('0x') ? k : `0x${k}`, provider.current!);
+    }
+    if (ticket.current) ticket.current = ticket.current.connect(signer.current) as ethers.Contract;
+    if (registry.current) registry.current = registry.current.connect(signer.current) as ethers.Contract;
+    note('已解鎖組織錢包。');
+    return signer.current;
   }
 
   async function send(key: string, label: string, fn: () => Promise<ethers.ContractTransactionResponse>) {
+    if (!(await ensureSigner())) return;
     try {
       put(key, `${label}：送出中…`);
       const tx = await fn();
@@ -337,48 +310,32 @@ export function OrganizerConsole() {
       setDoor({ ok: true, text: `DID ${who.did}・票券 #${tokenId}${await c.tokenIsBlindBox(tokenId) ? '・盲盒票' : '・一般票'}${seat}`, tokenId, meId: who.meId, ready: true });
     } catch (e) { setDoor({ ok: false, text: errText(e) }); }
   }
+  async function checkinViaOrg(tokenId: string, meId: string) {
+    try {
+      put('checkin', `票券 #${tokenId} 入場：處理中，約需 15 秒…`);
+      const r = await api<{ txHash: string }>(`/api/orgs/${detail.org.id}/checkin`, 'POST', { event: addr, tokenId, meId });
+      put('checkin', `票券 #${tokenId} 已入場。`, 'ok', r.txHash);
+      note(`票券 #${tokenId} 入場 ${r.txHash}`, 'ok');
+      setDoor(null);
+      await refresh();
+    } catch (e) {
+      const m = (e as Error).message;
+      put('checkin', /staff only/i.test(m) ? '這場還沒啟用掃碼驗票，請擁有者或管理者在下方啟用。' : `入場失敗：${errText(e)}`, 'bad');
+    }
+  }
   const onScanCb = useCallback((text: string) => { setScanning(false); void admit(text); },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [addr, evMeta?.seatMap]);
-  const signedIn = !!me;
   const d = data;
-  const roleText = !me ? '尚未登入，只能檢視' : !data ? '已登入' : role.owner ? '主辦方' : role.staff ? '驗票人員' : '不是這場活動的主辦方或驗票人員';
   const now = Date.now() / 1000;
   const staffAddr = () => { if (!ethers.isAddress(f.staff.trim())) { put('staff', '請輸入有效的 0x 地址。', 'bad'); return null; } return f.staff.trim(); };
 
   const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
   const inputCls = 'input';
 
-  if (!signedIn) {
-    return (
-      <div className="relative min-h-[calc(100dvh-var(--head))] overflow-hidden bg-[#0b0d18] text-white">
-        <div aria-hidden="true" className="absolute inset-0 bg-[url('/images/organizer-desk-v1.webp')] bg-cover bg-center opacity-30 blur-[2px]" />
-        <div className="absolute inset-0 bg-gradient-to-br from-[#0b0d18] via-[#0b0d18]/85 to-transparent" aria-hidden="true" />
-        <div className="relative mx-auto grid w-[min(var(--container-page),100%-2.5rem)] gap-10 py-16 lg:grid-cols-[1.1fr_1fr] lg:items-center lg:py-24">
-          <div>
-            <p className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-[.8rem] backdrop-blur"><span className="size-2 rounded-full bg-[#5fd39a]" aria-hidden="true" />{netLine || ' '}</p>
-            <h1 className="mt-5 font-display text-[clamp(2.4rem,1.6rem+3vw,4rem)] leading-[1.05] font-semibold">ME Ticket 主辦方後台</h1>
-            <p className="mt-4 max-w-[34rem] text-[1.02rem] text-white/80">建立座位圖、執行公開可驗證的抽籤、現場驗票、結算票款。所有操作由你的主辦方帳號直接簽名上鏈。</p>
-            <ul className="mt-8 grid gap-3 text-[.95rem] text-white/85 sm:grid-cols-2">
-              {['票區與座位圖設定', '一鍵開獎，結果可重算', '驗票人員指派與入場', '票款、轉讓版稅提領'].map((x) => (
-                <li key={x} className="flex items-center gap-2.5"><span className="grid size-5 place-items-center rounded-full bg-pink text-[.7rem]" aria-hidden="true">✓</span>{x}</li>
-              ))}
-            </ul>
-          </div>
-          <div className="rounded-[var(--radius-card)] bg-stock p-7 text-ink shadow-[var(--shadow-lift)]">
-            <h2 className="text-[1.3rem]">登入</h2>
-            <p className="mt-1 text-[.9rem] text-muted">使用主辦方或驗票人員帳號的私鑰。私鑰只在你的瀏覽器裡簽名，不會送到伺服器。</p>
-            <button type="button" className="btn btn-lg btn-block mt-6" onClick={signIn}>登入主辦方帳號</button>
-            {log.length > 0 && <p className={`result mt-3 ${log[log.length - 1].tone === 'bad' ? 'result-bad' : ''}`}>{log[log.length - 1].text}</p>}
-            <p className="mt-6 border-t border-rule pt-4 text-[.82rem] text-muted">還不是主辦方？上架活動請聯絡 ME Ticket 團隊。</p>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   const navBtn = (on: boolean) => `flex shrink-0 cursor-pointer items-center gap-2.5 whitespace-nowrap lg:w-full rounded-[var(--radius-ctl)] px-3 py-2 text-left text-[.92rem] transition-colors duration-[var(--d-quick)] ${on ? 'bg-pink-soft font-bold text-pink-text' : 'text-ink hover:bg-sunk'}`;
-  const roleBadge = view === 'event' && d ? (role.owner ? <Stamp tone="blue">主辦方</Stamp> : role.staff ? <Stamp tone="ok">驗票人員</Stamp> : <Stamp>僅檢視</Stamp>) : null;
+  const roleBadge = view === 'event' && d ? <Stamp tone={role.owner ? 'blue' : role.staff ? 'ok' : undefined}>{ROLE_LABEL[detail.role]}</Stamp> : null;
+  const sections = SECTIONS.filter((x) => rank >= RANK.admin || (rank === RANK.staff ? x.id === 'door' : ['overview', 'log'].includes(x.id)));
 
   return (
     <div className="mx-auto grid w-[min(88rem,100%-2rem)] grid-cols-[minmax(0,1fr)] gap-6 py-6 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8">
@@ -386,23 +343,24 @@ export function OrganizerConsole() {
       <aside className="min-w-0 lg:sticky lg:top-[calc(var(--head)+1.5rem)] lg:self-start">
         <div className="card p-4">
           <div className="flex items-center gap-3">
-            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-ink font-bold text-paper">{(profile.name || 'M').slice(0, 1)}</span>
+            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-ink font-bold text-paper">{detail.org.name.slice(0, 1)}</span>
             <div className="min-w-0">
-              <p className="truncate font-bold">{profile.name || '未命名主辦方'}</p>
-              <p className="truncate font-mono text-[.75rem] text-muted">{me && short(me)}</p>
+              <p className="truncate font-bold">{detail.org.name}</p>
+              <p className="truncate text-[.75rem] text-muted">{ROLE_LABEL[detail.role]}・DID {session.did}</p>
             </div>
           </div>
           <nav aria-label="主辦方選單" className="mt-4 flex gap-1 overflow-x-auto lg:grid">
             <button type="button" className={navBtn(view === 'events')} onClick={() => { setView('events'); setData(null); }}>
-              <span aria-hidden="true">▦</span>我的活動<span className="ml-auto rounded-full bg-sunk px-2 text-[.75rem] text-muted">{owned.length}</span>
+              <span aria-hidden="true">▦</span>活動<span className="ml-auto rounded-full bg-sunk px-2 text-[.75rem] text-muted">{owned.length}</span>
             </button>
-            <button type="button" className={navBtn(view === 'settings')} onClick={() => { setView('settings'); setData(null); }}><span aria-hidden="true">⚙</span>主辦方設定</button>
+            {rank >= RANK.admin && <button type="button" className={navBtn(view === 'members')} onClick={() => { setView('members'); setData(null); }}><span aria-hidden="true">👥</span>成員</button>}
+            {rank === RANK.owner && <button type="button" className={navBtn(view === 'settings')} onClick={() => { setView('settings'); setData(null); }}><span aria-hidden="true">⚙</span>組織設定</button>}
           </nav>
           {view === 'event' && (
             <>
               <p className="mt-5 mb-1.5 truncate px-3 text-[.75rem] font-bold tracking-wide text-muted">{evMeta?.title ?? '活動'}</p>
               <nav aria-label="活動管理" className="flex gap-1 overflow-x-auto lg:grid">
-                {SECTIONS.map((x) => (
+                {sections.map((x) => (
                   <button key={x.id} type="button" className={navBtn(section === x.id)} aria-current={section === x.id ? 'page' : undefined} onClick={() => setSection(x.id)}>{x.label}</button>
                 ))}
               </nav>
@@ -410,7 +368,12 @@ export function OrganizerConsole() {
           )}
           <div className="mt-5 grid gap-1 border-t border-rule pt-4">
             <p className="px-3 text-[.75rem] text-muted">{netLine}</p>
-            <button type="button" className="btn btn-quiet btn-sm justify-start" onClick={signIn}>切換帳號</button>
+            {orgs.length > 1 && (
+              <select aria-label="切換組織" className="input h-9 py-1 text-[.85rem]" value={detail.org.id} onChange={(e) => { setView('events'); setData(null); onSwitch(e.target.value); }}>
+                {orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+              </select>
+            )}
+            <button type="button" className="btn btn-quiet btn-sm justify-start" onClick={() => onSwitch(null)}>← 所有組織</button>
           </div>
         </div>
       </aside>
@@ -420,7 +383,7 @@ export function OrganizerConsole() {
         {view === 'events' && (
           <div className="grid gap-6">
             <div className="flex flex-wrap items-end justify-between gap-3">
-              <div><h1 className="text-[1.6rem]">我的活動</h1><p className="text-[.9rem] text-muted">這個帳號名下的活動合約，點選進入管理。</p></div>
+              <div><h1 className="text-[1.6rem]">活動</h1><p className="text-[.9rem] text-muted">{detail.org.name} 的活動，點選進入管理。</p></div>
             </div>
             <div className="card overflow-hidden">
               <div className="hidden grid-cols-[minmax(0,2.2fr)_1fr_1fr_6rem] gap-4 border-b border-rule bg-sunk/60 px-5 py-2.5 text-[.78rem] font-bold text-muted md:grid">
@@ -447,27 +410,16 @@ export function OrganizerConsole() {
                     </li>
                   );
                 })}
-                {owned.length === 0 && <li className="px-5 py-10 text-center text-muted">這個帳號目前不是任何活動的主辦方。</li>}
+                {owned.length === 0 && <li className="px-5 py-10 text-center text-muted">這個組織目前還沒有活動。活動合約的擁有者需要是組織的收款錢包。</li>}
               </ul>
             </div>
           </div>
         )}
 
+        {view === 'members' && <OrgMembers detail={detail} session={session} onReload={onReload} onLeft={onLeft} />}
+
         {view === 'settings' && (
-          <div className="grid gap-6">
-            <div><h1 className="text-[1.6rem]">主辦方設定</h1><p className="text-[.9rem] text-muted">對外顯示的主辦方資料與所有活動的預設值。</p></div>
-            <Panel title="主辦方資料" desc="名稱會公開顯示；聯絡資訊只有你用簽章才讀得到。" aside={<button type="button" className="btn btn-sm" onClick={saveProfile}>儲存</button>}>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <label className="field">主辦方名稱<input className={inputCls} value={profile.name} onChange={(e) => setProfile({ ...profile, name: e.target.value })} placeholder="例如：ME Live 製作" /></label>
-                <label className="field">聯絡人<input className={inputCls} value={profile.contact} onChange={(e) => setProfile({ ...profile, contact: e.target.value })} /></label>
-                <label className="field">Email<input className={inputCls} type="email" value={profile.email} onChange={(e) => setProfile({ ...profile, email: e.target.value })} /></label>
-                <label className="field">電話<input className={inputCls} value={profile.phone} onChange={(e) => setProfile({ ...profile, phone: e.target.value })} /></label>
-                <label className="field sm:col-span-2">收款地址<small>結算與聯絡用途；鏈上提領目前仍轉給主辦方帳號。</small>
-                  <input className={`${inputCls} font-mono text-[.88rem]`} value={profile.payout} onChange={(e) => setProfile({ ...profile, payout: e.target.value })} placeholder="0x…" spellCheck={false} /></label>
-                <label className="field sm:col-span-2">備註<textarea className={inputCls} rows={2} value={profile.note} onChange={(e) => setProfile({ ...profile, note: e.target.value })} /></label>
-              </div>
-              {profileMsg && <p className={`result mt-3 ${profileMsg === '已儲存' ? 'result-ok' : 'result-bad'}`}>{profileMsg}</p>}
-            </Panel>
+          <OrgSettings detail={detail} session={session} onReload={onReload}>
             <Panel title="預設獎勵範圍" desc={`一次套用到你名下全部 ${owned.length} 場活動，活動內仍可個別調整。`}>
               <div className="flex flex-wrap gap-2">
                 <button type="button" className="btn btn-ghost btn-sm" disabled={!owned.length} onClick={() => void applyScopeAll(organizerScope, '主辦方全部活動')}>主辦方全部活動</button>
@@ -479,13 +431,7 @@ export function OrganizerConsole() {
               </div>
               <ResLine res={res.settings} className="mt-3" />
             </Panel>
-            <Panel title="用合約地址開啟活動" desc="開啟不在清單上的活動（例如你被指派為驗票人員的場次）。">
-              <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); void openEvent(addr.trim()); }}>
-                <label className="field min-w-[18rem] flex-1">活動合約地址<input className={`${inputCls} font-mono text-[.88rem]`} value={addr} onChange={(e) => setAddr(e.target.value)} spellCheck={false} /></label>
-                <button type="submit" className="btn">開啟</button>
-              </form>
-            </Panel>
-          </div>
+          </OrgSettings>
         )}
 
         {view === 'event' && (
@@ -494,7 +440,7 @@ export function OrganizerConsole() {
             <div className="card flex flex-wrap items-center gap-5 p-5">
               {evMeta && <img src={evMeta.image} alt="" className="aspect-[16/9] w-full shrink-0 rounded-[10px] object-cover sm:w-36" />}
               <div className="min-w-[14rem] flex-1">
-                <button type="button" className="mb-1 cursor-pointer text-[.82rem] text-muted hover:text-ink" onClick={() => { setView('events'); setData(null); }}>← 我的活動</button>
+                <button type="button" className="mb-1 cursor-pointer text-[.82rem] text-muted hover:text-ink" onClick={() => { setView('events'); setData(null); }}>← 活動列表</button>
                 <h1 className="text-[1.45rem] leading-tight">{evMeta?.title ?? '活動管理'}</h1>
                 <p className="text-[.85rem] text-muted">{evMeta ? `${evMeta.date.replace('T', ' ')}・${evMeta.city} ${evMeta.venue}` : ''}<span className="ml-2 font-mono">{short(addr)}</span></p>
               </div>
@@ -545,7 +491,7 @@ export function OrganizerConsole() {
 
             {d && section === 'seats' && (
               <Panel title="座位圖" desc="開獎前設定票區、加價與座位數，開獎後鎖定。盲盒票在開獎後由系統隨機配位。">
-                <SeatAdmin seatMap={evMeta?.seatMap} ticket={addr} signer={signer.current} owner={role.owner} drawn={d.drawn} onLog={note} />
+                <SeatAdmin seatMap={evMeta?.seatMap} ticket={addr} getSigner={ensureSigner} owner={role.owner} drawn={d.drawn} onLog={note} />
               </Panel>
             )}
 
@@ -594,19 +540,20 @@ export function OrganizerConsole() {
                       <p className={`text-[1.15rem] font-bold ${door.ok ? 'text-ok' : 'text-bad'}`}>{door.ok ? (door.ready ? '✓ 可以入場' : '查詢中') : '✕ 無法入場'}</p>
                       <p className="mt-1 text-[.92rem]">{door.text}</p>
                       {door.ready && door.tokenId && (
-                        <button type="button" className="btn btn-lg btn-block mt-3" onClick={() => void send('checkin', `票券 #${door.tokenId} 入場`, () => t().checkIn(door.tokenId!, door.meId!)).then(() => setDoor(null))}>確認放行</button>
+                        <button type="button" className="btn btn-lg btn-block mt-3" onClick={() => void checkinViaOrg(door.tokenId!, door.meId!)}>確認放行</button>
                       )}
                     </div>
                   )}
                   <ResLine res={res.checkin} className="mt-3" />
                 </Panel>
-                <Panel title="驗票人員" desc="指派或取消驗票人員的錢包地址，只有主辦方可以設定。">
-                  <label className="field">驗票人員地址<input className={`${inputCls} font-mono text-[.88rem]`} placeholder="0x…" value={f.staff} onChange={(e) => setF({ ...f, staff: e.target.value })} spellCheck={false} /></label>
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    <button type="button" className="btn" disabled={!role.owner} onClick={() => { const a = staffAddr(); if (a) void send('staff', '指派驗票人員', () => registry.current!.setStaff(t().target, a, true)); }}>指派</button>
-                    <button type="button" className="btn btn-ghost" disabled={!role.owner} onClick={() => { const a = staffAddr(); if (a) void send('staff', '取消指派', () => registry.current!.setStaff(t().target, a, false)); }}>取消指派</button>
-                    <button type="button" className="btn btn-quiet" onClick={async () => { const a = staffAddr(); if (!a || !registry.current) return; const yes = await registry.current.isStaff(t().target, a); put('staff', yes ? `${a} 是這場活動的驗票人員。` : `${a} 不是驗票人員。`); }}>查詢</button>
-                  </div>
+                <Panel title="掃碼驗票設定" desc="驗票人員用自己的 ME ID 登入就能驗票，不需要私鑰；入場由平台代為送出。每場活動需要先啟用一次。">
+                  <p className="text-[.95rem]">狀態：{relayerStaff == null ? '讀取中…' : relayerStaff ? <strong className="text-ok">已啟用</strong> : <strong className="text-bad">尚未啟用</strong>}</p>
+                  {relayerStaff === false && (
+                    role.owner
+                      ? <button type="button" className="btn mt-4" onClick={() => void send('staff', '啟用掃碼驗票', () => registry.current!.setStaff(t().target, detail.relayer, true))}>啟用這場的掃碼驗票</button>
+                      : <p className="mt-2 text-[.88rem] text-muted">請組織的擁有者或管理者啟用。</p>
+                  )}
+                  <p className="mt-4 text-[.85rem] text-muted">要新增驗票人員，請到「成員」產生驗票人員的邀請連結。</p>
                   <ResLine res={res.staff} className="mt-3" />
                 </Panel>
               </div>
