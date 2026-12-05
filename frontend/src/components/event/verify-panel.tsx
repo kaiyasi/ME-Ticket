@@ -60,7 +60,6 @@ export function VerifyPanel({ prefill }: { prefill: Prefill }) {
           <button type="button" className="btn btn-ghost" onClick={demo}>載入範例資料</button>
         </div>
         {note && <p className={`result mt-3 ${note.bad ? 'result-bad' : ''}`} aria-live="polite">{note.text}</p>}
-        <p className="mt-4 text-[.85rem] text-muted">也可以開獨立版：<a className="link" href="/verification/index.html" target="_blank" rel="noopener">抽籤驗證工具</a></p>
       </div>
 
       <div aria-live="polite">
