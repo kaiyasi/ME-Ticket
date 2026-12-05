@@ -2,6 +2,7 @@
 //   POST /api/login           signed request -> session cookie (HttpOnly)
 //   POST /api/logout          clears the session
 //   GET  /api/session         { did, meId, wallet, kycLevel } or 401
+//   GET|PUT /api/me/profile   the signed-in fan's profile (name, avatar, …)
 //   POST /api/whoami          signed request -> ME ID, wallet (no session)
 //   POST /api/deposit         session or signed -> this fan's payment address
 //   POST /api/deposit/check   session or signed -> { paid, balanceWei }
@@ -75,6 +76,27 @@ http.createServer(async (req, res) => {
     const session = service.sessionOf(cookies(req)[COOKIE]);
     if (!session) return send(res, 401, { error: "session_expired" });
     return send(res, 200, { did: session.did, meId: session.meId, wallet: session.wallet, kycLevel: session.kycLevel, signer: session.signer });
+  }
+  if (req.url === "/api/me/profile") {
+    const session = service.sessionOf(cookies(req)[COOKIE]);
+    if (!session) return send(res, 401, { error: "session_expired" });
+    if (req.method === "GET") return send(res, 200, { profile: service.myProfile(session) });
+    if (req.method !== "PUT") return send(res, 405, { error: "method_not_allowed" });
+    if (!sameOrigin(req)) return send(res, 403, { error: "cross_origin" });
+    if (req.headers["x-me-ticket"] !== "1") return send(res, 403, { error: "csrf_header" });
+    let raw = "";
+    for await (const chunk of req) {
+      raw += chunk;
+      if (raw.length > 128 * 1024) return send(res, 413, { error: "too_large" });
+    }
+    try {
+      return send(res, 200, { profile: service.saveMyProfile(JSON.parse(raw || "{}"), session) });
+    } catch (e) {
+      if (e instanceof AuthError) return send(res, 400, { error: e.code, message: e.message });
+      if (e instanceof SyntaxError) return send(res, 400, { error: "bad_request" });
+      console.error(e);
+      return send(res, 500, { error: "server_error" });
+    }
   }
   if (req.url.startsWith("/api/organizer/profile")) {
     if (!sameOrigin(req)) return send(res, 403, { error: "cross_origin" });

@@ -20,6 +20,8 @@ import { Swap } from '@/components/ui/icon-swap';
 import { Check, Copy } from '@/components/ui/icons';
 import { askSecret, PASSKEY } from '@/components/ui/secret-dialog';
 import { PasskeyPanel } from './passkey-panel';
+import { ProfileSettings } from './profile-settings';
+import { clearProfileCache, loadProfile, useProfile } from '@/lib/profile';
 import { offerPasskey, passkeyLogin, passkeySupported } from '@/lib/passkey';
 
 // ---- address parsing: me1… (bech32) or 0x… ----
@@ -48,7 +50,7 @@ type Held = { ev: EventItem; tokenId: number; blind: boolean; checkedIn: boolean
 type Row = { ev: EventItem; tickets: Held[]; status: { text: string; tone: 'pink' | 'blue' | 'ok' | 'muted' | 'solid' } };
 
 async function readEvent(ev: EventItem, acc: Account, provider: ethers.Provider) {
-  const t = new ethers.Contract(ev.address!, TICKET_ABI, provider);
+  const t = new ethers.Contract((ev.address ?? ev.ledger)!, TICKET_ABI, provider);
   const minted = Number(await t.mintedCount());
   const ids = await Promise.all([...Array(minted).keys()].map((i) => t.mintedTokenIds(i)));
   const owners = await Promise.all(ids.map((id) => t.ownerOf(id).catch(() => ethers.ZeroAddress)));
@@ -127,18 +129,24 @@ function Login() {
   );
 }
 
-type Tab = 'orders' | 'tickets' | 'collect';
+type Tab = 'orders' | 'tickets' | 'collect' | 'settings';
 function Profile({ acc }: { acc: Account }) {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [hist, setHist] = useState<HistoryEntry[]>([]);
   const [tab, setTab] = useState<Tab>('orders');
   const [copied, setCopied] = useState(false);
-  useEffect(() => { if (location.hash === '#tickets') setTab('tickets'); setHist(getHistory()); }, []);
+  const me = useProfile();
+  useEffect(() => {
+    if (location.hash === '#tickets') setTab('tickets');
+    if (location.hash === '#settings') setTab('settings');
+    setHist(getHistory());
+  }, []);
+  useEffect(() => { if (acc.did) loadProfile().catch(() => {}); }, [acc.did]);
   useEffect(() => {
     let gone = false;
     setRows(null);
     const provider = testnetProvider();
-    Promise.all(EVENTS.filter((e) => e.open).map((e) => readEvent(e, acc, provider).catch(() => null)))
+    Promise.all(EVENTS.filter((e) => e.address || e.ledger).map((e) => readEvent(e, acc, provider).catch(() => null)))
       .then((r) => { if (!gone) setRows(r.filter(Boolean) as Row[]); });
     return () => { gone = true; };
   }, [acc]);
@@ -146,7 +154,7 @@ function Profile({ acc }: { acc: Account }) {
   const active = all.filter((x) => !x.checkedIn), collected = all.filter((x) => x.checkedIn);
   const card = (x: Held) => (
     <NftTicket key={`${x.ev.slug}-${x.tokenId}`} state={x.checkedIn ? 'collectible' : x.blind ? 'blind' : 'pass'} title={x.ev.title} image={x.ev.image}
-      date={dateLabel(x.ev.date)} venue={`${x.ev.city} ${x.ev.venue}`} holder={acc.did ? `DID ${acc.did}` : short(acc.address)}
+      date={dateLabel(x.ev.date)} venue={`${x.ev.city} ${x.ev.venue}`} holder={me?.name ? `${me.name}・DID ${acc.did}` : acc.did ? `DID ${acc.did}` : short(acc.address)}
       tokenId={x.tokenId} total={x.total} kind={x.blind ? '盲盒票' : '一般票'} checkedInAt={x.checkedIn ? '已入場' : ''} />
   );
   const n = (v: number) => (rows ? <span className="wide ml-1 text-muted">{v}</span> : null);
@@ -154,10 +162,12 @@ function Profile({ acc }: { acc: Account }) {
   return (
     <div className="mx-auto mt-10 w-[min(var(--container-page),100%-2.5rem)]">
       <header className="flex flex-wrap items-center gap-5">
-        <Avatar addr={acc.address} size={64} />
+        <Avatar addr={acc.address} size={64} src={me?.avatar || undefined} />
         <div className="min-w-[14rem] flex-1">
-          <h1 className="wide text-[clamp(1.4rem,1rem+1.4vw,2rem)] break-all" title={acc.address}>{short(acc.address)}</h1>
-          <p className="text-[.85rem] text-muted"><code>{acc.evm}</code></p>
+          {me?.name
+            ? <><h1 className="text-[clamp(1.4rem,1rem+1.4vw,2rem)]">{me.name}</h1><p className="text-[.85rem] text-muted" title={acc.address}>{short(acc.address)}{me.city ? `・${me.city}` : ''}</p></>
+            : <><h1 className="wide text-[clamp(1.4rem,1rem+1.4vw,2rem)] break-all" title={acc.address}>{short(acc.address)}</h1><p className="text-[.85rem] text-muted"><code>{acc.evm}</code></p></>}
+          {me?.bio && <p className="mt-1 max-w-[40rem] text-[.9rem]">{me.bio}</p>}
           <p className="mt-2 flex flex-wrap gap-2">
             {acc.did ? <><Stamp tone="blue">ME ID 已驗證</Stamp><Stamp>DID {acc.did}</Stamp></> : <Stamp>錢包地址登入（只能檢視）</Stamp>}
           </p>
@@ -168,21 +178,26 @@ function Profile({ acc }: { acc: Account }) {
           }}>
             <Swap k={copied ? 'y' : 'n'}>{copied ? <><Check size={16} />已複製</> : <><Copy size={16} />複製地址</>}</Swap>
           </button>
-          <button type="button" className="btn btn-quiet" onClick={() => { void fetch('/api/logout', { method: 'POST', headers: { 'x-me-ticket': '1' } }).catch(() => {}); clearAccount(); }}>登出</button>
+          <button type="button" className="btn btn-quiet" onClick={() => { void fetch('/api/logout', { method: 'POST', headers: { 'x-me-ticket': '1' } }).catch(() => {}); clearAccount(); clearProfileCache(); }}>登出</button>
         </div>
       </header>
 
-      {acc.did && <PasskeyPanel />}
-
+      
       <div className="mt-8 mb-6 border-b border-rule">
         <Tabs id="profile" label="我的資料" value={tab} onChange={setTab} items={[
           { value: 'orders', label: <>訂票紀錄{n(rows?.length ?? 0)}</> },
           { value: 'tickets', label: <>我的票券{n(active.length)}</> },
           { value: 'collect', label: <>收藏{n(collected.length)}</> },
+          ...(acc.did ? [{ value: 'settings' as Tab, label: <>個人資料</> }] : []),
         ]} />
       </div>
 
-      {!rows ? (
+      {tab === 'settings' && acc.did ? (
+        <div className="grid gap-0">
+          <ProfileSettings addr={acc.address} did={acc.did} />
+          <PasskeyPanel />
+        </div>
+      ) : !rows ? (
         <ul aria-label="讀取鏈上資料中" className="grid gap-3">
           {[0, 1].map((i) => <li key={i} className="h-[6.5rem] animate-pulse rounded-[var(--radius-ticket)] bg-sunk" />)}
         </ul>
