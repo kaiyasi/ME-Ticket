@@ -357,6 +357,16 @@ export function useFanFlow(ev: EventItem) {
     } catch (err) { say('recompute', `讀取失敗：${errText(err)}`, 'bad'); }
   }, [say]);
 
+  // Payment watcher for the pay box: true once the deposit covers the price.
+  const probePaid = useCallback(async () => {
+    const client = chain.current.client;
+    const s = ref.current;
+    if (!live.current || !client || s.claimed) return false;
+    const pickNow = ev.seatMap && !s.blindBox && (s.seatRules?.mode ?? 0) === 0;
+    if (pickNow && !s.seat) return false;
+    try { return (await client.checkDeposit(pickNow && s.seat ? { seat: s.seat } : {})).paid; } catch { return false; }
+  }, [ev]);
+
   // ---- 4. claim ----
   const claim = useCallback(async () => {
     const s = ref.current;
@@ -519,7 +529,7 @@ export function useFanFlow(ev: EventItem) {
     finally { patch({ seatBusy: false }); }
   }, [ev, patch, say]);
 
-  return { state, live, login, register, draw, recompute, claim, transfer, returnTicket, cancelSim, checkIn, setBundle, setSeat, pickSeat, blindBuy, pickZone };
+  return { state, live, login, register, draw, recompute, claim, probePaid, transfer, returnTicket, cancelSim, checkIn, setBundle, setSeat, pickSeat, blindBuy, pickZone };
 }
 
 /** Which of the five steps are done, and which one is current. */

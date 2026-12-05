@@ -70,11 +70,25 @@ function sameOrigin(req) {
   if (config.allowedOrigin) return o === config.allowedOrigin;
   try { return new URL(o).host === (req.headers["x-forwarded-host"] ?? req.headers.host); } catch { return false; }
 }
+let deepCache = { at: 0, body: {} };
 let queue = Promise.resolve(); // one relayed tx at a time: nonces stay ordered
 
 http.createServer(async (req, res) => {
   if (req.method === "OPTIONS") return send(res, 204, {});
   if (req.method === "GET" && req.url === "/health") return send(res, 200, { ok: true, chainId: config.chainId });
+  // Deep check for monitors: no amounts or addresses, only pass/fail flags.
+  if (req.method === "GET" && req.url === "/health/deep") {
+    if (Date.now() - deepCache.at < 30_000) return send(res, deepCache.body.ok ? 200 : 503, deepCache.body);
+    const check = async (fn) => { try { return await Promise.race([fn(), new Promise((_, r) => setTimeout(() => r(new Error("timeout")), 8000))]); } catch { return false; } };
+    const [chain, relayerFunded, kyc] = await Promise.all([
+      check(async () => (await provider.getBlockNumber()) > 0),
+      check(async () => (await provider.getBalance(await signer.getAddress())) >= config.relayerFloorWei * 5n),
+      check(async () => (await fetch(`${config.cosmosRest}/cosmos/base/tendermint/v1beta1/node_info`)).ok),
+    ]);
+    const ok = chain && relayerFunded && kyc;
+    deepCache = { at: Date.now(), body: { ok, chain, relayerFunded, kyc } };
+    return send(res, ok ? 200 : 503, { ok, chain, relayerFunded, kyc });
+  }
   { const b = bucketOf(req.method, req.url); const wait = limiter(`${b}:${clientIp(req)}`, LIMITS[b]);
     if (wait) return send(res, 429, { error: "rate_limited", retryAfter: wait }, { "retry-after": String(wait) }); }
   if (req.method === "GET" && req.url === "/api/session") {

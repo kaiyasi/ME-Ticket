@@ -1,11 +1,29 @@
 'use client';
 // Checkout payment panel: amount first, then a scannable address (phone
 // wallets) or a copyable one (desktop), then one button to confirm.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 
-export function PayBox({ deposit, seatText, busy, expired, onCheck, children }:
-  { deposit: { address: string; me1: string; priceMec: string }; seatText?: string | null; busy: boolean; expired: boolean; onCheck: () => void; children?: React.ReactNode }) {
+export function PayBox({ deposit, seatText, busy, expired, onCheck, probe, children }:
+  { deposit: { address: string; me1: string; priceMec: string }; seatText?: string | null; busy: boolean; expired: boolean; onCheck: () => void;
+    /** Polled every 8 s; when it turns true the ticket is claimed automatically. */
+    probe?: () => Promise<boolean>; children?: React.ReactNode }) {
+  const [watching, setWatching] = useState(false);
+  const fired = useRef(false);
+  const latest = useRef({ busy, onCheck, probe });
+  latest.current = { busy, onCheck, probe };
+  useEffect(() => {
+    if (!probe || expired) return;
+    setWatching(true);
+    let stop = false;
+    const tick = async () => {
+      const l = latest.current;
+      if (stop || fired.current || l.busy || document.hidden || !l.probe) return;
+      if (await l.probe() && !stop && !fired.current) { fired.current = true; l.onCheck(); }
+    };
+    const id = setInterval(tick, 8000);
+    return () => { stop = true; clearInterval(id); setWatching(false); };
+  }, [!!probe, expired]); // eslint-disable-line react-hooks/exhaustive-deps
   const [qr, setQr] = useState<string | null>(null);
   const [copied, setCopied] = useState<'me1' | 'evm' | null>(null);
   useEffect(() => {
@@ -52,7 +70,10 @@ export function PayBox({ deposit, seatText, busy, expired, onCheck, children }:
         <button type="button" className="btn btn-lg btn-block" onClick={onCheck} disabled={busy || expired}>
           {busy ? <><span className="size-4 animate-spin rounded-full border-2 border-current border-r-transparent" aria-hidden="true" />確認付款中…</> : expired ? '付款期限已過' : '我已付款，完成領票'}
         </button>
-        <p className="mt-2 text-center text-[.78rem] text-muted">轉帳約 15–30 秒入帳。按下後系統會確認款項並自動出票。</p>
+        <p className="mt-2 flex items-center justify-center gap-1.5 text-center text-[.78rem] text-muted">
+          {watching && !busy && !expired && <span className="size-1.5 animate-pulse rounded-full bg-[#2F4BD8]" aria-hidden="true" />}
+          {watching ? '正在等候入帳，收到款項會自動出票，不用一直按。轉帳約 15–30 秒入帳。' : '轉帳約 15–30 秒入帳。按下後系統會確認款項並自動出票。'}
+        </p>
         {children}
       </div>
     </div>
