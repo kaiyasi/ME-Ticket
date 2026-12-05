@@ -14,7 +14,6 @@ import { askConfirm, askSecret } from '@/components/ui/secret-dialog';
 import { EVENTS } from '@/lib/events';
 import { SeatAdmin } from './seat-admin';
 import { QrScanner } from './qr-scanner';
-import { parseEntryPayload } from '@/components/event/qr-pass';
 import { seatLabel, seatOfToken } from '@/lib/seats';
 
 const REGISTRY_ABI = [
@@ -111,7 +110,7 @@ export function OrganizerConsole() {
   const [f, setF] = useState({ expireId: '', ciToken: '', ciMeId: '', staff: '' });
   const [section, setSection] = useState<Section>('overview');
   const [scanning, setScanning] = useState(false);
-  const [door, setDoor] = useState<{ ok: boolean; text: string; tokenId?: string; meId?: string } | null>(null);
+  const [door, setDoor] = useState<{ ok: boolean; text: string; tokenId?: string; meId?: string; ready?: boolean } | null>(null);
   const [scope, setScope] = useState<{ id: string; label: string; organizer: string } | null>(null);
   const [seriesName, setSeriesName] = useState('');
   const [owned, setOwned] = useState<{ slug: string; title: string; date: string; address: string }[]>([]);
@@ -304,35 +303,43 @@ export function OrganizerConsole() {
   }
   const t = () => ticket.current!;
   const evMeta = EVENTS.find((e) => e.address?.toLowerCase() === addr.toLowerCase());
-  // Door: look a ticket up on-chain and say plainly whether it can enter.
-  async function lookupTicket(raw: string, slot?: number) {
-    const id = raw.trim().replace(/^#/, '');
-    if (!/^\d+$/.test(id)) return setDoor({ ok: false, text: '票券編號格式不正確。' });
-    if (slot != null && Math.abs(Math.floor(Date.now() / 1000 / CONFIG.qrRefreshSeconds) - slot) > 2) return setDoor({ ok: false, text: 'QR 碼已過期（可能是截圖），請持票人重新打開票券頁面。' });
+  // Door: everything keys on the ME ID. Staff scan the fan's ME Pass code
+  // (or type the DID); the backend resolves it through KYC, then we find
+  // this ME ID's ticket on-chain and say plainly whether it can enter.
+  async function admit(text: string) {
+    const raw = text.trim();
+    if (!raw) return setDoor({ ok: false, text: '請掃描 ME Pass 或輸入 DID。' });
+    setDoor({ ok: true, text: '查詢中…' });
+    let who: { did: string; meId: string; kycLevel: string | null; status: string | null };
+    try {
+      const r = await fetch(`${CONFIG.testnet.relayerUrl}/api/door/identify`, { method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'include', body: JSON.stringify({ text: raw }) });
+      const body = await r.json();
+      if (!r.ok) return setDoor({ ok: false, text: body.error === 'no_me_id' ? '這個 ME Pass 沒有測試網的 ME ID。' : body.error === 'bad_request' ? '讀不到 ME ID，請改掃 ME Pass 的個人 QR 碼或輸入 DID。' : 'ME Network 暫時連不上，請稍後再試。' });
+      who = body;
+    } catch { return setDoor({ ok: false, text: '網路連線不穩，請稍後再試。' }); }
+    if (who.status && who.status !== 'DID_STATUS_ACTIVE') return setDoor({ ok: false, text: `DID ${who.did} 目前不是有效狀態。` });
     try {
       const c = t();
-      if (await c.tokenRefunded(id)) return setDoor({ ok: false, text: `票券 #${id} 已退票。` });
-      await c.ownerOf(id);
-      const meId = await c.tokenMeId(id);
-      const reg = await c.registrants(meId);
-      if (reg.checkedIn) return setDoor({ ok: false, text: `票券 #${id} 已經入場過了。` });
+      const reg = await c.registrants(who.meId);
+      if (!reg.exists) return setDoor({ ok: false, text: `DID ${who.did} 沒有登記這場活動。` });
+      if (reg.checkedIn) return setDoor({ ok: false, text: `DID ${who.did} 已經入場過了。` });
+      const n = Number(await c.mintedCount());
+      let tokenId: string | null = null;
+      for (let id = n; id >= 1 && !tokenId; id--) {
+        if ((await c.tokenMeId(id)) === who.meId && !(await c.tokenRefunded(id))) tokenId = String(id);
+      }
+      if (!tokenId) return setDoor({ ok: false, text: `DID ${who.did} 沒有這場的有效票券${reg.isWinner ? '（中籤但尚未付款或已退票）' : ''}。` });
       let seat = '';
       if (evMeta?.seatMap) {
-        const st = await seatOfToken(evMeta.seatMap, Number(id)).catch(() => null);
+        const st = await seatOfToken(evMeta.seatMap, Number(tokenId)).catch(() => null);
         if (st) seat = `・座位 ${seatLabel(null, st)}`;
       }
-      setDoor({ ok: true, text: `票券 #${id}${await c.tokenIsBlindBox(id) ? '・盲盒票' : '・一般票'}${seat}`, tokenId: id, meId });
-    } catch { setDoor({ ok: false, text: `找不到票券 #${id}。` }); }
+      setDoor({ ok: true, text: `DID ${who.did}・票券 #${tokenId}${await c.tokenIsBlindBox(tokenId) ? '・盲盒票' : '・一般票'}${seat}`, tokenId, meId: who.meId, ready: true });
+    } catch (e) { setDoor({ ok: false, text: errText(e) }); }
   }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const onScanCb = useCallback((text: string) => onScan(text), [addr, evMeta?.seatMap]);
-  const onScan = (text: string) => {
-    setScanning(false);
-    const p = parseEntryPayload(text);
-    if (!p) return setDoor({ ok: false, text: '這不是 ME Ticket 的入場 QR 碼。' });
-    if (p.contract.toLowerCase() !== addr.toLowerCase()) return setDoor({ ok: false, text: '這張票不是這場活動的票。' });
-    void lookupTicket(p.tokenId, p.slot);
-  };
+  const onScanCb = useCallback((text: string) => { setScanning(false); void admit(text); },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [addr, evMeta?.seatMap]);
   const signedIn = !!me;
   const d = data;
   const roleText = !me ? '尚未登入，只能檢視' : !data ? '已登入' : role.owner ? '主辦方' : role.staff ? '驗票人員' : '不是這場活動的主辦方或驗票人員';
@@ -572,21 +579,21 @@ export function OrganizerConsole() {
 
             {d && section === 'door' && (
               <div className="grid gap-6 xl:grid-cols-2">
-                <Panel title="驗票" desc="掃描持票人手機上的入場 QR 碼，確認票券有效後放行。入場後票券升級為收藏版，下一場權重 +1%。">
+                <Panel title="驗票" desc="掃描持票人 ME Pass 上的 QR 碼，以 ME ID 查出這場的票券，有效才放行。入場後票券升級為收藏版，下一場權重 +1%。">
                   <button type="button" className="btn btn-dark btn-lg btn-block" disabled={!role.staff} onClick={() => setScanning(true)}>
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10" /></svg>
-                    掃描入場 QR 碼
+                    掃描 ME Pass
                   </button>
                   {!role.staff && <p className="mt-2 text-[.82rem] text-muted">只有主辦方或驗票人員可以驗票。</p>}
-                  <form className="mt-4 flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); void lookupTicket(f.ciToken); }}>
-                    <label className="field flex-1">或手動輸入票券編號<input className={inputCls} inputMode="numeric" placeholder="例如 12" value={f.ciToken} onChange={(e) => setF({ ...f, ciToken: e.target.value })} /></label>
+                  <form className="mt-4 flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); void admit(f.ciToken); }}>
+                    <label className="field flex-1">或手動輸入 DID／ME 地址<input className={inputCls} placeholder="例如 2612035956159" value={f.ciToken} onChange={(e) => setF({ ...f, ciToken: e.target.value })} /></label>
                     <button type="submit" className="btn btn-ghost">查詢</button>
                   </form>
                   {door && (
                     <div className={`mt-4 rounded-[var(--radius-card)] border-2 p-4 ${door.ok ? 'border-ok bg-[color-mix(in_srgb,var(--ok)_8%,transparent)]' : 'border-bad bg-[color-mix(in_srgb,var(--bad)_8%,transparent)]'}`}>
-                      <p className={`text-[1.15rem] font-bold ${door.ok ? 'text-ok' : 'text-bad'}`}>{door.ok ? '✓ 有效票券' : '✕ 無法入場'}</p>
+                      <p className={`text-[1.15rem] font-bold ${door.ok ? 'text-ok' : 'text-bad'}`}>{door.ok ? (door.ready ? '✓ 可以入場' : '查詢中') : '✕ 無法入場'}</p>
                       <p className="mt-1 text-[.92rem]">{door.text}</p>
-                      {door.ok && door.tokenId && (
+                      {door.ready && door.tokenId && (
                         <button type="button" className="btn btn-lg btn-block mt-3" onClick={() => void send('checkin', `票券 #${door.tokenId} 入場`, () => t().checkIn(door.tokenId!, door.meId!)).then(() => setDoor(null))}>確認放行</button>
                       )}
                     </div>
