@@ -326,7 +326,7 @@ export function EventView({ ev }: { ev: EventItem }) {
                 s.winner && !s.claimed ? (
                   s.deposit ? (
                     <PayBox deposit={s.deposit} seatText={s.seat && !s.blindBox ? seatLabel(seatMap.zones, s.seat) : null} busy={s.depositChecking}
-                      expired={claimLeft != null && claimLeft <= 0} onCheck={flow.claim}><Result msg={s.msg.claim} /></PayBox>
+                      expired={claimLeft != null && claimLeft <= 0} onCheck={flow.claim} probe={flow.probePaid}><Result msg={s.msg.claim} /></PayBox>
                   ) : (
                     <p className="mt-4 text-[.85rem] text-muted">{seated && !s.seat ? '選好座位後，這裡會顯示付款地址與金額。' : '正在取得付款地址…'}</p>
                   )
