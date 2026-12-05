@@ -30,7 +30,10 @@ test("organizer profile: a signature from the organizer address is required", as
   const signature = await wallet.signMessage(message);
   const saved = await service.saveProfile({ address: wallet.address, ts, signature, profile });
   assert.equal(saved.name, "ME Live");
-  assert.equal(service.getProfile(wallet.address).contact, "Kai");
+  assert.deepEqual(service.getProfile(wallet.address), { name: "ME Live" });
+  const readSig = await wallet.signMessage(`ME Ticket organizer profile read\n${wallet.address}\n${ts}`);
+  assert.equal(service.readOwnProfile({ address: wallet.address, ts, signature: readSig }).contact, "Kai");
   const other = ethers.Wallet.createRandom();
   await assert.rejects(service.saveProfile({ address: other.address, ts, signature, profile }), { code: "bad_signature" });
+  assert.throws(() => service.readOwnProfile({ address: other.address, ts, signature: readSig }), { code: "bad_signature" });
 });

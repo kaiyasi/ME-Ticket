@@ -14,7 +14,7 @@ import { createRelayerClient } from '@/relayer.js';
 import { walletFromKey, walletFromPhrase, type BrowserWallet } from '@/browserWallet.js';
 import { addHistory, setAccount } from '@/lib/account';
 import { errText, isLiveHost, localProvider, testnetProvider } from '@/lib/live';
-import { askSecret, askText } from '@/components/ui/secret-dialog';
+import { askConfirm, askSecret, askText } from '@/components/ui/secret-dialog';
 import type { EventItem } from '@/lib/types';
 
 export type Msg = { text: string; tone?: 'ok' | 'bad' } | null;
@@ -389,7 +389,7 @@ export function useFanFlow(ev: EventItem) {
   const returnTicket = useCallback(async () => {
     const s = ref.current;
     if (live.current) {
-      if (!window.confirm(`確定退回票券 #${s.tokenId}？會按票面價退款，候補第一名自動遞補。`)) return;
+      if (!(await askConfirm({ title: `退回票券 #${s.tokenId}？`, description: '會按票面價退款，候補第一名自動遞補。', confirmLabel: '確定退票', danger: true }))) return;
       try {
         say('transfer', '退票中…');
         const r = await chain.current.client!.returnTicket(s.tokenId!);

@@ -78,6 +78,16 @@ http.createServer(async (req, res) => {
         try { body = JSON.parse(raw); } catch { return send(res, 400, { error: "bad_request" }); }
         return send(res, 200, { profile: await service.saveProfile(body) });
       }
+      if (req.method === "POST" && req.url === "/api/organizer/profile/read") {
+        let raw = "";
+        for await (const chunk of req) {
+          raw += chunk;
+          if (raw.length > MAX_BODY) return send(res, 413, { error: "too_large" });
+        }
+        let body;
+        try { body = JSON.parse(raw); } catch { return send(res, 400, { error: "bad_request" }); }
+        return send(res, 200, { profile: service.readOwnProfile(body) });
+      }
       return send(res, 405, { error: "method_not_allowed" });
     } catch (e) {
       if (e instanceof AuthError) return send(res, 400, { error: e.code, message: e.message });
