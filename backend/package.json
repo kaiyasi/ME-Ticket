@@ -13,6 +13,7 @@
     "@cosmjs/crypto": "^0.32.4",
     "@cosmjs/encoding": "^0.32.4",
     "@simplewebauthn/server": "^14.1.0",
-    "ethers": "^6.17.0"
+    "ethers": "^6.17.0",
+    "nodemailer": "^7.0.13"
   }
 }
