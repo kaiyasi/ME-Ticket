@@ -27,9 +27,15 @@ export function HeroCarousel({ events }: { events: EventItem[] }) {
   const st = statusOf(e.open, live[e.slug]);
 
   return (
-    <section aria-roledescription="carousel" aria-label="精選活動" className="relative bg-[#0b0d18]"
+    <section aria-roledescription="carousel" aria-label="精選活動" className="relative overflow-hidden bg-[#0b0d18]"
       onPointerEnter={() => setPaused(true)} onPointerLeave={() => setPaused(false)} onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}>
-      <div className="relative mx-auto aspect-[4/3] max-h-[34rem] w-full max-w-[100rem] overflow-hidden sm:aspect-[21/9]">
+      {/* Wide screens: the same picture, blurred, fills the sides so the banner has no flat bands. */}
+      <AnimatePresence initial={false}>
+        <motion.img key={`bg-${e.slug}`} src={e.image} alt="" aria-hidden="true"
+          className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-60 blur-2xl brightness-50"
+          initial={{ opacity: 0 }} animate={{ opacity: 0.6 }} exit={{ opacity: 0 }} transition={{ duration: reduce ? 0 : 0.7 }} />
+      </AnimatePresence>
+      <div className="relative mx-auto aspect-[4/3] max-h-[34rem] w-full max-w-[100rem] overflow-hidden sm:aspect-[21/9] min-[100rem]:[mask-image:linear-gradient(to_right,transparent,#000_6rem,#000_calc(100%-6rem),transparent)]">
         <AnimatePresence initial={false}>
           <motion.img key={e.slug} src={e.image} alt="" className="absolute inset-0 h-full w-full object-cover"
             initial={{ opacity: 0, scale: 1.04 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: reduce ? 0 : 0.7 }} />
