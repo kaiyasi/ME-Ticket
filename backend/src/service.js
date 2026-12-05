@@ -1,7 +1,7 @@
 // The relayer core, independent of HTTP so it can be tested directly.
 import { ethers } from "ethers";
 import { resolveIdentity, AuthError } from "./identity.js";
-import { planCall, sendRelayed, contracts, checkSeat, SEAT_ABI } from "./relay.js";
+import { planCall, sendRelayed, contracts, checkSeat, SEAT_ABI, skipsPayment } from "./relay.js";
 import { PersistentSet, SessionStore, ProfileStore, PasskeyStore } from "./store.js";
 import { createPasskeys } from "./passkeys.js";
 import { depositAddress, depositWallet } from "./deposits.js";
@@ -89,7 +89,7 @@ export function createService(config, { signer, fetchMeIdImpl, fetchImpl, now } 
     const balance = provider ? await provider.getBalance(d.address) : 0n;
     return {
       address: d.address, me1: d.me1, priceWei: price.toString(), priceMec: ethers.formatEther(price),
-      balanceWei: balance.toString(), balanceMec: ethers.formatEther(balance), paid: balance >= price || Boolean(config.assumePaid), assumed: balance < price && Boolean(config.assumePaid),
+      balanceWei: balance.toString(), balanceMec: ethers.formatEther(balance), paid: balance >= price || skipsPayment(config, id), assumed: balance < price && skipsPayment(config, id),
     };
   }
 
