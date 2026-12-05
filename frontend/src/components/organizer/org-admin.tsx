@@ -180,7 +180,7 @@ export function OrgSettings({ detail, session, onReload, onDeleted, children }: 
     try { setP({ ...p, [k]: k === 'logo' ? await toDataUrl(file, 400, 400, 280) : await toDataUrl(file, 1600, 640, 580) }); }
     catch (e) { setSaved((x) => ({ ...x, brand: { text: (e as Error).message, bad: true } })); }
   }
-  const nav = [['brand', '基本資料'], ['public', '公開頁'], ['support', '客服資訊'], ['entity', '單位與發票'], ['wallet', '收款錢包'], ['defaults', '購票預設'], ['danger', '危險區']];
+  const nav = [['brand', '基本資料'], ['public', '公開頁'], ['support', '客服資訊'], ['entity', '單位與發票'], ['wallet', '收款錢包'], ['defaults', '購票預設'], ['danger', '刪除組織']];
 
   return (
     <div className="grid gap-6">
@@ -189,13 +189,13 @@ export function OrgSettings({ detail, session, onReload, onDeleted, children }: 
         <a className="btn btn-ghost btn-sm" href={`/org/?id=${o.id}`} target="_blank" rel="noopener">查看公開頁 ↗</a>
       </div>
       <nav aria-label="設定分區" className="flex flex-wrap gap-2">
-        {nav.map(([id, label]) => <a key={id} href={`#set-${id}`} className="rounded-full border border-rule px-3 py-1 text-[.85rem] no-underline hover:border-ink">{label}</a>)}
+        {nav.map(([id, label]) => <a key={id} href={`#set-${id}`} className="rounded-full border border-rule px-3 py-1 text-[.85rem] leading-6 whitespace-nowrap no-underline hover:border-ink">{label}</a>)}
       </nav>
 
       <div id="set-brand" className="scroll-mt-24"><Block title="基本資料" desc="名稱、Logo 與封面會出現在活動頁和主辦單位公開頁。" readOnly={ro} saved={saved.brand}
         onSave={() => save('brand', only('logo', 'cover'))}>
         <div className="grid gap-5 sm:grid-cols-[8rem_minmax(0,1fr)]">
-          <div className="grid justify-items-center gap-2">
+          <div className="grid content-start justify-items-center gap-2 self-start">
             <span className="grid size-28 place-items-center overflow-hidden rounded-[18px] border border-rule bg-sunk text-[2rem] font-bold">{p.logo ? <img src={p.logo} alt="" className="size-full object-cover" /> : base.name.slice(0, 1)}</span>
             {!ro && <label className="btn btn-ghost btn-sm cursor-pointer">上傳 Logo<input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => void upload('logo', e.target.files?.[0])} /></label>}
             {!ro && p.logo && <button type="button" className="text-[.8rem] text-muted underline" onClick={() => setP({ ...p, logo: '' })}>移除</button>}

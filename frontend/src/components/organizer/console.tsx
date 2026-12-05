@@ -232,7 +232,7 @@ export function OrganizerConsole({ session, detail, orgs, onSwitch, onReload, on
     provider.current = live.current ? testnetProvider() : localProvider();
     const a = live.current ? CONFIG.testnet.contractAddress : CONFIG.localContractAddress;
     setAddr(a);
-    setNetLine(live.current ? `ME Network 測試網，chainId ${CONFIG.testnet.chainId}` : `本機 Hardhat 節點 ${CONFIG.localRpcUrl}`);
+    setNetLine(live.current ? 'ME 測試網' : `本機 Hardhat 節點 ${CONFIG.localRpcUrl}`);
     void discover(me);
   }, [loadEvent, discover, me]);
 
@@ -369,7 +369,7 @@ export function OrganizerConsole({ session, detail, orgs, onSwitch, onReload, on
             </>
           )}
           <div className="mt-5 grid gap-1 border-t border-rule pt-4">
-            <p className="px-3 text-[.75rem] text-muted">{netLine}</p>
+            <p className="truncate whitespace-nowrap px-3 text-[.75rem] text-muted" title={`chainId ${CONFIG.testnet.chainId}`}>{netLine}</p>
             {orgs.length > 1 && (
               <select aria-label="切換組織" className="input h-9 py-1 text-[.85rem]" value={detail.org.id} onChange={(e) => { setView('events'); setData(null); onSwitch(e.target.value); }}>
                 {orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
