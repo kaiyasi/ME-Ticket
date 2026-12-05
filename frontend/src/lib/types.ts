@@ -7,6 +7,8 @@ export type EventItem = {
   venue: string;
   city: string;
   address?: string;
+  /** SeatMap contract: present when the event has pick-your-seat. */
+  seatMap?: string;
   price?: string;
   featured?: boolean;
   image: string;
