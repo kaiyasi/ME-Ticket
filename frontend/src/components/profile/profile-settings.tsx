@@ -52,13 +52,13 @@ export function ProfileSettings({ addr, did, evm, kyc }: { addr: string; did: st
       </section>
       <section className="card p-5">
         <h2 className="text-[1rem]">帳號資訊</h2>
-        <dl className="mt-3 grid gap-2.5 text-[.86rem]">
+        <dl className="@container mt-3 grid gap-2.5 text-[.86rem]">
           <div className="flex justify-between gap-3"><dt className="text-muted">實名認證</dt><dd className="font-bold text-blue-text">{kyc === 'KYC_LEVEL_TWO' ? '二級（已驗證）' : kyc ? kyc.replace('KYC_LEVEL_', '等級 ') : '已驗證'}</dd></div>
           <div className="flex justify-between gap-3"><dt className="text-muted">DID</dt><dd className="wide">{did}</dd></div>
-          <div className="grid gap-0.5"><dt className="text-muted">ME 地址</dt><dd className="font-mono text-[.78rem] break-all">{addr}</dd></div>
-          {evm && <div className="grid gap-0.5"><dt className="text-muted">EVM 地址</dt><dd className="font-mono text-[.78rem] break-all">{evm}</dd></div>}
+          <div className="grid gap-0.5"><dt className="text-muted">ME 地址</dt><dd className="font-mono whitespace-nowrap" style={{ fontSize: 'min(.8rem, 4.7cqw)' }}>{addr}</dd></div>
+          {evm && <div className="grid gap-0.5"><dt className="text-muted">EVM 地址</dt><dd className="font-mono whitespace-nowrap" style={{ fontSize: 'min(.8rem, 4.7cqw)' }}>{evm}</dd></div>}
         </dl>
-        <p className="mt-3 text-[.78rem] text-muted">實名資料由 ME Network 提供，這裡無法修改。</p>
+        <p className="mt-3 whitespace-nowrap text-[.75rem] text-muted">實名資料由 ME Network 提供，無法修改。</p>
       </section>
       </aside>
 
