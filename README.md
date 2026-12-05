@@ -21,7 +21,7 @@ never pay gas.
 |---|---|
 | `MeTicketRegistry`: scoped weights and door staff | `0x3D658BA01c168e896832b7b0785D14a43FCf1250` |
 | `MeRelay`: ERC-2771 trusted forwarder | `0xeCE74E9b73d6AC9D0Eb6f4128Da8099718106135` |
-| `TicketNFT`: ME Live 2026 demo event (100 tickets, bundles on) | `0x5fE2deaaa966fC4D6C5e9934d072dad86BDB2252` |
+| `TicketNFT`: ME Live 2026 demo event (100 tickets, bundles on) | `0x32937F68F27Cb7b12Ba4917F7F5028047646C476` |
 
 Reward scope: every event carries a `scopeId`. The default is the organizer's
 whole programme (`keccak("me-ticket:organizer:", organizer)`); the organizer

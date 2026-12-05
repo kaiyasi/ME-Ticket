@@ -122,10 +122,23 @@ export function createService(config, { signer, fetchMeIdImpl, fetchImpl, now } 
     return profiles.set(address, clean);
   }
 
+  // Public view: only the display name. Contact details need the owner's signature.
   function getProfile(address) {
     if (!ethers.isAddress(address)) throw new AuthError("bad_request", "valid organizer address required");
+    const p = profiles.get(address);
+    return p ? { name: p.name ?? "" } : null;
+  }
+
+  function readOwnProfile({ address, ts, signature }) {
+    if (!ethers.isAddress(address)) throw new AuthError("bad_request", "valid organizer address required");
+    if (!Number.isFinite(Number(ts)) || Math.abs(Date.now() / 1000 - Number(ts)) > 600) {
+      throw new AuthError("expired", "profile signature expired");
+    }
+    let signer;
+    try { signer = ethers.verifyMessage(`ME Ticket organizer profile read\n${address}\n${ts}`, signature); } catch { throw new AuthError("bad_signature", "profile signature invalid"); }
+    if (signer.toLowerCase() !== address.toLowerCase()) throw new AuthError("bad_signature", "profile signature does not match the organizer");
     return profiles.get(address);
   }
 
-  return { whoami, login, sessionOf, logout, depositInfo, checkDeposit, handle, saveProfile, getProfile };
+  return { whoami, login, sessionOf, logout, depositInfo, checkDeposit, handle, saveProfile, getProfile, readOwnProfile };
 }

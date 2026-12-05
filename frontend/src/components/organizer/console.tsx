@@ -10,7 +10,7 @@ import { TICKET_ABI } from '@/abi.js';
 import { errText, isLiveHost, localProvider, testnetProvider } from '@/lib/live';
 import { Roll } from '@/components/ui/roll';
 import { Stamp } from '@/components/ui/stamp';
-import { askSecret } from '@/components/ui/secret-dialog';
+import { askConfirm, askSecret } from '@/components/ui/secret-dialog';
 import { EVENTS } from '@/lib/events';
 
 const REGISTRY_ABI = [
@@ -220,7 +220,9 @@ export function OrganizerConsole() {
       note(`登入 ${a}`);
       await discover(a);
       try {
-        const r = await fetch(`/api/organizer/profile?address=${a}`);
+        const ts = Math.floor(Date.now() / 1000);
+        const signature = await signer.current!.signMessage(`ME Ticket organizer profile read\n${a}\n${ts}`);
+        const r = await fetch('/api/organizer/profile/read', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ address: a, ts, signature }) });
         const j = await r.json();
         if (j.profile) setProfile({ name: j.profile.name ?? '', contact: j.profile.contact ?? '', email: j.profile.email ?? '', phone: j.profile.phone ?? '', payout: j.profile.payout ?? '', note: j.profile.note ?? '' });
       } catch { /* no profile yet */ }
@@ -506,7 +508,7 @@ export function OrganizerConsole() {
                   把票款與轉讓版稅提領到主辦方地址。
                 </Op>
                 <Op title="取消活動" res={res.cancel ?? null} action={<button type="button" className="btn btn-danger" disabled={!role.owner || !d || d.cancelled}
-                  onClick={() => { if (window.confirm('確定取消這場活動？所有已領的票會自動退款，無法復原。')) void send('cancel', '取消活動', () => t().cancelEvent()); }}>取消活動</button>}>
+                  onClick={async () => { if (await askConfirm({ title: '取消這場活動？', description: '所有已領的票會自動退款，無法復原。', confirmLabel: '確定取消活動', danger: true })) void send('cancel', '取消活動', () => t().cancelEvent()); }}>取消活動</button>}>
                   所有已領的票自動以 MEC 按票面價退款（含套票加價）。無法復原。
                 </Op>
               </div>

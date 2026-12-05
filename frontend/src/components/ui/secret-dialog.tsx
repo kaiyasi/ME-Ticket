@@ -6,7 +6,9 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 type SecretKind = 'phrase' | 'key';
 type Request = {
   id: number;
-  mode: 'secret' | 'text';
+  mode: 'secret' | 'text' | 'confirm';
+  confirmLabel?: string;
+  danger?: boolean;
   title: string;
   description?: string;
   placeholder?: string;
@@ -29,9 +31,9 @@ let seq = 0;
 const subs = new Set<() => void>();
 const emit = () => { subs.forEach((f) => f()); };
 
-function open(mode: Request['mode'], o: Options & { placeholder?: string }) {
+function open(mode: Request['mode'], o: Options & { placeholder?: string; confirmLabel?: string; danger?: boolean }) {
   return new Promise<string | null>((resolve) => {
-    current = { id: ++seq, mode, title: o.title, description: o.description, placeholder: o.placeholder, secretKinds: o.secretKinds ?? ['phrase', 'key'], validate: o.validate, resolve };
+    current = { id: ++seq, mode, title: o.title, description: o.description, placeholder: o.placeholder, secretKinds: o.secretKinds ?? ['phrase', 'key'], validate: o.validate, confirmLabel: o.confirmLabel, danger: o.danger, resolve };
     emit();
   });
 }
@@ -41,6 +43,10 @@ export const askSecret = (o: Options) => open('secret', o);
 
 /** Ask for a single line of text (e.g. a transaction hash). */
 export const askText = (o: Options & { placeholder?: string }) => open('text', o);
+
+/** In-page replacement for window.confirm. Resolves true only when confirmed. */
+export const askConfirm = (o: { title: string; description?: string; confirmLabel?: string; danger?: boolean }) =>
+  open('confirm', o).then((v) => v !== null);
 
 function close(value: string | null) {
   const req = current;
@@ -95,6 +101,7 @@ export function SecretDialogHost() {
     if (!req) return;
     let value: string;
     const active = req.secretKinds.includes(mode) ? mode : req.secretKinds[0];
+    if (req.mode === 'confirm') { close('ok'); return; }
     if (req.mode === 'text') {
       value = text.trim();
       if (!value) { setError('請輸入內容。'); return; }
@@ -152,7 +159,7 @@ export function SecretDialogHost() {
         )}
 
         <form className="mt-4 grid gap-3" onSubmit={submit}>
-          {phrase ? (
+          {req.mode === 'confirm' ? null : phrase ? (
             <>
               <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
                 {words.map((w, i) => (
@@ -202,7 +209,8 @@ export function SecretDialogHost() {
           {error && <p className="result result-bad" role="alert">{error}</p>}
           <div className="mt-1 flex items-center justify-end gap-2">
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => close(null)}>取消</button>
-            <button type="submit" className="btn btn-sm">{req.mode === 'secret' ? '登入' : '確定'}</button>
+            <button type="submit" ref={req.mode === 'confirm' ? (el) => { if (el) firstField.current = el as unknown as HTMLInputElement; } : undefined}
+              className={`btn btn-sm${req.danger ? ' btn-danger' : ''}`}>{req.confirmLabel ?? (req.mode === 'secret' ? '登入' : '確定')}</button>
           </div>
         </form>
       </div>

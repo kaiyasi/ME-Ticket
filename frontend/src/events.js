@@ -1,9 +1,9 @@
 // ME Ticket — event listings. Open events have a live testnet contract;
 // past events are shown as ended (no contract, no purchase).
 export const EVENTS = [
-  { slug: 'me-live-2026', category: 'concert', title: 'ME Live 2026', artist: 'ME Live 群星', date: '2027-01-23T19:30', venue: '臺北小巨蛋', city: '臺北', address: '0x5fE2deaaa966fC4D6C5e9934d072dad86BDB2252', featured: true },
-  { slug: 'summer-solstice', category: 'concert', title: '夏至 演唱會', artist: '林初夏', date: '2027-02-20T19:30', venue: '臺中洲際棒球場', city: '臺中', address: '0x842Fe5db24E59961BfC14e56f27B3e0926733cA8', featured: true },
-  { slug: 'beian-spring', category: 'campus', title: '北岸大學 春季音樂祭', artist: '北岸大學學生會', date: '2027-03-20T18:00', venue: '北岸大學 中央草坪', city: '新北', address: '0xEccc7A5643b462F3b29d0a31Ae7bD3Ab7F63C798', featured: true },
+  { slug: 'me-live-2026', category: 'concert', title: 'ME Live 2026', artist: 'ME Live 群星', date: '2027-01-23T19:30', venue: '臺北小巨蛋', city: '臺北', address: '0x32937F68F27Cb7b12Ba4917F7F5028047646C476', featured: true },
+  { slug: 'summer-solstice', category: 'concert', title: '夏至 演唱會', artist: '林初夏', date: '2027-02-20T19:30', venue: '臺中洲際棒球場', city: '臺中', address: '0xF2A47a8955BdbCf0985bc7CaF4333444068417B5', featured: true },
+  { slug: 'beian-spring', category: 'campus', title: '北岸大學 春季音樂祭', artist: '北岸大學學生會', date: '2027-03-20T18:00', venue: '北岸大學 中央草坪', city: '新北', address: '0x9B1481430ae7885cf332251ecA22E071Da57A067', featured: true },
   { slug: 'tidal-echo', category: 'concert', title: '潮汐回聲 巡迴演唱會', artist: '霧港樂團', date: '2026-11-14T19:30', venue: '高雄巨蛋', city: '高雄', price: '0.03' },
   { slug: 'insomnia-daylight', category: 'concert', title: '白晝失眠 LIVE', artist: '白晝失眠', date: '2026-10-24T19:00', venue: 'Legacy Taipei', city: '臺北', price: '0.02' },
   { slug: 'neon-kite', category: 'concert', title: 'NEON KITE Asia Tour', artist: '霓虹風箏', date: '2026-09-26T20:00', venue: 'Zepp New Taipei', city: '新北', price: '0.03' },
