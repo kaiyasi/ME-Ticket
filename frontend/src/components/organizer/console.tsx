@@ -34,27 +34,59 @@ function meIdOf(text: string) {
 }
 const when = (sec: number) => (sec ? new Date(sec * 1000).toLocaleString('zh-TW', { hour12: false }) : '—');
 
-const PHASES = [
-  { id: 'ph-seat', label: '座位圖', dot: 'bg-blue' },
-  { id: 'ph-draw', label: '開獎', dot: 'bg-pink' },
-  { id: 'ph-sale', label: '售票', dot: 'bg-yellow' },
-  { id: 'ph-door', label: '入場', dot: 'bg-blue' },
-  { id: 'ph-close', label: '結算', dot: 'bg-ink' },
-  { id: 'ph-log', label: '操作紀錄', dot: 'bg-rule' },
+type Section = 'overview' | 'seats' | 'draw' | 'sale' | 'door' | 'reward' | 'close' | 'log';
+const SECTIONS: { id: Section; label: string; hint: string }[] = [
+  { id: 'overview', label: '概況', hint: '銷售與登記數據' },
+  { id: 'seats', label: '座位圖', hint: '票區、加價、盲盒配位' },
+  { id: 'draw', label: '開獎', hint: '登記截止後執行一次' },
+  { id: 'sale', label: '售票', hint: '盲盒揭曉、逾期遞補' },
+  { id: 'door', label: '入場驗票', hint: '驗票與驗票人員' },
+  { id: 'reward', label: '獎勵範圍', hint: '出席加成累計在哪裡' },
+  { id: 'close', label: '結算', hint: '缺席、提領、取消' },
+  { id: 'log', label: '操作紀錄', hint: '本次操作的交易' },
 ];
 
 function Op({ title, children, action, res }: { title: string; children: React.ReactNode; action: React.ReactNode; res: Res }) {
   return (
-    <div className="grid gap-x-6 gap-y-2 border-b border-dashed border-rule py-5 first:pt-0 last:border-0 last:pb-0 sm:grid-cols-[minmax(0,1fr)_auto]">
+    <div className="grid gap-x-6 gap-y-2 border-b border-rule py-5 first:pt-0 last:border-0 last:pb-0 sm:grid-cols-[minmax(0,1fr)_auto]">
       <div>
-        <h3 className="text-[1.05rem]">{title}</h3>
-        <div className="mt-1 text-[.93rem] text-muted">{children}</div>
+        <h3 className="text-[1rem]">{title}</h3>
+        <div className="mt-1 text-[.9rem] text-muted">{children}</div>
       </div>
       <div className="sm:pt-1">{action}</div>
-      <AnimatePresence initial={false}>
-        {res && <motion.p key={res.text} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
-          className={`result sm:col-span-2 ${res.tone === 'ok' ? 'result-ok' : res.tone === 'bad' ? 'result-bad' : ''}`} aria-live="polite">{res.text}</motion.p>}
-      </AnimatePresence>
+      <ResLine res={res} className="sm:col-span-2" />
+    </div>
+  );
+}
+
+function ResLine({ res, className = '' }: { res: Res | undefined; className?: string }) {
+  return (
+    <AnimatePresence initial={false}>
+      {res && <motion.p key={res.text} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
+        className={`result ${className} ${res.tone === 'ok' ? 'result-ok' : res.tone === 'bad' ? 'result-bad' : ''}`} aria-live="polite">{res.text}</motion.p>}
+    </AnimatePresence>
+  );
+}
+
+function Panel({ title, desc, children, aside }: { title: string; desc?: string; children: React.ReactNode; aside?: React.ReactNode }) {
+  return (
+    <section className="card p-5 sm:p-6">
+      <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+        <div><h2 className="text-[1.15rem]">{title}</h2>{desc && <p className="mt-0.5 text-[.88rem] text-muted">{desc}</p>}</div>
+        {aside}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function Kpi({ label, value, sub, bar }: { label: string; value: string | number; sub?: string; bar?: number }) {
+  return (
+    <div className="card p-5">
+      <p className="text-[.8rem] text-muted">{label}</p>
+      <p className="wide mt-2 text-[1.9rem] leading-none"><Roll value={String(value)} /></p>
+      {bar != null && <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-sunk"><div className="h-full rounded-full bg-pink transition-[width] duration-[var(--d-slow)]" style={{ width: `${Math.min(100, Math.round(bar * 100))}%` }} /></div>}
+      {sub && <p className="mt-2 text-[.8rem] text-muted">{sub}</p>}
     </div>
   );
 }
@@ -73,7 +105,7 @@ export function OrganizerConsole() {
   const [log, setLog] = useState<LogLine[]>([]);
   const [netLine, setNetLine] = useState('');
   const [f, setF] = useState({ expireId: '', ciToken: '', ciMeId: '', staff: '' });
-  const [active, setActive] = useState('ph-draw');
+  const [section, setSection] = useState<Section>('overview');
   const [scope, setScope] = useState<{ id: string; label: string; organizer: string } | null>(null);
   const [seriesName, setSeriesName] = useState('');
   const [owned, setOwned] = useState<{ slug: string; title: string; date: string; address: string }[]>([]);
@@ -167,6 +199,7 @@ export function OrganizerConsole() {
 
   async function openEvent(address: string) {
     await loadEvent(address);
+    setSection('overview');
     setView('event');
     requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: 'smooth' }));
   }
@@ -192,12 +225,6 @@ export function OrganizerConsole() {
     setNetLine(live.current ? `ME Network 測試網，chainId ${CONFIG.testnet.chainId}` : `本機 Hardhat 節點 ${CONFIG.localRpcUrl}`);
   }, [loadEvent]);
 
-  // Side nav follows the phase in view.
-  useEffect(() => {
-    const io = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && setActive(e.target.id)), { rootMargin: '-30% 0px -60% 0px' });
-    PHASES.forEach((p) => { const el = document.getElementById(p.id); if (el) io.observe(el); });
-    return () => io.disconnect();
-  }, []);
 
   async function signIn() {
     try {
@@ -276,271 +303,314 @@ export function OrganizerConsole() {
   const now = Date.now() / 1000;
   const staffAddr = () => { if (!ethers.isAddress(f.staff.trim())) { put('staff', '請輸入有效的 0x 地址。', 'bad'); return null; } return f.staff.trim(); };
 
-  return (
-    <>
-      <section aria-labelledby="consoleTitle" className="relative overflow-hidden bg-band text-band-ink">
-        <div className="absolute inset-y-0 right-0 hidden w-[34%] border-l-2 border-dashed border-band-ink/50 bg-[url('/images/organizer-desk-v1.webp')] bg-cover bg-center lg:block" aria-hidden="true" />
-        <div className="relative mx-auto w-[min(var(--container-page),100%-2.5rem)] py-12">
-          <div className="max-w-[40rem] lg:max-w-[58%]">
-            <p className="mb-3 inline-flex items-center gap-2 text-[.9rem] font-bold"><span className="size-2 rounded-full bg-yellow" aria-hidden="true" />{netLine || ' '}</p>
-            {view === 'event' ? (
-              <>
-                <button type="button" className="mb-3 cursor-pointer text-[.9rem] font-bold underline-offset-4 hover:underline" onClick={() => { setView('events'); setData(null); }}>← 我的活動</button>
-                <h1 id="consoleTitle" className="wide text-[clamp(2.4rem,1.4rem+3vw,3.6rem)] leading-none">{EVENTS.find((e) => e.address?.toLowerCase() === addr.toLowerCase())?.title ?? '活動管理'}</h1>
-                <p className="mt-3 font-mono text-[.85rem] text-band-ink/80">{addr}</p>
-                <div className="mt-5 rounded-[var(--radius-ctl)] border border-band-ink/30 p-4">
-                  <p className="text-[.8rem] font-bold tracking-wide">這場活動的獎勵範圍</p>
-                  <p className="mt-1 text-[.95rem]">目前：<span className="font-bold">{scopeText}</span></p>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <button type="button" className="btn btn-sm btn-on-band" disabled={!role.owner || !scope} onClick={() => void setScopeTo(organizerScope, '主辦方全部活動')}>主辦方全部</button>
-                    <button type="button" className="btn btn-sm btn-on-band" disabled={!role.owner || !scope} onClick={() => void setScopeTo(eventScope, '本場專屬')}>本場專屬</button>
-                    <button type="button" className="btn btn-sm btn-on-band" disabled={!role.owner || !scope} onClick={() => void setScopeTo(ethers.ZeroHash, '全站共用')}>全站共用</button>
-                  </div>
-                  <div className="mt-3 flex flex-wrap items-center gap-2">
-                    <input className="input h-9 min-w-[14rem] flex-1 border-band-ink/50 bg-band-ink/10 text-band-ink" placeholder="系列名稱，例如：ME 2026 巡演" value={seriesName} onChange={(e) => setSeriesName(e.target.value)} />
-                    <button type="button" className="btn btn-sm btn-on-band" disabled={!role.owner} onClick={applySeries}>套用系列</button>
-                  </div>
-                </div>
-              </>
-            ) : (
-              <>
-                <h1 id="consoleTitle" className="wide text-[clamp(2.4rem,1.6rem+3vw,4rem)] leading-none">主辦方</h1>
-                <p className="mt-4 text-band-ink/85">管理你的活動、獎勵範圍與現場驗票。所有操作都由主辦方帳號直接上鏈。</p>
-                <div className="mt-5 flex flex-wrap items-center gap-3">
-                  <button type="button" className="btn btn-on-band" onClick={signIn}>{signedIn ? '切換帳號' : '登入主辦方帳號'}</button>
-                  <p className="text-[.9rem] text-band-ink/85">{me ? `${me.slice(0, 8)}…${me.slice(-6)}，${roleText}` : roleText}</p>
-                </div>
-                {signedIn ? (
-                  <>
-                    <div role="tablist" aria-label="主辦方" className="mt-6 flex gap-1 border-b border-band-ink/30">
-                      <button type="button" role="tab" aria-selected={view === 'events'} onClick={() => setView('events')}
-                        className={`cursor-pointer px-4 pt-2 pb-2.5 text-[.95rem] font-bold ${view === 'events' ? 'border-b-[3px] border-band-ink text-band-ink' : 'text-band-ink/70 hover:text-band-ink'}`}>我的活動 <span className="opacity-70">{owned.length}</span></button>
-                      <button type="button" role="tab" aria-selected={view === 'settings'} onClick={() => setView('settings')}
-                        className={`cursor-pointer px-4 pt-2 pb-2.5 text-[.95rem] font-bold ${view === 'settings' ? 'border-b-[3px] border-band-ink text-band-ink' : 'text-band-ink/70 hover:text-band-ink'}`}>設定</button>
-                    </div>
-                    {view === 'events' ? (
-                      <ul className="mt-4 divide-y divide-band-ink/30 border-y border-band-ink/30">
-                        {owned.map((e) => (
-                          <li key={e.address}>
-                            <button type="button" onClick={() => void openEvent(e.address)}
-                              className="flex w-full flex-wrap items-center justify-between gap-3 py-3 text-left transition-colors hover:bg-band-ink/10">
-                              <span className="min-w-0">
-                                <span className="block text-[.98rem] font-bold">{e.title}</span>
-                                <span className="block text-[.78rem] opacity-75">{e.date.slice(0, 10)} · {e.address.slice(0, 10)}…{e.address.slice(-6)}</span>
-                              </span>
-                              <span className="shrink-0 text-[.85rem] font-bold">管理 →</span>
-                            </button>
-                          </li>
-                        ))}
-                        {owned.length === 0 && <li className="py-3 text-[.9rem] opacity-80">這個帳號目前不是任何活動的 owner。</li>}
-                      </ul>
-                    ) : (
-                      <div className="mt-4 grid gap-4">
-                        <div className="rounded-[var(--radius-ctl)] border border-band-ink/30 p-4">
-                          <p className="text-[.8rem] font-bold tracking-wide">登入帳號</p>
-                          <p className="mt-1 font-mono text-[.88rem]">{me}</p>
-                        </div>
-                        <div className="rounded-[var(--radius-ctl)] border border-band-ink/30 p-4">
-                          <p className="text-[.8rem] font-bold tracking-wide">主辦方資料</p>
-                          <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                            <label className="field text-band-ink/80">主辦方名稱
-                              <input className="input border-band-ink/50 bg-band-ink/10 text-band-ink" value={profile.name} onChange={(e) => setProfile({ ...profile, name: e.target.value })} placeholder="例如：ME Live 製作" />
-                            </label>
-                            <label className="field text-band-ink/80">聯絡人
-                              <input className="input border-band-ink/50 bg-band-ink/10 text-band-ink" value={profile.contact} onChange={(e) => setProfile({ ...profile, contact: e.target.value })} />
-                            </label>
-                            <label className="field text-band-ink/80">Email
-                              <input className="input border-band-ink/50 bg-band-ink/10 text-band-ink" type="email" value={profile.email} onChange={(e) => setProfile({ ...profile, email: e.target.value })} />
-                            </label>
-                            <label className="field text-band-ink/80">電話
-                              <input className="input border-band-ink/50 bg-band-ink/10 text-band-ink" value={profile.phone} onChange={(e) => setProfile({ ...profile, phone: e.target.value })} />
-                            </label>
-                          </div>
-                          <label className="field mt-3 text-band-ink/80">收款地址（0x…）
-                            <input className="input border-band-ink/50 bg-band-ink/10 font-mono text-[.88rem] text-band-ink" value={profile.payout} onChange={(e) => setProfile({ ...profile, payout: e.target.value })} placeholder="0x…" spellCheck={false} />
-                          </label>
-                          <label className="field mt-3 text-band-ink/80">備註
-                            <textarea className="input border-band-ink/50 bg-band-ink/10 text-band-ink" rows={2} value={profile.note} onChange={(e) => setProfile({ ...profile, note: e.target.value })} />
-                          </label>
-                          <p className="mt-2 text-[.78rem] text-band-ink/70">收款地址作為結算與聯絡用途；鏈上提領目前仍轉給主辦方 owner。</p>
-                          <div className="mt-3 flex flex-wrap items-center gap-3">
-                            <button type="button" className="btn btn-sm btn-on-band" onClick={saveProfile}>儲存主辦方資料</button>
-                            {profileMsg && <p className="text-[.85rem]">{profileMsg}</p>}
-                          </div>
-                        </div>
-                        <div className="rounded-[var(--radius-ctl)] border border-band-ink/30 p-4">
-                          <p className="text-[.8rem] font-bold tracking-wide">預設獎勵範圍</p>
-                          <p className="mt-1 text-[.9rem] text-band-ink/80">套用到你名下所有活動（{owned.length} 場）。活動內仍可個別調整。</p>
-                          <div className="mt-3 flex flex-wrap gap-2">
-                            <button type="button" className="btn btn-sm btn-on-band" disabled={!owned.length} onClick={() => void applyScopeAll(organizerScope, '主辦方全部活動')}>主辦方全部</button>
-                            <button type="button" className="btn btn-sm btn-on-band" disabled={!owned.length} onClick={() => void applyScopeAll(ethers.ZeroHash, '全站共用')}>全站共用</button>
-                          </div>
-                          <div className="mt-3 flex flex-wrap items-center gap-2">
-                            <input className="input h-9 min-w-[14rem] flex-1 border-band-ink/50 bg-band-ink/10 text-band-ink" placeholder="系列名稱，例如：ME 2026 巡演" value={seriesName} onChange={(e) => setSeriesName(e.target.value)} />
-                            <button type="button" className="btn btn-sm btn-on-band" disabled={!owned.length} onClick={applySeriesAll}>套用系列到全部活動</button>
-                          </div>
-                          {res.settings && <p className={`mt-3 text-[.88rem] ${res.settings.tone === 'ok' ? 'text-[#7fe0b0]' : 'text-[#ff8fb5]'}`}>{res.settings.text}</p>}
-                        </div>
-                        <details className="text-[.85rem]">
-                          <summary className="cursor-pointer opacity-80">用合約地址開啟其他活動</summary>
-                          <form className="mt-2 flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); void openEvent(addr.trim()); }}>
-                            <label className="field min-w-[18rem] flex-1">活動合約地址
-                              <input className="input border-band-ink/50 bg-band-ink/10 font-mono text-[.88rem] text-band-ink hover:border-band-ink" value={addr} onChange={(e) => setAddr(e.target.value)} spellCheck={false} />
-                            </label>
-                            <button type="submit" className="btn btn-on-band">開啟</button>
-                          </form>
-                        </details>
-                      </div>
-                    )}
-                  </>
-                ) : (
-                  <p className="mt-6 text-band-ink/80">登入後會列出你名下的活動。</p>
-                )}
-              </>
-            )}
+  const evMeta = EVENTS.find((e) => e.address?.toLowerCase() === addr.toLowerCase());
+  const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
+  const inputCls = 'input';
+
+  if (!signedIn) {
+    return (
+      <div className="relative min-h-[calc(100dvh-var(--head))] overflow-hidden bg-[#0b0d18] text-white">
+        <div aria-hidden="true" className="absolute inset-0 bg-[url('/images/organizer-desk-v1.webp')] bg-cover bg-center opacity-30 blur-[2px]" />
+        <div className="absolute inset-0 bg-gradient-to-br from-[#0b0d18] via-[#0b0d18]/85 to-transparent" aria-hidden="true" />
+        <div className="relative mx-auto grid w-[min(var(--container-page),100%-2.5rem)] gap-10 py-16 lg:grid-cols-[1.1fr_1fr] lg:items-center lg:py-24">
+          <div>
+            <p className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-[.8rem] backdrop-blur"><span className="size-2 rounded-full bg-[#5fd39a]" aria-hidden="true" />{netLine || ' '}</p>
+            <h1 className="mt-5 font-display text-[clamp(2.4rem,1.6rem+3vw,4rem)] leading-[1.05] font-semibold">ME Ticket 主辦方後台</h1>
+            <p className="mt-4 max-w-[34rem] text-[1.02rem] text-white/80">建立座位圖、執行公開可驗證的抽籤、現場驗票、結算票款。所有操作由你的主辦方帳號直接簽名上鏈。</p>
+            <ul className="mt-8 grid gap-3 text-[.95rem] text-white/85 sm:grid-cols-2">
+              {['票區與座位圖設定', '一鍵開獎，結果可重算', '驗票人員指派與入場', '票款、轉讓版稅提領'].map((x) => (
+                <li key={x} className="flex items-center gap-2.5"><span className="grid size-5 place-items-center rounded-full bg-pink text-[.7rem]" aria-hidden="true">✓</span>{x}</li>
+              ))}
+            </ul>
+          </div>
+          <div className="rounded-[var(--radius-card)] bg-stock p-7 text-ink shadow-[var(--shadow-lift)]">
+            <h2 className="text-[1.3rem]">登入</h2>
+            <p className="mt-1 text-[.9rem] text-muted">使用主辦方或驗票人員帳號的私鑰。私鑰只在你的瀏覽器裡簽名，不會送到伺服器。</p>
+            <button type="button" className="btn btn-lg btn-block mt-6" onClick={signIn}>登入主辦方帳號</button>
+            {log.length > 0 && <p className={`result mt-3 ${log[log.length - 1].tone === 'bad' ? 'result-bad' : ''}`}>{log[log.length - 1].text}</p>}
+            <p className="mt-6 border-t border-rule pt-4 text-[.82rem] text-muted">還不是主辦方？上架活動請聯絡 ME Ticket 團隊。</p>
           </div>
         </div>
-      </section>
+      </div>
+    );
+  }
 
-      {view === 'event' && (
-      <div className="mx-auto w-[min(var(--container-page),100%-2.5rem)]">
-        <dl aria-label="活動數據" className="tfield card mt-8 grid grid-cols-2 overflow-hidden sm:grid-cols-3 lg:grid-cols-5">
-          {[
-            ['登記人數', d ? d.regs.toLocaleString() : '—', '一個 ME ID 一筆', 'text-blue-text'],
-            ['已領票', d ? d.minted : '—', d ? `總票數 ${d.total}` : '總票數 —', 'text-pink-text'],
-            ['一般票', d ? `${d.genClaimed}/${d.general}` : '—', d ? `票價 ${d.price} MEC` : '票價 —', ''],
-            ['盲盒票', d ? `${d.blindClaimed}/${d.blindCount}` : '—', d ? `票價 ${d.blindPrice} MEC` : '票價 —', ''],
-            ['合約餘額', d ? d.balance : '—', 'MEC', ''],
-          ].map(([k, v, sub, tone]) => (
-            <div key={k as string} className="border-dashed border-rule px-4 py-4 [&:not(:first-child)]:border-l">
-              <dt>{k}</dt>
-              <dd className={`wide mt-1 text-[1.75rem] leading-none ${tone}`}><Roll value={v as string} /></dd>
-              <small className="mt-1 block text-[.78rem] text-muted">{sub}</small>
+  const navBtn = (on: boolean) => `flex shrink-0 cursor-pointer items-center gap-2.5 whitespace-nowrap lg:w-full rounded-[var(--radius-ctl)] px-3 py-2 text-left text-[.92rem] transition-colors duration-[var(--d-quick)] ${on ? 'bg-pink-soft font-bold text-pink-text' : 'text-ink hover:bg-sunk'}`;
+  const roleBadge = view === 'event' && d ? (role.owner ? <Stamp tone="blue">主辦方</Stamp> : role.staff ? <Stamp tone="ok">驗票人員</Stamp> : <Stamp>僅檢視</Stamp>) : null;
+
+  return (
+    <div className="mx-auto grid w-[min(88rem,100%-2rem)] grid-cols-[minmax(0,1fr)] gap-6 py-6 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8">
+      {/* ---- sidebar ---- */}
+      <aside className="min-w-0 lg:sticky lg:top-[calc(var(--head)+1.5rem)] lg:self-start">
+        <div className="card p-4">
+          <div className="flex items-center gap-3">
+            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-ink font-bold text-paper">{(profile.name || 'M').slice(0, 1)}</span>
+            <div className="min-w-0">
+              <p className="truncate font-bold">{profile.name || '未命名主辦方'}</p>
+              <p className="truncate font-mono text-[.75rem] text-muted">{me && short(me)}</p>
             </div>
-          ))}
-        </dl>
-        {d && (
-          <ul aria-label="活動狀態" className="mt-4 flex flex-wrap gap-2">
-            <li><Stamp tone={d.cancelled ? 'pink' : 'blue'}>{d.cancelled ? '已取消' : '進行中'}</Stamp></li>
-            <li><Stamp tone={now < d.deadline ? 'blue' : 'muted'}>{now < d.deadline ? '登記中' : '登記已截止'}</Stamp></li>
-            <li><Stamp tone={d.drawn ? 'blue' : 'muted'} slam={d.drawn}>{d.drawn ? '已開獎' : '尚未開獎'}</Stamp></li>
-            <li><Stamp tone={d.revealed ? 'blue' : 'muted'}>{d.revealed ? '盲盒已揭曉' : '盲盒未揭曉'}</Stamp></li>
-          </ul>
+          </div>
+          <nav aria-label="主辦方選單" className="mt-4 flex gap-1 overflow-x-auto lg:grid">
+            <button type="button" className={navBtn(view === 'events')} onClick={() => { setView('events'); setData(null); }}>
+              <span aria-hidden="true">▦</span>我的活動<span className="ml-auto rounded-full bg-sunk px-2 text-[.75rem] text-muted">{owned.length}</span>
+            </button>
+            <button type="button" className={navBtn(view === 'settings')} onClick={() => { setView('settings'); setData(null); }}><span aria-hidden="true">⚙</span>主辦方設定</button>
+          </nav>
+          {view === 'event' && (
+            <>
+              <p className="mt-5 mb-1.5 truncate px-3 text-[.75rem] font-bold tracking-wide text-muted">{evMeta?.title ?? '活動'}</p>
+              <nav aria-label="活動管理" className="flex gap-1 overflow-x-auto lg:grid">
+                {SECTIONS.map((x) => (
+                  <button key={x.id} type="button" className={navBtn(section === x.id)} aria-current={section === x.id ? 'page' : undefined} onClick={() => setSection(x.id)}>{x.label}</button>
+                ))}
+              </nav>
+            </>
+          )}
+          <div className="mt-5 grid gap-1 border-t border-rule pt-4">
+            <p className="px-3 text-[.75rem] text-muted">{netLine}</p>
+            <button type="button" className="btn btn-quiet btn-sm justify-start" onClick={signIn}>切換帳號</button>
+          </div>
+        </div>
+      </aside>
+
+      {/* ---- main ---- */}
+      <div className="min-w-0">
+        {view === 'events' && (
+          <div className="grid gap-6">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div><h1 className="text-[1.6rem]">我的活動</h1><p className="text-[.9rem] text-muted">這個帳號名下的活動合約，點選進入管理。</p></div>
+            </div>
+            <div className="card overflow-hidden">
+              <div className="hidden grid-cols-[minmax(0,2.2fr)_1fr_1fr_6rem] gap-4 border-b border-rule bg-sunk/60 px-5 py-2.5 text-[.78rem] font-bold text-muted md:grid">
+                <span>活動</span><span>演出日期</span><span>合約</span><span />
+              </div>
+              <ul className="divide-y divide-rule">
+                {owned.map((e) => {
+                  const meta = EVENTS.find((x) => x.slug === e.slug);
+                  return (
+                    <li key={e.address}>
+                      <button type="button" onClick={() => void openEvent(e.address)}
+                        className="grid w-full cursor-pointer grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-4 px-5 py-4 text-left transition-colors hover:bg-sunk/60 md:grid-cols-[minmax(0,2.2fr)_1fr_1fr_6rem]">
+                        <span className="flex min-w-0 items-center gap-4 max-md:contents">
+                          <img src={meta?.image} alt="" className="aspect-[4/3] w-[4.5rem] shrink-0 rounded-[8px] object-cover" />
+                          <span className="min-w-0">
+                            <span className="block truncate font-bold">{e.title}</span>
+                            <span className="block truncate text-[.82rem] text-muted">{meta ? `${meta.city} ${meta.venue}` : ''}{meta?.seatMap ? '・劃位' : '・不劃位'}</span>
+                          </span>
+                        </span>
+                        <span className="text-[.88rem] max-md:col-start-2 max-md:-mt-3">{e.date.slice(0, 10)}</span>
+                        <span className="hidden font-mono text-[.8rem] text-muted md:block">{short(e.address)}</span>
+                        <span className="hidden text-right text-[.88rem] font-bold text-pink-text md:block">管理 →</span>
+                      </button>
+                    </li>
+                  );
+                })}
+                {owned.length === 0 && <li className="px-5 py-10 text-center text-muted">這個帳號目前不是任何活動的主辦方。</li>}
+              </ul>
+            </div>
+          </div>
         )}
 
-        <div className="mt-10 grid gap-8 lg:grid-cols-[11rem_minmax(0,1fr)]">
-          <nav aria-label="後台段落" className="top-[calc(var(--head)+1.25rem)] flex gap-1 self-start overflow-x-auto lg:sticky lg:grid">
-            {PHASES.map((p) => (
-              <a key={p.id} href={`#${p.id}`} className={`relative flex shrink-0 items-center gap-2.5 rounded-[var(--radius-ctl)] px-3 py-2 text-[.93rem] font-bold no-underline ${active === p.id ? 'text-ink' : 'text-muted hover:text-ink'}`}>
-                {active === p.id && <motion.span layoutId="phase" className="absolute inset-0 rounded-[var(--radius-ctl)] bg-stock" transition={{ type: 'spring', stiffness: 500, damping: 40 }} />}
-                <span className={`relative size-2 rounded-full ${p.dot}`} aria-hidden="true" /><span className="relative">{p.label}</span>
-              </a>
-            ))}
-          </nav>
-
-          <div className="grid min-w-0 gap-12">
-            <section id="ph-seat" aria-labelledby="ph-seat-h" className="scroll-mt-[calc(var(--head)+1rem)]">
-              <h2 id="ph-seat-h" className="mb-4 flex flex-wrap items-baseline gap-x-3 pb-1 text-[1.3rem]">座位圖 <small className="text-[.88rem] font-normal text-muted">開獎前設定票區與座位，開獎後鎖定</small></h2>
-              <div className="card p-6">
-                <SeatAdmin seatMap={EVENTS.find((e) => e.address?.toLowerCase() === addr.toLowerCase())?.seatMap} ticket={addr}
-                  signer={signer.current} owner={role.owner} drawn={!!d?.drawn} onLog={note} />
+        {view === 'settings' && (
+          <div className="grid gap-6">
+            <div><h1 className="text-[1.6rem]">主辦方設定</h1><p className="text-[.9rem] text-muted">對外顯示的主辦方資料與所有活動的預設值。</p></div>
+            <Panel title="主辦方資料" desc="名稱會公開顯示；聯絡資訊只有你用簽章才讀得到。" aside={<button type="button" className="btn btn-sm" onClick={saveProfile}>儲存</button>}>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="field">主辦方名稱<input className={inputCls} value={profile.name} onChange={(e) => setProfile({ ...profile, name: e.target.value })} placeholder="例如：ME Live 製作" /></label>
+                <label className="field">聯絡人<input className={inputCls} value={profile.contact} onChange={(e) => setProfile({ ...profile, contact: e.target.value })} /></label>
+                <label className="field">Email<input className={inputCls} type="email" value={profile.email} onChange={(e) => setProfile({ ...profile, email: e.target.value })} /></label>
+                <label className="field">電話<input className={inputCls} value={profile.phone} onChange={(e) => setProfile({ ...profile, phone: e.target.value })} /></label>
+                <label className="field sm:col-span-2">收款地址<small>結算與聯絡用途；鏈上提領目前仍轉給主辦方帳號。</small>
+                  <input className={`${inputCls} font-mono text-[.88rem]`} value={profile.payout} onChange={(e) => setProfile({ ...profile, payout: e.target.value })} placeholder="0x…" spellCheck={false} /></label>
+                <label className="field sm:col-span-2">備註<textarea className={inputCls} rows={2} value={profile.note} onChange={(e) => setProfile({ ...profile, note: e.target.value })} /></label>
               </div>
-            </section>
+              {profileMsg && <p className={`result mt-3 ${profileMsg === '已儲存' ? 'result-ok' : 'result-bad'}`}>{profileMsg}</p>}
+            </Panel>
+            <Panel title="預設獎勵範圍" desc={`一次套用到你名下全部 ${owned.length} 場活動，活動內仍可個別調整。`}>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className="btn btn-ghost btn-sm" disabled={!owned.length} onClick={() => void applyScopeAll(organizerScope, '主辦方全部活動')}>主辦方全部活動</button>
+                <button type="button" className="btn btn-ghost btn-sm" disabled={!owned.length} onClick={() => void applyScopeAll(ethers.ZeroHash, '全站共用')}>全站共用</button>
+              </div>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <input className={`${inputCls} h-9 min-w-[14rem] flex-1 py-1.5`} placeholder="系列名稱，例如：ME 2026 巡演" value={seriesName} onChange={(e) => setSeriesName(e.target.value)} />
+                <button type="button" className="btn btn-sm" disabled={!owned.length} onClick={applySeriesAll}>套用系列</button>
+              </div>
+              <ResLine res={res.settings} className="mt-3" />
+            </Panel>
+            <Panel title="用合約地址開啟活動" desc="開啟不在清單上的活動（例如你被指派為驗票人員的場次）。">
+              <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); void openEvent(addr.trim()); }}>
+                <label className="field min-w-[18rem] flex-1">活動合約地址<input className={`${inputCls} font-mono text-[.88rem]`} value={addr} onChange={(e) => setAddr(e.target.value)} spellCheck={false} /></label>
+                <button type="submit" className="btn">開啟</button>
+              </form>
+            </Panel>
+          </div>
+        )}
 
-            <section id="ph-draw" aria-labelledby="ph-draw-h" className="scroll-mt-[calc(var(--head)+1rem)]">
-              <h2 id="ph-draw-h" className="mb-4 flex flex-wrap items-baseline gap-x-3 pb-1 text-[1.3rem]">開獎 <small className="text-[.88rem] font-normal text-muted">登記截止後由主辦方執行，只能一次</small></h2>
-              <dl className="tfield mb-5 grid gap-3 sm:grid-cols-3">
-                <div><dt>登記截止</dt><dd>{d ? when(d.deadline) : '—'}</dd></div>
-                <div><dt>公開種子（雜湊）</dt><dd><code>{d ? `${d.seed.slice(0, 14)}…` : '—'}</code></dd></div>
-                <div><dt>抽籤亂數</dt><dd><code>{d ? (d.drawn ? `${d.randomness.slice(0, 14)}…` : '尚未開獎') : '—'}</code></dd></div>
-              </dl>
-              <div className="card p-6">
-                <Op title="執行開獎" res={res.draw ?? null} action={<button type="button" className="btn" disabled={!role.owner || !d || d.drawn || d.cancelled}
-                  onClick={() => send('draw', '開獎', async () => { const est = await t().drawWinners.estimateGas(); return t().drawWinners({ gasLimit: (est * 3n) / 2n }); })}>開獎</button>}>
-                  依共用權重做單次加權抽籤，結果寫上鏈，任何人都能用公開種子與開獎區塊重算。
+        {view === 'event' && (
+          <div className="grid gap-6">
+            {/* event header */}
+            <div className="card flex flex-wrap items-center gap-5 p-5">
+              {evMeta && <img src={evMeta.image} alt="" className="aspect-[16/9] w-full shrink-0 rounded-[10px] object-cover sm:w-36" />}
+              <div className="min-w-[14rem] flex-1">
+                <button type="button" className="mb-1 cursor-pointer text-[.82rem] text-muted hover:text-ink" onClick={() => { setView('events'); setData(null); }}>← 我的活動</button>
+                <h1 className="text-[1.45rem] leading-tight">{evMeta?.title ?? '活動管理'}</h1>
+                <p className="text-[.85rem] text-muted">{evMeta ? `${evMeta.date.replace('T', ' ')}・${evMeta.city} ${evMeta.venue}` : ''}<span className="ml-2 font-mono">{short(addr)}</span></p>
+              </div>
+              {d && (
+                <ul aria-label="活動狀態" className="flex flex-wrap gap-2">
+                  <li>{roleBadge}</li>
+                  <li><Stamp tone={d.cancelled ? 'pink' : now < d.deadline ? 'pink' : d.drawn ? 'blue' : 'muted'}>{d.cancelled ? '已取消' : now < d.deadline ? '登記中' : d.drawn ? '已開獎' : '待開獎'}</Stamp></li>
+                </ul>
+              )}
+            </div>
+            {!d && <p className="text-muted">讀取活動資料中…</p>}
+
+            {d && section === 'overview' && (
+              <>
+                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                  <Kpi label="登記人數" value={d.regs.toLocaleString()} sub="一個 ME ID 一筆" />
+                  <Kpi label="已售出" value={`${d.minted} / ${d.total}`} bar={d.total ? d.minted / d.total : 0} sub={`售出率 ${d.total ? Math.round((d.minted / d.total) * 100) : 0}%`} />
+                  <Kpi label="一般票" value={`${d.genClaimed} / ${d.general}`} bar={d.general ? d.genClaimed / d.general : 0} sub={`票價 ${d.price} MEC`} />
+                  <Kpi label="合約餘額" value={d.balance} sub="MEC，可於結算提領" />
+                </div>
+                <div className="grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+                  <Panel title="活動進度">
+                    <ol className="grid gap-4">
+                      {[
+                        { t: '設定座位圖', done: true, note: evMeta?.seatMap ? '到「座位圖」調整票區' : '本場不劃位' },
+                        { t: '登記抽籤', done: now >= d.deadline, note: `截止 ${when(d.deadline)}` },
+                        { t: '開獎', done: d.drawn, note: d.drawn ? `亂數 ${d.randomness.slice(0, 12)}…` : '登記截止後執行' },
+                        { t: '選位與付款', done: d.drawn && d.genClaimed >= d.general, note: `一般票 ${d.genClaimed}/${d.general}、盲盒 ${d.blindClaimed}/${d.blindCount}` },
+                        { t: '入場與結算', done: false, note: '演出當天驗票，結束後結算' },
+                      ].map((x, i) => (
+                        <li key={x.t} className="flex items-start gap-3">
+                          <span className={`grid size-7 shrink-0 place-items-center rounded-full text-[.8rem] font-bold ${x.done ? 'bg-blue text-on-blue' : 'bg-sunk text-muted'}`}>{x.done ? '✓' : i + 1}</span>
+                          <div><p className="font-bold">{x.t}</p><p className="text-[.85rem] text-muted">{x.note}</p></div>
+                        </li>
+                      ))}
+                    </ol>
+                  </Panel>
+                  <Panel title="票種">
+                    <dl className="grid gap-3 text-[.92rem]">
+                      <div className="flex justify-between border-b border-rule pb-3"><dt>一般票</dt><dd className="font-bold">{d.price} MEC・{d.general} 張</dd></div>
+                      <div className="flex justify-between border-b border-rule pb-3"><dt>盲盒票</dt><dd className="font-bold">{d.blindPrice} MEC・{d.blindCount} 張</dd></div>
+                      <div className="flex justify-between"><dt>盲盒揭曉</dt><dd className="font-bold">{d.revealed ? '已揭曉' : '未揭曉'}</dd></div>
+                    </dl>
+                  </Panel>
+                </div>
+              </>
+            )}
+
+            {d && section === 'seats' && (
+              <Panel title="座位圖" desc="開獎前設定票區、加價與座位數，開獎後鎖定。盲盒票在開獎後由系統隨機配位。">
+                <SeatAdmin seatMap={evMeta?.seatMap} ticket={addr} signer={signer.current} owner={role.owner} drawn={d.drawn} onLog={note} />
+              </Panel>
+            )}
+
+            {d && section === 'draw' && (
+              <Panel title="開獎" desc="登記截止後由主辦方執行，只能一次。">
+                <dl className="tfield mb-6 grid gap-4 sm:grid-cols-3">
+                  <div><dt>登記截止</dt><dd>{when(d.deadline)}</dd></div>
+                  <div><dt>公開種子（雜湊）</dt><dd><code>{`${d.seed.slice(0, 14)}…`}</code></dd></div>
+                  <div><dt>抽籤亂數</dt><dd><code>{d.drawn ? `${d.randomness.slice(0, 14)}…` : '尚未開獎'}</code></dd></div>
+                </dl>
+                <Op title="執行開獎" res={res.draw ?? null} action={<button type="button" className="btn" disabled={!role.owner || d.drawn || d.cancelled}
+                  onClick={async () => { if (await askConfirm({ title: '現在開獎？', description: `共 ${d.regs} 人登記。開獎只能執行一次，結果寫上鏈後無法更改。`, confirmLabel: '開獎' })) void send('draw', '開獎', async () => { const est = await t().drawWinners.estimateGas(); return t().drawWinners({ gasLimit: (est * 3n) / 2n }); }); }}>開獎</button>}>
+                  依共用權重做單次加權抽籤，任何人都能用公開種子與開獎區塊重算結果。
                 </Op>
-              </div>
-            </section>
+              </Panel>
+            )}
 
-            <section id="ph-sale" aria-labelledby="ph-sale-h" className="scroll-mt-[calc(var(--head)+1rem)]">
-              <h2 id="ph-sale-h" className="mb-4 flex flex-wrap items-baseline gap-x-3 pb-1 text-[1.3rem]">售票 <small className="text-[.88rem] font-normal text-muted">抽中者 24 小時內領票，逾期遞補候補</small></h2>
-              <div className="card p-6">
-                <Op title="揭曉盲盒座位" res={res.reveal ?? null} action={<button type="button" className="btn btn-ghost" disabled={!role.owner || !d || d.revealed || !d.drawn || d.cancelled}
+            {d && section === 'sale' && (
+              <Panel title="售票" desc="抽中者 24 小時內選位付款，逾期由候補遞補。">
+                <Op title="揭曉盲盒票面" res={res.reveal ?? null} action={<button type="button" className="btn btn-ghost" disabled={!role.owner || d.revealed || !d.drawn || d.cancelled}
                   onClick={() => send('reveal', '揭曉盲盒', () => t().revealBlindBox())}>揭曉盲盒</button>}>
                   一般票售完後才能揭曉，盲盒票會換成正式票面。
                 </Op>
-                <Op title="處理逾期未領" res={res.expire ?? null} action={<button type="button" className="btn btn-ghost" disabled={!signedIn}
+                <Op title="處理逾期未領" res={res.expire ?? null} action={<button type="button" className="btn btn-ghost"
                   onClick={() => { if (!f.expireId.trim()) return put('expire', '請輸入 ME ID。', 'bad'); void send('expire', '遞補', () => t().expireClaim(meIdOf(f.expireId))); }}>遞補</button>}>
-                  輸入逾期者的 ME ID（DID 數字或 0x 雜湊），名額遞補給候補第一位。任何人都能送出。
-                  <label className="field mt-3 text-ink">ME ID<input className="input" value={f.expireId} onChange={(e) => setF({ ...f, expireId: e.target.value })} spellCheck={false} /></label>
+                  輸入逾期者的 ME ID（DID 數字或 0x 雜湊），名額遞補給候補第一位。
+                  <label className="field mt-3 max-w-[24rem] text-ink">ME ID<input className={inputCls} value={f.expireId} onChange={(e) => setF({ ...f, expireId: e.target.value })} spellCheck={false} /></label>
                 </Op>
-              </div>
-            </section>
+              </Panel>
+            )}
 
-            <section id="ph-door" aria-labelledby="ph-door-h" className="scroll-mt-[calc(var(--head)+1rem)]">
-              <h2 id="ph-door-h" className="mb-4 flex flex-wrap items-baseline gap-x-3 pb-1 text-[1.3rem]">入場 <small className="text-[.88rem] font-normal text-muted">驗票人員核對 ME Pass 與票上的 ME ID</small></h2>
-              <div className="grid gap-4 md:grid-cols-2">
-                <div className="card p-6">
-                  <h3 className="text-[1.05rem]">驗票</h3>
-                  <p className="mt-1 text-[.9rem] text-muted">持票人出示 ME Pass，輸入票券編號與對方的 ME ID。通過後票券變成收藏版，持票人下一場權重 +1%。</p>
-                  <div className="mt-4 grid gap-3 sm:grid-cols-[8rem_1fr]">
-                    <label className="field">票券編號<input className="input" inputMode="numeric" value={f.ciToken} onChange={(e) => setF({ ...f, ciToken: e.target.value })} /></label>
-                    <label className="field">持票人 ME ID<input className="input" value={f.ciMeId} onChange={(e) => setF({ ...f, ciMeId: e.target.value })} spellCheck={false} /></label>
+            {d && section === 'door' && (
+              <div className="grid gap-6 xl:grid-cols-2">
+                <Panel title="驗票" desc="持票人出示 ME Pass，核對票券編號與 ME ID。通過後票券升級為收藏版，下一場權重 +1%。">
+                  <div className="grid gap-3 sm:grid-cols-[8rem_1fr]">
+                    <label className="field">票券編號<input className={inputCls} inputMode="numeric" value={f.ciToken} onChange={(e) => setF({ ...f, ciToken: e.target.value })} /></label>
+                    <label className="field">持票人 ME ID<input className={inputCls} value={f.ciMeId} onChange={(e) => setF({ ...f, ciMeId: e.target.value })} spellCheck={false} /></label>
                   </div>
-                  <button type="button" className="btn mt-4" disabled={!role.staff} onClick={() => {
+                  <button type="button" className="btn btn-lg mt-4 w-full sm:w-auto" disabled={!role.staff} onClick={() => {
                     const id = f.ciToken.trim().replace(/^#/, '');
                     if (!/^\d+$/.test(id) || !f.ciMeId.trim()) return put('checkin', '請輸入票券編號和持票人的 ME ID。', 'bad');
                     void send('checkin', `票券 #${id} 入場`, () => t().checkIn(id, meIdOf(f.ciMeId)));
                   }}>確認入場</button>
-                  {res.checkin && <p className={`result mt-3 ${res.checkin.tone === 'ok' ? 'result-ok' : res.checkin.tone === 'bad' ? 'result-bad' : ''}`} aria-live="polite">{res.checkin.text}</p>}
-                </div>
-                <div className="card p-6">
-                  <h3 className="text-[1.05rem]">驗票人員</h3>
-                  <p className="mt-1 text-[.9rem] text-muted">指派或取消驗票人員的 EVM 地址。只有這場活動的主辦方可以設定。</p>
-                  <label className="field mt-4">驗票人員地址<input className="input font-mono text-[.88rem]" placeholder="0x…" value={f.staff} onChange={(e) => setF({ ...f, staff: e.target.value })} spellCheck={false} /></label>
+                  <ResLine res={res.checkin} className="mt-3" />
+                </Panel>
+                <Panel title="驗票人員" desc="指派或取消驗票人員的錢包地址，只有主辦方可以設定。">
+                  <label className="field">驗票人員地址<input className={`${inputCls} font-mono text-[.88rem]`} placeholder="0x…" value={f.staff} onChange={(e) => setF({ ...f, staff: e.target.value })} spellCheck={false} /></label>
                   <div className="mt-4 flex flex-wrap gap-2">
                     <button type="button" className="btn" disabled={!role.owner} onClick={() => { const a = staffAddr(); if (a) void send('staff', '指派驗票人員', () => registry.current!.setStaff(t().target, a, true)); }}>指派</button>
                     <button type="button" className="btn btn-ghost" disabled={!role.owner} onClick={() => { const a = staffAddr(); if (a) void send('staff', '取消指派', () => registry.current!.setStaff(t().target, a, false)); }}>取消指派</button>
                     <button type="button" className="btn btn-quiet" onClick={async () => { const a = staffAddr(); if (!a || !registry.current) return; const yes = await registry.current.isStaff(t().target, a); put('staff', yes ? `${a} 是這場活動的驗票人員。` : `${a} 不是驗票人員。`); }}>查詢</button>
                   </div>
-                  {res.staff && <p className={`result mt-3 ${res.staff.tone === 'ok' ? 'result-ok' : res.staff.tone === 'bad' ? 'result-bad' : ''}`} aria-live="polite">{res.staff.text}</p>}
-                </div>
+                  <ResLine res={res.staff} className="mt-3" />
+                </Panel>
               </div>
-            </section>
+            )}
 
-            <section id="ph-close" aria-labelledby="ph-close-h" className="scroll-mt-[calc(var(--head)+1rem)]">
-              <h2 id="ph-close-h" className="mb-4 flex flex-wrap items-baseline gap-x-3 pb-1 text-[1.3rem]">結算 <small className="text-[.88rem] font-normal text-muted">活動結束後</small></h2>
-              <div className="card p-6">
+            {d && section === 'reward' && (
+              <Panel title="獎勵範圍" desc="出席加成（+1%）與累計場次記在哪個範圍。">
+                <p className="mb-4 text-[.95rem]">目前：<span className="font-bold">{scopeText}</span></p>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  {[
+                    { id: organizerScope, label: '主辦方全部活動', d: '在你所有活動間累計' },
+                    { id: eventScope, label: '本場專屬', d: '只在這場活動有效' },
+                    { id: ethers.ZeroHash, label: '全站共用', d: '所有主辦方共用' },
+                  ].map((o) => (
+                    <button key={o.label} type="button" disabled={!role.owner || !scope} onClick={() => void setScopeTo(o.id, o.label)}
+                      className={`cursor-pointer rounded-[var(--radius-card)] border p-4 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${scope?.id === o.id ? 'border-pink bg-pink-soft' : 'border-rule hover:border-ink'}`}>
+                      <p className="font-bold">{o.label}</p><p className="mt-1 text-[.82rem] text-muted">{o.d}</p>
+                    </button>
+                  ))}
+                </div>
+                <div className="mt-4 flex flex-wrap items-center gap-2">
+                  <input className={`${inputCls} h-9 min-w-[14rem] flex-1 py-1.5`} placeholder="系列名稱，例如：ME 2026 巡演" value={seriesName} onChange={(e) => setSeriesName(e.target.value)} />
+                  <button type="button" className="btn btn-sm" disabled={!role.owner} onClick={applySeries}>套用系列</button>
+                </div>
+              </Panel>
+            )}
+
+            {d && section === 'close' && (
+              <Panel title="結算" desc="活動結束後執行。">
                 <Op title="結算缺席" res={res.settle ?? null} action={<button type="button" className="btn btn-ghost" disabled={!role.owner} onClick={() => send('settle', '結算缺席', () => t().settleNoShows())}>結算缺席</button>}>
                   領了票卻沒入場的人，下一場權重 −5%。
                 </Op>
-                <Op title="提領收入" res={res.withdraw ?? null} action={<button type="button" className="btn btn-ghost" disabled={!role.owner} onClick={() => send('withdraw', '提領', () => t().withdrawOrganizer())}>提領</button>}>
-                  把票款與轉讓版稅提領到主辦方地址。
+                <Op title="提領收入" res={res.withdraw ?? null} action={<button type="button" className="btn btn-ghost" disabled={!role.owner} onClick={() => send('withdraw', '提領', () => t().withdrawOrganizer())}>提領 {d.balance} MEC</button>}>
+                  票款與轉讓版稅提領到主辦方帳號。座位加價在座位圖合約，需另外結算。
                 </Op>
-                <Op title="取消活動" res={res.cancel ?? null} action={<button type="button" className="btn btn-danger" disabled={!role.owner || !d || d.cancelled}
+                <Op title="取消活動" res={res.cancel ?? null} action={<button type="button" className="btn btn-danger" disabled={!role.owner || d.cancelled}
                   onClick={async () => { if (await askConfirm({ title: '取消這場活動？', description: '所有已領的票會自動退款，無法復原。', confirmLabel: '確定取消活動', danger: true })) void send('cancel', '取消活動', () => t().cancelEvent()); }}>取消活動</button>}>
-                  所有已領的票自動以 MEC 按票面價退款（含套票加價）。無法復原。
+                  所有已領的票自動以 MEC 按票面價退款（含套票加價），無法復原。
                 </Op>
-              </div>
-            </section>
+              </Panel>
+            )}
 
-            <section id="ph-log" aria-labelledby="ph-log-h" className="scroll-mt-[calc(var(--head)+1rem)]">
-              <h2 id="ph-log-h" className="mb-4 pb-1 text-[1.3rem]">操作紀錄</h2>
-              <ol ref={logBox} className="max-h-64 overflow-auto rounded-[12px] bg-[var(--footer)] p-4 font-mono text-[.84rem] leading-relaxed text-[var(--footer-ink)]">
-                {log.length === 0 && <li className="opacity-60">尚無操作。</li>}
-                <AnimatePresence initial={false}>
+            {d && section === 'log' && (
+              <Panel title="操作紀錄" desc="這次登入後的操作與交易。">
+                <ol ref={logBox} className="max-h-[28rem] overflow-auto rounded-[10px] bg-[var(--footer)] p-4 font-mono text-[.84rem] leading-relaxed text-[var(--footer-ink)]">
+                  {log.length === 0 && <li className="opacity-60">尚無操作。</li>}
                   {log.map((l) => (
-                    <motion.li key={l.id} initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} className="wrap-anywhere">
-                      <span className="opacity-55">{l.t}</span>{'  '}<span className={l.tone === 'bad' ? 'text-[#ff8fb5]' : l.tone === 'ok' ? 'text-[#7fe0b0]' : ''}>{l.text}</span>
-                    </motion.li>
+                    <li key={l.id} className="wrap-anywhere"><span className="opacity-55">{l.t}</span>{'  '}<span className={l.tone === 'bad' ? 'text-[#ff8fb5]' : l.tone === 'ok' ? 'text-[#7fe0b0]' : ''}>{l.text}</span></li>
                   ))}
-                </AnimatePresence>
-              </ol>
-            </section>
+                </ol>
+              </Panel>
+            )}
           </div>
-        </div>
+        )}
       </div>
-      )}
-    </>
+    </div>
   );
 }

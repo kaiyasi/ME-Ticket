@@ -5,12 +5,14 @@ import { SiteHeader } from './site-header';
 import { SiteFooter } from './site-footer';
 
 export function Chrome({ children }: { children: React.ReactNode }) {
-  const bare = usePathname().startsWith('/showcase');
+  const path = usePathname();
+  const bare = path.startsWith('/showcase');
+  const admin = path.startsWith('/organizer');
   return (
     <>
       {!bare && <SiteHeader />}
       {children}
-      {!bare && <SiteFooter />}
+      {!bare && !admin && <SiteFooter />}
     </>
   );
 }
