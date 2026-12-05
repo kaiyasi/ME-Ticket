@@ -1,6 +1,7 @@
 import { describe, it } from "node:test";
 import { expect } from "chai";
 import { network } from "hardhat";
+import { views } from "./views.js";
 import {
   parseSeed,
   computeRandomness,
@@ -96,11 +97,9 @@ describe("ME Ticket — ME Live 2026 end-to-end (100 tickets, 1,000 registrants)
     const receipt = await tx.wait();
     console.log(`      draw gas used: ${receipt.gasUsed}`);
     const winners = await ticket.getWinners();
-    const waitlist = await ticket.getWaitlist();
+    const waitlist = await (await views(ethers, ticket)).getWaitlist();
     expect(winners.length).to.equal(100);
     expect(waitlist.length).to.equal(900);
-    expect(await ticket.blindBoxCount()).to.equal(5n);
-    expect(await ticket.generalTickets()).to.equal(95n);
     // Second draw reverts (single draw only).
     await expectRevert(ticket.drawWinners(), "single draw only");
 
@@ -115,8 +114,8 @@ describe("ME Ticket — ME Live 2026 end-to-end (100 tickets, 1,000 registrants)
     // Winners' weight reset to base; non-winners got the +2% miss tweak.
     expect(await ticket.weightOf(winners[0])).to.equal(10000n);
     expect(await ticket.weightOf(waitlist[0])).to.equal(10200n);
-    expect(await ticket.waitlistPositionOf(waitlist[0])).to.equal(1n);
-    expect(await ticket.waitlistPositionOf(winners[0])).to.equal(0n);
+    expect(await (await views(ethers, ticket)).waitlistPositionOf(waitlist[0])).to.equal(1n);
+    expect(await (await views(ethers, ticket)).waitlistPositionOf(winners[0])).to.equal(0n);
 
     // ---- 3. Verification tool reproduces the on-chain draw at full scale ----
     const drawBlock = await ethers.provider.getBlock(receipt.blockNumber - 1);
@@ -125,7 +124,6 @@ describe("ME Ticket — ME Live 2026 end-to-end (100 tickets, 1,000 registrants)
     const tool = runDraw(groups, 100, drawRandomness);
     expect(tool.winners.length).to.equal(100);
     expect(tool.waitlist.length).to.equal(900);
-    expect(tool.blindBoxWinners.length).to.equal(5);
     expect(tool.winners.map(meId)).to.deep.equal([...winners]);
     expect(tool.waitlist.map(meId)).to.deep.equal([...waitlist]);
     expect(parseSeed(SEED_TEXT)).to.equal(SEED);
@@ -146,7 +144,7 @@ describe("ME Ticket — ME Live 2026 end-to-end (100 tickets, 1,000 registrants)
     let minted = 0;
     async function claimWinner(winnerHash) {
       const label = labelOf.get(winnerHash.toLowerCase());
-      const blind = await ticket.isBlindBoxWinner(winnerHash);
+      const blind = false;
       const price = blind ? BLIND_PRICE : PRICE;
       const leader = leaderOf.get(label);
       await ticket.connect(leader).claimTicket(winnerHash, { value: price });
@@ -158,9 +156,9 @@ describe("ME Ticket — ME Live 2026 end-to-end (100 tickets, 1,000 registrants)
       await claimWinner(winners[i]);
     }
     expect(await ticket.mintedCount()).to.equal(97n);
-    expect(await ticket.generalClaimed()).to.equal(95n);
-    expect(await ticket.blindBoxClaimed()).to.equal(2n);
-    // Unclaimed winners: the last 3 (all blind-box).
+    expect(await ticket.generalClaimed()).to.equal(97n);
+    expect(await ticket.blindBoxClaimed()).to.equal(0n);
+    // Unclaimed winners: the last 3.
     const unclaimed = winners.slice(97);
     expect(unclaimed.length).to.equal(3);
 
@@ -213,9 +211,9 @@ describe("ME Ticket — ME Live 2026 end-to-end (100 tickets, 1,000 registrants)
     expect(await ticket.tokenMeId(transferToken)).to.equal(waitlist[0]);
     // The recipient now holds a ticket, so they leave the waitlist:
     // waitlist shrinks by one and their position is 0.
-    expect((await ticket.getWaitlist()).length).to.equal(899);
-    expect(await ticket.waitlistPositionOf(waitlist[0])).to.equal(0n);
-    expect(await ticket.getWaitlist()).to.not.include(waitlist[0]);
+    expect((await (await views(ethers, ticket)).getWaitlist()).length).to.equal(899);
+    expect(await (await views(ethers, ticket)).waitlistPositionOf(waitlist[0])).to.equal(0n);
+    expect(await (await views(ethers, ticket)).getWaitlist()).to.not.include(waitlist[0]);
     // A second transfer of the same ticket reverts.
     await expectRevert(
       ticket
@@ -230,7 +228,7 @@ describe("ME Ticket — ME Live 2026 end-to-end (100 tickets, 1,000 registrants)
     // Waitlist #1 is now the person after the transfer recipient, and the
     // promoted person must NOT be the transfer recipient (they already
     // hold a ticket — one person, one ticket).
-    const waitlistAfterTransfer = await ticket.getWaitlist();
+    const waitlistAfterTransfer = await (await views(ethers, ticket)).getWaitlist();
     const waitlistHeadBefore = waitlistAfterTransfer[0];
     expect(waitlistHeadBefore).to.not.equal(waitlist[0]);
     const returnWinner = winners[1];
@@ -244,11 +242,11 @@ describe("ME Ticket — ME Live 2026 end-to-end (100 tickets, 1,000 registrants)
     const balAfter = await ethers.provider.getBalance(returnLeader.address);
     expect(balAfter - balBefore + retGas).to.equal(PRICE); // face-value refund
     expect(await ticket.isWinner(waitlistHeadBefore)).to.equal(true);
-    expect((await ticket.getWaitlist()).length).to.equal(898); // 900 - 1 transferred out - 1 promoted
-    expect((await ticket.getWaitlist())[0]).to.not.equal(waitlistHeadBefore);
+    expect((await (await views(ethers, ticket)).getWaitlist()).length).to.equal(898); // 900 - 1 transferred out - 1 promoted
+    expect((await (await views(ethers, ticket)).getWaitlist())[0]).to.not.equal(waitlistHeadBefore);
     // The returned person is dropped: not back on the waitlist.
-    expect(await ticket.waitlistPositionOf(returnWinner)).to.equal(0n);
-    expect(await ticket.getWaitlist()).to.not.include(returnWinner);
+    expect(await (await views(ethers, ticket)).waitlistPositionOf(returnWinner)).to.equal(0n);
+    expect(await (await views(ethers, ticket)).getWaitlist()).to.not.include(returnWinner);
     // The promoted person claims (inherits the returned seat: winners[1]
     // was a general seat, so the promoted person pays the general price).
     const promoted1 = await claimWinner(waitlistHeadBefore);
@@ -257,32 +255,22 @@ describe("ME Ticket — ME Live 2026 end-to-end (100 tickets, 1,000 registrants)
     // ---- 7. Expired claim: 25h later, unclaimed win goes to the next waitlist person ----
     await ethers.provider.send("evm_increaseTime", [25 * 60 * 60]);
     await ethers.provider.send("evm_mine");
-    const waitlistNow = await ticket.getWaitlist();
+    const waitlistNow = await (await views(ethers, ticket)).getWaitlist();
     await ticket.expireClaim(unclaimed[0]);
     expect(await ticket.isWinner(unclaimed[0])).to.equal(false);
-    expect(await ticket.getWaitlist()).to.not.include(unclaimed[0]);
+    expect(await (await views(ethers, ticket)).getWaitlist()).to.not.include(unclaimed[0]);
     expect(await ticket.isWinner(waitlistNow[0])).to.equal(true);
     await claimWinner(waitlistNow[0]);
     // Remaining unclaimed winners claim inside the fresh 24h window.
     await claimWinner(unclaimed[1]);
     await claimWinner(unclaimed[2]);
     expect(await ticket.mintedCount()).to.equal(101n);
-    // 95 general (first claims) + 1 general (promoted into the returned
-    // general seat) = 96 general; 5 blind-box (2 first claims + 1 promoted
-    // into the expired blind seat + the last 2 unclaimed blind winners).
-    expect(await ticket.generalClaimed()).to.equal(96n);
-    expect(await ticket.blindBoxClaimed()).to.equal(5n);
+    // Every winner gets a general ticket; no fixed blind-box share.
+    expect(await ticket.generalClaimed()).to.equal(101n);
+    expect(await ticket.blindBoxClaimed()).to.equal(0n);
 
-    // ---- 8. Blind-box reveal (general tickets sold out) + check-in flips to gold ----
-    await ticket.connect(organizer).revealBlindBox();
-    expect(await ticket.blindBoxRevealed()).to.equal(true);
-    // A real blind-box winner (last unclaimed winner) had a hidden URI
-    // until the reveal; now it shows the dynamic ticket.
-    const blindTokenId = claimedTokenOf.get(
-      labelOf.get(unclaimed[2].toLowerCase())
-    );
-    expect(await ticket.tokenURI(blindTokenId)).to.not.include("hidden");
-    expect(await ticket.tokenIsBlindBox(blindTokenId)).to.equal(true);
+    // ---- 8. No clearance opened: reveal is refused; check-in flips to gold ----
+    await expectRevert(ticket.connect(organizer).revealBlindBox(), "clearance not open");
 
     const checkinLabel = labelOf.get(winners[2].toLowerCase());
     const checkinToken = claimedTokenOf.get(checkinLabel);

@@ -30,8 +30,29 @@ export const SEAT_ABI = [
   "function seatToken(uint256) view returns (uint256)",
   "function tokenSeat(uint256) view returns (uint256)",
   "function pickSeat(uint256,uint256,uint256,uint256) payable",
+  "function pickZone(uint256,uint256) payable",
+  "function mode() view returns (uint8)",
 ];
 const seatIface = new ethers.Interface(SEAT_ABI);
+export const BLIND_ABI = [
+  "function ticket() view returns (address)",
+  "function opened() view returns (bool)",
+  "function price() view returns (uint256)",
+  "function deadline() view returns (uint64)",
+  "function eligible(bytes32,address,bool) view returns (bool)",
+  "function buy(bytes32) payable",
+];
+const blindIface = new ethers.Interface(BLIND_ABI);
+
+/** Validate the event's BlindSale; returns {sale, address, price}. */
+export async function checkBlindSale(address, ticketAddress, deps) {
+  if (!ethers.isAddress(address)) throw new AuthError("bad_request", "blindSale address");
+  if (deps.registry && !(await deps.registry.isEvent(address))) throw new AuthError("unknown_event", "blind sale not registered");
+  const sale = deps.blindSaleAt(address);
+  if ((await sale.ticket()).toLowerCase() !== ticketAddress.toLowerCase()) throw new AuthError("bad_request", "blind sale belongs to another event");
+  if (!(await sale.opened())) throw new AuthError("sale_closed", "blind sale not open");
+  return { sale, address: ethers.getAddress(address), price: await sale.price() };
+}
 export const RELAY_ABI = ["function relay(address target, address user, bytes data) payable returns (bytes)"];
 const ticketIface = new ethers.Interface(TICKET_ABI);
 
@@ -52,7 +73,7 @@ export async function checkSeat(seat, ticketAddress, deps) {
   if (BigInt(zone) >= await map.zoneCount()) throw new AuthError("bad_request", "unknown zone");
   const [, surcharge, rows, cols] = await map.zone(zone);
   if (row >= Number(rows) || col >= Number(cols)) throw new AuthError("bad_request", "no such seat");
-  if ((await map.seatToken(await map.seatKey(zone, row, col))) !== 0n) throw new AuthError("seat_taken", "seat already taken");
+  if (!deps.allowTaken && (await map.seatToken(await map.seatKey(zone, row, col))) !== 0n) throw new AuthError("seat_taken", "seat already taken");
   return { seatMap: ethers.getAddress(seat.seatMap), zone, row, col, surcharge };
 }
 
@@ -114,6 +135,29 @@ export async function planCall(id, ticket, deps) {
       }
       return { target: seat.seatMap, iface: seatIface, fn: "pickSeat", params: [tokenId, seat.zone, seat.row, seat.col], value: seat.surcharge,
         sweep: seat.surcharge, depositKey: seat.surcharge > 0n ? `${dep.address}:seat:${tokenId}:${Date.now()}` : null };
+    }
+    case "blindBuy": {
+      // ME ID from the verified identity only; target is the event's own BlindSale.
+      const { address, price } = await checkBlindSale(args.blindSale, id.request.contract, deps);
+      const dep = depositAddress(deps.config.depositSeed, id.request.contract, id.meId);
+      const balance = deps.provider ? await deps.provider.getBalance(dep.address) : 0n;
+      const plan = { target: address, iface: blindIface, fn: "buy", params: [id.meId], value: price };
+      if (balance >= price) return { ...plan, sweep: price, depositKey: `${dep.address}:blind` };
+      if (skipsPayment(deps.config, id)) return { ...plan, depositKey: null };
+      throw new AuthError("underpaid", `deposit has ${ethers.formatEther(balance)} MEC, ${ethers.formatEther(price)} needed`);
+    }
+    case "zone": {
+      // Mode C: choose a zone; the seat is assigned later by draw rank.
+      const tokenId = BigInt(args.tokenId);
+      if ((await ticket.ownerOf(tokenId)).toLowerCase() !== id.wallet.toLowerCase()) throw new AuthError("bad_request", "not your ticket");
+      const seat = await checkSeat({ ...args.seat, row: 0, col: 0 }, id.request.contract, { ...deps, allowTaken: true });
+      const dep = depositAddress(deps.config.depositSeed, id.request.contract, id.meId);
+      const balance = deps.provider ? await deps.provider.getBalance(dep.address) : 0n;
+      const plan = { target: seat.seatMap, iface: seatIface, fn: "pickZone", params: [tokenId, seat.zone], value: seat.surcharge };
+      if (seat.surcharge === 0n) return { ...plan, depositKey: null };
+      if (balance >= seat.surcharge) return { ...plan, sweep: seat.surcharge, depositKey: `${dep.address}:zone:${tokenId}` };
+      if (skipsPayment(deps.config, id)) return { ...plan, depositKey: null };
+      throw new AuthError("underpaid", `deposit has ${ethers.formatEther(balance)} MEC, ${ethers.formatEther(seat.surcharge)} needed`);
     }
     case "transfer": {
       const tokenId = BigInt(args.tokenId);

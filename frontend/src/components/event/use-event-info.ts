@@ -8,11 +8,13 @@ import { CONFIG } from '@/config.js';
 import { TICKET_ABI } from '@/abi.js';
 import type { EventItem } from '@/lib/types';
 import { isLiveHost, localProvider, testnetProvider } from '@/lib/live';
+import { readClearance, type Clearance } from '@/lib/blind';
 
 export type EventInfo = {
   loaded: boolean; demo: boolean; contract: string | null; explorer: string | null;
   deadline: number; drawn: boolean; cancelled: boolean;
   total: number; general: number; blind: number; price: string; blindPrice: string;
+  clearance: Clearance | null;
   registrants: number | null; minted: number | null;
   scopeId: string; scopeLabel: string; organizer: string;
 };
@@ -21,7 +23,7 @@ export function initialInfo(ev: EventItem): EventInfo {
   const price = ev.open ? CONFIG.ticketPriceMec : ev.price ?? CONFIG.ticketPriceMec;
   return {
     loaded: !ev.open, demo: true, contract: null, explorer: null, deadline: 0, drawn: false, cancelled: false,
-    total: CONFIG.totalTickets, general: 95, blind: 5, price, blindPrice: ev.open ? CONFIG.blindBoxPriceMec : String(Number(price) / 2),
+    total: CONFIG.totalTickets, general: CONFIG.totalTickets, blind: 0, price, blindPrice: '', clearance: null,
     registrants: null, minted: null, scopeId: '', scopeLabel: '', organizer: '',
   };
 }
@@ -37,16 +39,17 @@ export function useEventInfo(ev: EventItem) {
       try {
         const provider = live ? testnetProvider() : localProvider();
         const t = new ethers.Contract(addr, TICKET_ABI, provider);
-        const [dl, drawn, total, general, blind, price, blindPrice, regs, minted, cancelled, scopeId, scopeLabel, organizer] = await Promise.all([
-          t.registrationDeadline(), t.drawn(), t.totalTickets(), t.generalTickets(), t.blindBoxCount(),
-          t.ticketPrice(), t.blindBoxPrice(), t.registrantCount(), t.mintedCount(), t.cancelled(),
+        const [dl, drawn, total, blind, price, regs, minted, cancelled, scopeId, scopeLabel, organizer] = await Promise.all([
+          t.registrationDeadline(), t.drawn(), t.totalTickets(), t.blindBoxClaimed(),
+          t.ticketPrice(), t.registrantCount(), t.mintedCount(), t.cancelled(),
           t.scopeId(), t.scopeLabel(), t.organizer(),
         ]);
+        const clearance = live && ev.blindSale ? await readClearance(ev.blindSale).catch(() => null) : null;
         if (gone) return;
         setInfo({
           loaded: true, demo: false, contract: addr, explorer: live ? `${CONFIG.testnet.explorerUrl}/zh-TW/address/${addr}` : null,
-          deadline: Number(dl), drawn, cancelled, total: Number(total), general: Number(general), blind: Number(blind),
-          price: ethers.formatEther(price), blindPrice: ethers.formatEther(blindPrice), registrants: Number(regs), minted: Number(minted),
+          deadline: Number(dl), drawn, cancelled, total: Number(total), general: Number(total), blind: Number(blind),
+          price: ethers.formatEther(price), blindPrice: clearance?.opened ? clearance.price : '', clearance, registrants: Number(regs), minted: Number(minted),
           scopeId, scopeLabel, organizer,
         });
       } catch {
@@ -64,6 +67,7 @@ export function saleState(ev: EventItem, info: EventInfo, now: number): SaleStat
   if (!ev.open) return { text: '已結束', tone: 'muted' };
   if (info.cancelled) return { text: '已取消', tone: 'muted' };
   if (!info.loaded) return { text: '售票中', tone: 'pink' };
+  if (info.clearance?.opened && info.clearance.sold < info.clearance.count && info.clearance.deadline > now) return { text: '盲盒清倉中', tone: 'pink' };
   if (info.drawn) return { text: '領票中', tone: 'blue' };
   if (info.deadline > now) return { text: '登記中', tone: 'pink' };
   return { text: '等待抽籤', tone: 'muted' };

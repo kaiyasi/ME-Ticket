@@ -94,7 +94,6 @@ export function VerifyPanel({ prefill }: { prefill: Prefill }) {
               ))}
             </ul>
             <p className="mt-4 text-[.88rem] text-muted">候補 {out.result.waitlist.length} 人：{out.result.waitlist.slice(0, 10).filter((w) => !winners.has(w)).join('、')}{out.result.waitlist.length > 10 ? `……等 ${out.result.waitlist.length} 人` : ''}</p>
-            <p className="text-[.88rem] text-muted">盲盒中獎：{out.result.blindBoxWinners.join('、') || '無'}</p>
             {out.comparison
               ? <p className="mt-2 text-[.88rem]">鏈上名單 {out.comparison.expectedCount} 人，重算 {out.comparison.computedCount} 人。</p>
               : <p className="mt-2 text-[.88rem] text-muted">沒有貼上鏈上中獎名單，所以只顯示重算結果。</p>}

@@ -1,6 +1,7 @@
 import { describe, it } from "node:test";
 import { expect } from "chai";
 import { network } from "hardhat";
+import { views } from "./views.js";
 import { runDraw, weightedGroupOrder } from "../verification/verify-draw.js";
 
 const { ethers } = await network.create();
@@ -63,7 +64,7 @@ describe("ME Ticket — weighted lottery (weights read from the shared registry)
     const { blockHash, randomness } = await drawAndRecover(ticket);
     const tool = runDraw(groups, 3, randomness, weights);
     expect([...(await ticket.getWinners())]).to.deep.equal(tool.winners.map(meId));
-    expect([...(await ticket.getWaitlist())]).to.deep.equal(tool.waitlist.map(meId));
+    expect([...(await (await views(ethers, ticket)).getWaitlist())]).to.deep.equal(tool.waitlist.map(meId));
     expect((await ticket.getDrawOrder()).map(Number)).to.deep.equal(tool.order);
     // Without the weights the tool would (in general) produce a different
     // order; with them it matches exactly. blockHash is what judges use.
@@ -77,7 +78,7 @@ describe("ME Ticket — weighted lottery (weights read from the shared registry)
     await first.register(meId("C-2"));
     await drawAndRecover(first);
     const [winner] = await first.getWinners();
-    const [loser] = await first.getWaitlist();
+    const [loser] = await (await views(ethers, first)).getWaitlist();
     const scope = await first.scopeId();
     expect(await registry.weightOf(scope, loser)).to.equal(10200n); // miss +2%
     expect(await registry.weightOf(scope, winner)).to.equal(10000n); // win resets

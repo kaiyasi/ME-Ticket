@@ -1,7 +1,7 @@
 // The relayer core, independent of HTTP so it can be tested directly.
 import { ethers } from "ethers";
 import { resolveIdentity, AuthError } from "./identity.js";
-import { planCall, sendRelayed, contracts, checkSeat, SEAT_ABI, skipsPayment } from "./relay.js";
+import { planCall, sendRelayed, contracts, checkSeat, checkBlindSale, SEAT_ABI, BLIND_ABI, skipsPayment } from "./relay.js";
 import { PersistentSet, SessionStore, ProfileStore, PasskeyStore } from "./store.js";
 import { createPasskeys } from "./passkeys.js";
 import { depositAddress, depositWallet } from "./deposits.js";
@@ -59,13 +59,17 @@ export function createService(config, { signer, fetchMeIdImpl, fetchImpl, now } 
   }
 
   function seatDeps(d) {
-    return { ...d, registry, seatMapAt: (a) => new ethers.Contract(a, SEAT_ABI, provider ?? signer) };
+    return { ...d, registry, seatMapAt: (a) => new ethers.Contract(a, SEAT_ABI, provider ?? signer),
+      blindSaleAt: (a) => new ethers.Contract(a, BLIND_ABI, provider ?? signer) };
   }
 
   /** Ticket price (+ bundle) plus the chosen seat's zone surcharge, if any. */
   async function orderTotal(id, ticket) {
     const args = id.request.args ?? {};
     if (id.request.action === "seat") return (await checkSeat(args.seat, id.request.contract, seatDeps({}))).surcharge;
+    // Deposit / check calls say what the order is for in args.
+    if (id.request.action === "zone" || args.zoneOnly) return (await checkSeat({ ...args.seat, row: 0, col: 0 }, id.request.contract, seatDeps({ allowTaken: true }))).surcharge;
+    if (id.request.action === "blindBuy" || args.blindSale) return (await checkBlindSale(args.blindSale, id.request.contract, seatDeps({}))).price;
     const price = await ticket.priceFor(id.meId);
     if (!args.seat) return price;
     return price + (await checkSeat(args.seat, id.request.contract, seatDeps({}))).surcharge;
