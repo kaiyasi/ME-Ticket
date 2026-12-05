@@ -43,3 +43,21 @@ test("invites, roles, permissions, last owner, staff check-in", async () => {
   o.remove(org.id, C.did, B);
   assert.throws(() => o.get(org.id, C), { code: "forbidden" });
 });
+
+test("profile: validation, public view hides private fields, delete", async () => {
+  const o = make();
+  const org = o.create(await sign("Org2", A), A);
+  assert.throws(() => o.update(org.id, { profile: { taxId: "12" } }, A), { code: "bad_request" });
+  assert.throws(() => o.update(org.id, { profile: { website: "http://x.com" } }, A), { code: "bad_request" });
+  assert.throws(() => o.update(org.id, { profile: { logo: "data:image/gif;base64,AAAA" } }, A), { code: "bad_request" });
+  o.update(org.id, { profile: { website: "https://org.tw", taxId: "12345678", supportEmail: "help@org.tw", logo: "data:image/png;base64,iVBORw0KGgo=" } }, A);
+  o.update(org.id, { profile: { supportPhone: "02-1234" } }, A);
+  const pub = o.publicByWallet(w.address);
+  assert.equal(pub.profile.website, "https://org.tw");
+  assert.equal(pub.profile.supportPhone, "02-1234");
+  assert.equal(pub.profile.taxId, undefined);
+  assert.equal(o.get(org.id, A).org.profile.taxId, "12345678");
+  assert.throws(() => o.destroy(org.id, { confirm: "nope" }, A), { code: "bad_request" });
+  o.destroy(org.id, { confirm: "Org2" }, A);
+  assert.throws(() => o.publicById(org.id), { code: "not_found" });
+});

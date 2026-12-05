@@ -9,7 +9,10 @@ export const ROLE_DESC: Record<Role, string> = {
   viewer: '只能查看活動數據與紀錄',
 };
 export const RANK: Record<Role, number> = { owner: 4, admin: 3, staff: 2, viewer: 1 };
-export type Org = { id: string; name: string; intro: string; email: string; wallet: string; created: number; role?: Role };
+export type OrgProfile = Partial<Record<'logo' | 'cover' | 'website' | 'facebook' | 'instagram' | 'youtube' | 'threads' | 'publicEmail' | 'supportEmail' | 'supportPhone' | 'supportHours' | 'faqUrl'
+  | 'entityType' | 'legalName' | 'taxId' | 'address' | 'representative' | 'invoiceMode' | 'refundPolicy' | 'buyNotice', string>>;
+export type Org = { id: string; name: string; intro: string; email: string; wallet: string; created: number; role?: Role; profile?: OrgProfile };
+export type PublicOrg = { id: string; name: string; intro: string; wallet: string; profile: OrgProfile };
 export type Member = { did: string; role: Role; joined: number };
 export type Invite = { id: string; role: Role; uses: number; created_by: string; expires: number };
 export type OrgDetail = { org: Org; role: Role; relayer: string; members?: Member[]; invites?: Invite[] };
