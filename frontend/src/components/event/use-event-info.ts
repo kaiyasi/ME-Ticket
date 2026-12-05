@@ -17,6 +17,8 @@ export type EventInfo = {
   clearance: Clearance | null;
   registrants: number | null; minted: number | null;
   scopeId: string; scopeLabel: string; organizer: string;
+  /** Unix seconds, 0 when not set yet. */
+  drawnAt: number; claimDeadline: number;
 };
 
 export function initialInfo(ev: EventItem): EventInfo {
@@ -24,7 +26,7 @@ export function initialInfo(ev: EventItem): EventInfo {
   return {
     loaded: !ev.open, demo: true, contract: null, explorer: null, deadline: 0, drawn: false, cancelled: false,
     total: CONFIG.totalTickets, general: CONFIG.totalTickets, blind: 0, price, blindPrice: '', clearance: null,
-    registrants: null, minted: null, scopeId: '', scopeLabel: '', organizer: '',
+    registrants: null, minted: null, scopeId: '', scopeLabel: '', organizer: '', drawnAt: 0, claimDeadline: 0,
   };
 }
 
@@ -44,13 +46,14 @@ export function useEventInfo(ev: EventItem) {
           t.ticketPrice(), t.registrantCount(), t.mintedCount(), t.cancelled(),
           t.scopeId(), t.scopeLabel(), t.organizer(),
         ]);
+        const [drawnAt, claimDeadline] = await Promise.all([t.drawnAt().catch(() => 0n), t.claimDeadline().catch(() => 0n)]);
         const clearance = live && ev.blindSale ? await readClearance(ev.blindSale).catch(() => null) : null;
         if (gone) return;
         setInfo({
           loaded: true, demo: false, contract: addr, explorer: live ? `${CONFIG.testnet.explorerUrl}/zh-TW/address/${addr}` : null,
           deadline: Number(dl), drawn, cancelled, total: Number(total), general: Number(total), blind: Number(blind),
           price: ethers.formatEther(price), blindPrice: clearance?.opened ? clearance.price : '', clearance, registrants: Number(regs), minted: Number(minted),
-          scopeId, scopeLabel, organizer,
+          scopeId, scopeLabel, organizer, drawnAt: Number(drawnAt), claimDeadline: Number(claimDeadline),
         });
       } catch {
         if (gone) return;
