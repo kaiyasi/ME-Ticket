@@ -141,14 +141,12 @@ export function SeatAdmin({ seatMap, ticket, getSigner, owner, drawn, onLog }:
   const fmt = (t: number) => new Date(t * 1000).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
   const ZONE_TONES = ['bg-pink', 'bg-blue', 'bg-ink/70', 'bg-yellow', 'bg-pink/50', 'bg-blue/50'];
 
-  const card = (n: number, title: string, desc: string, body: React.ReactNode, foot: React.ReactNode) => (
-    <section className="overflow-hidden rounded-[var(--radius-card)] border border-rule bg-paper">
-      <header className="flex items-start gap-3 border-b border-rule px-5 py-4">
-        <span className="grid size-7 shrink-0 place-items-center rounded-full bg-ink text-[.8rem] font-bold text-paper">{n}</span>
-        <div><h3 className="text-[1.02rem]">{title}</h3><p className="mt-0.5 text-[.85rem] text-muted">{desc}</p></div>
-      </header>
-      <div className="p-5">{body}</div>
-      <footer className="flex flex-wrap items-center gap-3 border-t border-rule bg-sunk/40 px-5 py-3">{foot}</footer>
+  // Same look as the console's Panel: card, title + one-line description.
+  const card = (_n: number, title: string, desc: string, body: React.ReactNode, foot: React.ReactNode) => (
+    <section className="card p-5 sm:p-6">
+      <div className="mb-5"><h2 className="text-[1.15rem]">{title}</h2><p className="mt-0.5 text-[.88rem] text-muted">{desc}</p></div>
+      {body}
+      <div className="mt-5 flex flex-wrap items-center gap-3">{foot}</div>
     </section>
   );
 
@@ -196,7 +194,7 @@ export function SeatAdmin({ seatMap, ticket, getSigner, owner, drawn, onLog }:
                 [1, '分批選位', '依抽籤順位分批，輪到才能選。'],
                 [2, '系統配位', '只選票區，依順位配最好的位子。'],
               ] as [SeatMode, string, string][]).map(([v, t, d]) => (
-                <label key={v} className={`cursor-pointer rounded-[var(--radius-ctl)] border-2 p-3 transition-colors ${mode === v ? 'border-pink bg-pink/5' : 'border-rule hover:border-muted'}`}>
+                <label key={v} className={`cursor-pointer rounded-[var(--radius-ctl)] border p-3 transition-colors ${mode === v ? 'border-ink' : 'border-rule hover:border-muted'}`}>
                   <span className="flex items-center gap-2 font-bold"><input type="radio" name="seat-mode" className="accent-[var(--pink)]" checked={mode === v} disabled={drawn} onChange={() => setMode(v)} />{t}</span>
                   <span className="mt-1 block text-[.82rem] text-muted">{d}</span>
                 </label>
@@ -217,26 +215,26 @@ export function SeatAdmin({ seatMap, ticket, getSigner, owner, drawn, onLog }:
           </>)}
 
         {card(3, '抽籤後配位', '依選位方式，在抽籤後由主辦執行。',
-          <ul className="grid gap-3 text-[.9rem]">
+          <div>
             {rules?.mode === 2 && (
-              <li className="flex flex-wrap items-center justify-between gap-3">
-                <span><strong>依順位自動配位</strong><br /><span className="text-muted">把已選票區的票，依抽籤順位排進該區前排中間的位子。</span></span>
-                <button type="button" className="btn btn-ghost btn-sm" disabled={!owner || !drawn || busy} onClick={assignAutoSeats}>執行</button>
-              </li>
+              <div className="grid gap-x-6 gap-y-2 border-b border-rule py-5 first:pt-0 sm:grid-cols-[minmax(0,1fr)_auto]">
+                <div><h3 className="text-[1rem]">依順位自動配位</h3><p className="mt-1 text-[.9rem] text-muted">把已選票區的票，依抽籤順位排進該區前排中間的位子。</p></div>
+                <div className="sm:pt-1"><button type="button" className="btn btn-ghost" disabled={!owner || !drawn || busy} onClick={assignAutoSeats}>自動配位</button></div>
+              </div>
             )}
-            <li className="flex flex-wrap items-center justify-between gap-3">
-              <span><strong>盲盒隨機配位</strong><br /><span className="text-muted">{rules?.seatDeadline && !closed ? `選位截止（${fmt(rules.seatDeadline)}）後才能執行。` : '用公開亂數，從剩下的空位分配給盲盒票。'}</span></span>
-              <button type="button" className="btn btn-ghost btn-sm" disabled={!owner || !drawn || busy || (!!rules?.seatDeadline && !closed)} onClick={assignBlind}>執行</button>
-            </li>
-          </ul>,
-          <span className="text-[.85rem] text-muted">{drawn ? '已抽籤，可以執行。' : '抽籤後才能執行。'}</span>)}
+            <div className="grid gap-x-6 gap-y-2 py-5 first:pt-0 last:pb-0 sm:grid-cols-[minmax(0,1fr)_auto]">
+              <div><h3 className="text-[1rem]">盲盒隨機配位</h3><p className="mt-1 text-[.9rem] text-muted">{rules?.seatDeadline && !closed ? `選位截止（${fmt(rules.seatDeadline)}）後才能執行。` : '用公開亂數，從剩下的空位分配給盲盒票。'}</p></div>
+              <div className="sm:pt-1"><button type="button" className="btn btn-ghost" disabled={!owner || !drawn || busy || (!!rules?.seatDeadline && !closed)} onClick={assignBlind}>隨機配位</button></div>
+            </div>
+          </div>,
+          drawn ? null : <span className="text-[.85rem] text-muted">抽籤後才能執行。</span>)}
 
         {msg && <p className={`result ${msg.tone === 'ok' ? 'result-ok' : msg.tone === 'bad' ? 'result-bad' : ''}`} aria-live="polite">{msg.text}</p>}
       </div>
 
       <aside className="grid gap-4 lg:sticky lg:top-[calc(var(--head)+1.5rem)]">
-        <section className="rounded-[var(--radius-card)] border border-rule bg-paper p-5">
-          <p className="text-[.8rem] text-muted">目前設定（鏈上）</p>
+        <section className="card p-5">
+          <h2 className="text-[1rem]">目前設定</h2><p className="text-[.8rem] text-muted">鏈上的實際值</p>
           <dl className="mt-3 grid gap-2.5 text-[.9rem]">
             <div className="flex justify-between gap-3"><dt className="text-muted">總座位</dt><dd className="wide">{zones ? zones.reduce((n, z) => n + z.rows * z.cols, 0) : '—'}</dd></div>
             <div className="flex justify-between gap-3"><dt className="text-muted">已占用</dt><dd className="wide">{zones ? zones.reduce((n, z) => n + z.taken.filter(Boolean).length, 0) : '—'}</dd></div>
@@ -246,8 +244,8 @@ export function SeatAdmin({ seatMap, ticket, getSigner, owner, drawn, onLog }:
             <div className="flex justify-between gap-3"><dt className="text-muted">狀態</dt><dd className="font-bold">{drawn ? (closed ? '選位已截止' : '選位中') : '可編輯'}</dd></div>
           </dl>
         </section>
-        <section className="rounded-[var(--radius-card)] border border-rule bg-paper p-5">
-          <p className="mb-3 text-[.8rem] text-muted">座位預覽</p>
+        <section className="card p-5">
+          <h2 className="mb-3 text-[1rem]">座位預覽</h2>
           <div className="mb-3 rounded-[4px] bg-ink/80 py-1 text-center text-[.7rem] font-bold tracking-[.3em] text-paper">STAGE</div>
           <div className="grid gap-3">
             {rows.map((r, i) => {

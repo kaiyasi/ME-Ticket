@@ -534,8 +534,7 @@ export function OrganizerConsole({ session, detail, orgs, onSwitch, onReload, on
             )}
 
             {d && section === 'seats' && (
-              <div className="grid gap-4">
-                <div><h2 className="text-[1.15rem]">座位圖</h2><p className="mt-0.5 text-[.88rem] text-muted">抽籤前設定票區與選位方式；抽籤後鎖定，並在這裡執行配位。</p></div>
+              <div>
                 <SeatAdmin seatMap={evMeta?.seatMap} ticket={addr} getSigner={ensureSigner} owner={role.owner} drawn={d.drawn} onLog={note} />
               </div>
             )}
