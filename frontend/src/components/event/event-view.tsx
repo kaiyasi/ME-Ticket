@@ -22,8 +22,8 @@ type Tab = 'buy' | 'tickets' | 'verify';
 
 function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
   return (
-    <section id={id} aria-labelledby={`${id}-h`} className="scroll-mt-[calc(var(--head)+1rem)]">
-      <h2 id={`${id}-h`} className="mb-4 border-b-2 border-ink pb-2 text-[1.45rem]">{title}</h2>
+    <section id={id} aria-labelledby={`${id}-h`} className="scroll-mt-[calc(var(--head)+4rem)]">
+      <h2 id={`${id}-h`} className="mb-4 flex items-center gap-2.5 text-[1.3rem] before:h-5 before:w-1 before:rounded-full before:bg-pink">{title}</h2>
       {children}
     </section>
   );
@@ -83,7 +83,7 @@ export function EventView({ ev }: { ev: EventItem }) {
     <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_21rem]">
       <div className="grid min-w-0 gap-12">
         <Section id="ev-about" title="活動資訊">
-          <dl className="tfield grid gap-x-8 sm:grid-cols-2">
+          <dl className="tfield card grid gap-x-8 px-5 py-1 sm:grid-cols-2">
             {[
               ['演出時間', dateLabel(ev.date)], ['演出地點', `${ev.city} ${ev.venue}`], ['演出者', ev.artist],
               ['售票方式', '實名抽籤，ME Pass 入場'], ['付款', 'MEC（ME Network）'],
@@ -100,9 +100,9 @@ export function EventView({ ev }: { ev: EventItem }) {
               { name: '一般票', price: info.price, qty: `共 ${info.general} 張`, note: '座位在領票時確定。', img: '/images/edition-general-v1.webp' },
               { name: '盲盒票', price: info.blindPrice, qty: `共 ${info.blind} 張，座位開演前揭曉`, note: '座位在一般票售完後才揭曉。', img: '/images/edition-blind-v1.webp', blind: true },
             ].map((t) => (
-              <article key={t.name} className="ticket notch-y [--cut:8.5rem]">
-                <div className="h-[8.5rem] rounded-t-[var(--radius-ticket)] bg-sunk bg-cover bg-center" style={{ backgroundImage: `url('${t.img}')` }} />
-                <div className="perf-t mx-4 px-1 pt-4 pb-5">
+              <article key={t.name} className="card overflow-hidden">
+                <div className="h-[8.5rem] bg-sunk bg-cover bg-center" style={{ backgroundImage: `url('${t.img}')` }} />
+                <div className="p-5">
                   <h3 className="flex items-center gap-2 text-[1.05rem]">{t.name}{t.blind && <span className="size-2.5 rounded-full bg-yellow" aria-hidden="true" />}</h3>
                   <p className="mt-2"><span className="wide mr-1 text-[2.4rem] leading-none">{t.price}</span><span className="font-bold">MEC</span></p>
                   <p className="mt-1 text-[.9rem] text-muted">{t.qty}</p>
@@ -112,8 +112,8 @@ export function EventView({ ev }: { ev: EventItem }) {
             ))}
           </div>
           <h3 className="mt-8 mb-2 text-[1.05rem]">套票加購</h3>
-          <table className="w-full border-collapse text-[.94rem]">
-            <thead><tr className="border-b-2 border-ink text-left text-[.8rem] text-muted"><th className="py-2 font-medium">方案</th><th className="py-2 font-medium max-sm:hidden">內容</th><th className="py-2 text-right font-medium">加價</th><th className="py-2 text-right font-medium">一般票合計</th></tr></thead>
+          <div className="card overflow-hidden px-5"><table className="w-full border-collapse text-[.94rem]">
+            <thead><tr className="border-b border-rule text-left text-[.8rem] text-muted"><th className="py-2 font-medium">方案</th><th className="py-2 font-medium max-sm:hidden">內容</th><th className="py-2 text-right font-medium">加價</th><th className="py-2 text-right font-medium">一般票合計</th></tr></thead>
             <tbody>
               {CONFIG.bundles.map((b) => (
                 <tr key={b.id} className="border-b border-rule last:border-0">
@@ -124,7 +124,7 @@ export function EventView({ ev }: { ev: EventItem }) {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         </Section>
 
         {ev.open && (
@@ -139,7 +139,7 @@ export function EventView({ ev }: { ev: EventItem }) {
               <StepCard n={2} title="登記抽籤" status={steps.status(2)} summary={steps.summaries[2]} lockNote="先完成上一步：登入。">
                 <fieldset>
                   <legend className="mb-2 text-[.88rem] font-bold">登記方式</legend>
-                  <div className="inline-flex rounded-[var(--radius-ctl)] border-2 border-ink p-0.5">
+                  <div className="inline-flex rounded-[var(--radius-ctl)] border border-rule bg-sunk p-0.5">
                     {([['single', '個人'], ['group', '團體 2–4 人']] as const).map(([v, l]) => (
                       <label key={v} className={`relative cursor-pointer rounded-[6px] px-4 py-1.5 text-[.92rem] font-bold ${mode === v ? 'text-paper' : ''}`}>
                         <input type="radio" name="regMode" value={v} checked={mode === v} onChange={() => setMode(v)} className="sr-only" />
@@ -193,11 +193,11 @@ export function EventView({ ev }: { ev: EventItem }) {
               </StepCard>
 
               {s.drawn && (
-                <motion.div initial={reduce ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="ticket flex flex-wrap items-center gap-5 p-5">
+                <motion.div initial={reduce ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="card flex flex-wrap items-center gap-5 p-5">
                   {s.winner
-                    ? <><Stamp tone="ok" size="lg" tilt={-6} slam>抽中</Stamp><p className="flex-1">請在 24 小時內到「我的票券」領票。</p><button type="button" className="btn" onClick={toTickets}>去領票</button></>
+                    ? <><Stamp tone="ok" size="lg" slam>抽中</Stamp><p className="flex-1">請在 24 小時內到「我的票券」領票。</p><button type="button" className="btn" onClick={toTickets}>去領票</button></>
                     : <>
-                        <Stamp tone="blue" size="lg" tilt={-6} slam>候補 第 {s.waitlistPosition} 位</Stamp>
+                        <Stamp tone="blue" size="lg" slam>候補 第 {s.waitlistPosition} 位</Stamp>
                         <dl className="tfield grid flex-1 grid-cols-2 gap-3">
                           <div><dt>前面人數</dt><dd className="wide">{s.waitlistAhead}</dd></div>
                           <div><dt>預估等待</dt><dd>約 {Math.ceil(s.waitlistAhead / 20)} 天<small className="block font-normal text-muted">依退票速度估算</small></dd></div>
@@ -311,7 +311,7 @@ export function EventView({ ev }: { ev: EventItem }) {
       </div>
 
       <section aria-labelledby="wall-h" className="mt-12">
-        <h3 id="wall-h" className="mb-1 border-b-2 border-ink pb-2 text-[1.3rem]">收藏</h3>
+        <h3 id="wall-h" className="mb-1 text-[1.3rem]">收藏</h3>
         <p className="mt-3 text-muted">入場過的票會升級成收藏版；獎勵在同一範圍內累計。</p>
         <p className="mt-1 mb-4 text-[.9rem] text-muted">獎勵範圍：<span className="font-bold text-ink">{scopeLabel}</span></p>
         <ul className="mb-6 flex flex-wrap gap-2">
@@ -331,10 +331,10 @@ export function EventView({ ev }: { ev: EventItem }) {
   return (
     <>
       <EventHero ev={ev} info={info} sale={sale} onBuy={toBuy} />
-      <div className="mx-auto mt-8 w-[min(var(--container-page),100%-2.5rem)]">
+      <div className="mx-auto mt-6 w-[min(var(--container-page),100%-2.5rem)]">
         {ev.open ? (
           <>
-            <div ref={tabsRef} className="mb-8 flex scroll-mt-[var(--head)] flex-wrap items-end justify-between gap-x-4 border-b border-rule">
+            <div ref={tabsRef} className="mb-8 flex scroll-mt-[calc(var(--head)+3rem)] flex-wrap items-end justify-between gap-x-4 border-b border-rule">
               <Tabs id="event" label="這場活動" value={tab} onChange={setTab}
                 items={[{ value: 'buy', label: '購票' }, { value: 'tickets', label: '我的票券' }, { value: 'verify', label: '驗證抽籤' }]} />
               <div className="flex items-center gap-3 pb-2 text-[.88rem] text-muted">
