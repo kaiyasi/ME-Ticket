@@ -14,7 +14,8 @@ import { createRelayerClient } from '@/relayer.js';
 import { walletFromKey, walletFromPhrase, type BrowserWallet } from '@/browserWallet.js';
 import { addHistory, setAccount } from '@/lib/account';
 import { errText, isLiveHost, localProvider, testnetProvider } from '@/lib/live';
-import { askConfirm, askSecret, askText } from '@/components/ui/secret-dialog';
+import { askConfirm, askSecret, askText, PASSKEY } from '@/components/ui/secret-dialog';
+import { offerPasskey, passkeyLogin, passkeySupported } from '@/lib/passkey';
 import type { EventItem } from '@/lib/types';
 import { seatOfToken, type Seat } from '@/lib/seats';
 
@@ -182,12 +183,23 @@ export function useFanFlow(ev: EventItem) {
     const secret = await askSecret({
       title: '登入 ME Pass',
       description: '用 ME Pass 帳號的助記詞或私鑰簽名，驗證 ME ID。',
+      passkey: passkeySupported(),
       validate: (s) => {
         try { if (/^(0x)?[0-9a-fA-F]{64}$/.test(s)) walletFromKey(s.startsWith('0x') ? s : `0x${s}`); else walletFromPhrase(s); return null; }
         catch { return '助記詞或私鑰不正確，請確認單字與順序。'; }
       },
     });
     if (!secret) return;
+    if (secret === PASSKEY) {
+      try {
+        say('login', '等待 Passkey 驗證…');
+        const me = await passkeyLogin();
+        const client = createRelayerClient({ signer: '', signArbitrary: async () => { throw new Error('session only'); }, contract: ev.address });
+        await client.session();
+        await applyIdentity(client, { address: me.signer || me.wallet, evmAddress: me.wallet, signArbitrary: async () => { throw new Error('session only'); } } as BrowserWallet, me);
+      } catch (err) { say('login', `Passkey 登入失敗：${errText(err)}`, 'bad'); }
+      return;
+    }
     let derived: { address: string } | null = null;
     try {
       const t = secret.trim();
@@ -197,6 +209,8 @@ export function useFanFlow(ev: EventItem) {
       const client = createRelayerClient({ signer: wallet.address, signArbitrary: wallet.signArbitrary, contract: ev.address });
       const me = await client.login();
       await applyIdentity(client, wallet, me);
+      const note = await offerPasskey();
+      if (note) say('login', note, note.includes('失敗') ? 'bad' : 'ok');
     } catch (err) {
       say('login', `登入失敗：${errText(err)}${derived ? `（這組助記詞／私鑰的地址是 ${derived.address}）` : ''}`, 'bad');
     }

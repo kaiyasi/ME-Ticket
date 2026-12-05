@@ -18,7 +18,9 @@ import { Stamp } from '@/components/ui/stamp';
 import { Tabs } from '@/components/ui/tabs';
 import { Swap } from '@/components/ui/icon-swap';
 import { Check, Copy } from '@/components/ui/icons';
-import { askSecret } from '@/components/ui/secret-dialog';
+import { askSecret, PASSKEY } from '@/components/ui/secret-dialog';
+import { PasskeyPanel } from './passkey-panel';
+import { offerPasskey, passkeyLogin, passkeySupported } from '@/lib/passkey';
 
 // ---- address parsing: me1… (bech32) or 0x… ----
 const CHARSET = 'qpzry9x8gf2tvdw0s3jn54khce6mua7l';
@@ -81,8 +83,18 @@ function Login() {
         try { if (s.split(/\s+/).length >= 12) walletFromPhrase(s); else walletFromKey(s.startsWith('0x') ? s : `0x${s}`); return null; }
         catch { return '助記詞或私鑰不正確，請確認單字與順序。'; }
       },
+      passkey: passkeySupported(),
     });
     if (!secret) return;
+    if (secret === PASSKEY) {
+      try {
+        setMsg('等待 Passkey 驗證…');
+        const me = await passkeyLogin();
+        setAccount({ address: me.signer || me.wallet, evm: me.wallet, did: me.did, kyc: me.kycLevel });
+        setMsg(null);
+      } catch (err) { setMsg(`Passkey 登入失敗：${errText(err)}`); }
+      return;
+    }
     let derived: { address: string } | null = null;
     try {
       const t = secret.trim();
@@ -91,6 +103,7 @@ function Login() {
       setMsg(`驗證 ME ID 中：${wallet.address}…`);
       const me = await createRelayerClient({ signer: wallet.address, signArbitrary: wallet.signArbitrary }).login();
       setAccount({ address: wallet.address, evm: wallet.evmAddress, did: me.did, kyc: me.kycLevel });
+      setMsg(await offerPasskey());
     } catch (err) { setMsg(`登入失敗：${errText(err)}${derived ? `（這組助記詞／私鑰的地址是 ${derived.address}）` : ''}`); }
   }
   return (
@@ -158,6 +171,8 @@ function Profile({ acc }: { acc: Account }) {
           <button type="button" className="btn btn-quiet" onClick={() => { void fetch('/api/logout', { method: 'POST', headers: { 'x-me-ticket': '1' } }).catch(() => {}); clearAccount(); }}>登出</button>
         </div>
       </header>
+
+      {acc.did && <PasskeyPanel />}
 
       <div className="mt-8 mb-6 border-b border-rule">
         <Tabs id="profile" label="我的資料" value={tab} onChange={setTab} items={[

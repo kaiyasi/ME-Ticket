@@ -2,7 +2,8 @@
 import { ethers } from "ethers";
 import { resolveIdentity, AuthError } from "./identity.js";
 import { planCall, sendRelayed, contracts, checkSeat, SEAT_ABI } from "./relay.js";
-import { PersistentSet, SessionStore, ProfileStore } from "./store.js";
+import { PersistentSet, SessionStore, ProfileStore, PasskeyStore } from "./store.js";
+import { createPasskeys } from "./passkeys.js";
 import { depositAddress, depositWallet } from "./deposits.js";
 
 const REGISTRY_ABI = ["function isEvent(address) view returns (bool)"];
@@ -14,6 +15,7 @@ export function createService(config, { signer, fetchMeIdImpl, fetchImpl, now } 
   const knownMeIds = new PersistentSet(config.dataDir, "verified-me-ids");
   const sessions = new SessionStore(config.dataDir);
   const profiles = new ProfileStore(config.dataDir);
+  const passkeys = createPasskeys({ config, store: new PasskeyStore(config.dataDir), sessions, fetchMeIdImpl });
   const registry = new ethers.Contract(config.registryAddress, REGISTRY_ABI, signer);
   const provider = signer.provider;
 
@@ -160,5 +162,5 @@ export function createService(config, { signer, fetchMeIdImpl, fetchImpl, now } 
     return profiles.get(address);
   }
 
-  return { whoami, login, sessionOf, logout, depositInfo, checkDeposit, handle, saveProfile, getProfile, readOwnProfile };
+  return { whoami, login, sessionOf, logout, depositInfo, checkDeposit, handle, saveProfile, getProfile, readOwnProfile, passkeys };
 }

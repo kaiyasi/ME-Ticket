@@ -95,6 +95,38 @@ http.createServer(async (req, res) => {
       return send(res, 500, { error: "server_error" });
     }
   }
+  if (req.method === "POST" && req.url.startsWith("/api/passkey/")) {
+    if (!sameOrigin(req)) return send(res, 403, { error: "cross_origin" });
+    if (req.headers["x-me-ticket"] !== "1") return send(res, 403, { error: "csrf_header" });
+    let raw = "";
+    for await (const chunk of req) {
+      raw += chunk;
+      if (raw.length > MAX_BODY) return send(res, 413, { error: "too_large" });
+    }
+    let body;
+    try { body = raw ? JSON.parse(raw) : {}; } catch { return send(res, 400, { error: "bad_request" }); }
+    const pk = service.passkeys;
+    const session = service.sessionOf(cookies(req)[COOKIE]);
+    const needSession = () => { if (!session) throw new AuthError("session_expired", "sign in first"); return session; };
+    try {
+      switch (req.url) {
+        case "/api/passkey/login/options": return send(res, 200, await pk.loginOptions());
+        case "/api/passkey/login/verify": {
+          const out = await pk.loginVerify(body.response);
+          return send(res, 200, { did: out.did, meId: out.meId, wallet: out.wallet, kycLevel: out.kycLevel, signer: out.signer }, { "set-cookie": sessionCookie(out.token) });
+        }
+        case "/api/passkey/register/options": return send(res, 200, await pk.registerOptions(needSession()));
+        case "/api/passkey/register/verify": return send(res, 200, await pk.registerVerify(needSession(), body.response));
+        case "/api/passkey/list": return send(res, 200, { passkeys: pk.list(needSession()) });
+        case "/api/passkey/delete": return send(res, 200, { removed: pk.remove(needSession(), String(body.id ?? "")) });
+        default: return send(res, 404, { error: "not_found" });
+      }
+    } catch (e) {
+      if (e instanceof AuthError) return send(res, e.code === "session_expired" ? 401 : 400, { error: e.code, message: e.message });
+      console.error(e);
+      return send(res, 500, { error: "server_error" });
+    }
+  }
   if (req.method !== "POST" || !["/api/relay", "/api/whoami", "/api/login", "/api/logout", "/api/deposit", "/api/deposit/check"].includes(req.url)) {
     return send(res, 404, { error: "not_found" });
   }
