@@ -67,7 +67,7 @@ async function readEvent(ev: EventItem, acc: Account, provider: ethers.Provider)
   if (tickets.some((x) => x.checkedIn)) status = { text: '已入場', tone: 'solid' };
   else if (tickets.length) status = { text: '已取票', tone: 'blue' };
   else if (reg?.dropped) status = { text: '已退票', tone: 'muted' };
-  else if (reg && !reg.drawn) status = { text: '等待開獎', tone: 'pink' };
+  else if (reg && !reg.drawn) status = { text: '等待抽籤', tone: 'pink' };
   else if (reg) status = reg.winner ? { text: '中籤，待付款', tone: 'pink' } : { text: '候補中', tone: 'muted' };
   return status ? { ev, tickets, status } : null;
 }

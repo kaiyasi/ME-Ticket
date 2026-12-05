@@ -66,7 +66,7 @@ export function saleState(ev: EventItem, info: EventInfo, now: number): SaleStat
   if (!info.loaded) return { text: '售票中', tone: 'pink' };
   if (info.drawn) return { text: '領票中', tone: 'blue' };
   if (info.deadline > now) return { text: '登記中', tone: 'pink' };
-  return { text: '等待開獎', tone: 'muted' };
+  return { text: '等待抽籤', tone: 'muted' };
 }
 
 /** Ticks once a second; null until mounted so prerendered HTML stays stable. */

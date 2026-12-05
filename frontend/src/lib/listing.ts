@@ -47,6 +47,6 @@ export function statusOf(open: boolean, live?: Live): Status {
   if (!open) return { text: '已結束', tone: 'muted' };
   if (!live) return { text: '售票中', tone: 'pink' };
   if (live.cancelled) return { text: '已取消', tone: 'muted' };
-  if (live.drawn) return { text: '已開獎', tone: 'blue' };
+  if (live.drawn) return { text: '已公布結果', tone: 'blue' };
   return { text: '抽籤登記中', tone: 'pink' };
 }
