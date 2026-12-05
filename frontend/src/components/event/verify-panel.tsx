@@ -12,7 +12,7 @@ type Out = ReturnType<typeof verifyDraw>;
 type Prefill = { seed: string; blockHash: string; tickets: string; onchain: string; note: string } | null;
 
 export function VerifyPanel({ prefill }: { prefill: Prefill }) {
-  const [f, setF] = useState({ seed: 'ME Live 2026 seed', blockHash: '', tickets: '3', registrants: '', onchain: '' });
+  const [f, setF] = useState({ seed: '', blockHash: '', tickets: '', registrants: '', onchain: '' });
   const [out, setOut] = useState<Out | null>(null);
   const [note, setNote] = useState<{ text: string; bad?: boolean } | null>(null);
   const [run, setRun] = useState(0);
