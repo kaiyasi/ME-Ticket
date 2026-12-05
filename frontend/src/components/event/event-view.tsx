@@ -13,7 +13,6 @@ import { EventHero } from './event-hero';
 import { BuyBox } from './buy-box';
 import { StepCard, Result } from './step-card';
 import { DrawReel } from './draw-reel';
-import { QrPass } from './qr-pass';
 import { VerifyPanel } from './verify-panel';
 import { SeatPicker } from './seat-picker';
 import { PayBox } from './pay-box';
@@ -218,7 +217,7 @@ export function EventView({ ev }: { ev: EventItem }) {
 
         <Section id="ev-notice" title="購票須知">
           <ol className="grid gap-2">
-            {['實名制，一個 ME ID 限購一筆。', ev.seatMap ? '中籤後 24 小時內選位並付款，逾期由候補遞補。' : '中籤後 24 小時內付款，逾期由候補遞補。', '只能以票面價轉讓一次；可退票，按票面價退款。', '入場出示「我的票券」裡的動態 QR 碼，每 15 秒更新，截圖無效。'].map((t, i) => (
+            {['實名制，一個 ME ID 限購一筆。', ev.seatMap ? '中籤後 24 小時內選位並付款，逾期由候補遞補。' : '中籤後 24 小時內付款，逾期由候補遞補。', '只能以票面價轉讓一次；可退票，按票面價退款。', '實名入場：出示 ME Pass 個人 QR 碼，以 ME ID 驗票，票券無法冒用。'].map((t, i) => (
               <li key={t} className="grid grid-cols-[2rem_1fr] items-baseline"><span className="wide text-pink-text">{i + 1}</span>{t}</li>
             ))}
           </ol>
@@ -280,9 +279,9 @@ export function EventView({ ev }: { ev: EventItem }) {
 
         <StepCard n={5} title="入場" status={steps.status(5)} summary={steps.summaries[5]} lockNote="先完成上一步：領票。">
           <div className="grid items-start gap-6 sm:grid-cols-[auto_1fr]">
-            <QrPass contract={ev.address ?? ''} tokenId={owns ? s.tokenId : null} />
+            <div className="grid size-[180px] place-items-center rounded-[12px] border border-rule bg-sunk p-4 text-center text-[.85rem] text-muted">打開 ME Pass<br />出示個人 QR 碼</div>
             <div>
-              <p>入場時出示這個 QR 碼，由現場人員掃描。QR 碼每 15 秒更新一次，截圖無效。</p>
+              <p>入場時打開 <strong>ME Pass</strong> 出示你的個人 QR 碼，現場人員掃描後會用你的 ME ID 找到這場的票券，不用另外出示票券。{owns ? `你的票券：#${s.tokenId}。` : ''}</p>
               <p className="mt-2 text-[.9rem] text-muted">入場後票券會升級成收藏版，下一場抽籤權重 +1%。</p>
               {!live && <button type="button" className="btn btn-ghost mt-4" onClick={flow.checkIn} disabled={!owns || s.checkedIn}>本機測試：入場</button>}
               <Result msg={s.msg.checkin} />

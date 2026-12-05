@@ -15,6 +15,7 @@ import { meProvider } from "./provider.js";
 import { config } from "./config.js";
 import { createService } from "./service.js";
 import { AuthError } from "./identity.js";
+import { identifyAtDoor } from "./door.js";
 import { UpstreamError } from "./net.js";
 
 for (const k of ["relayerKey", "relayAddress", "registryAddress", "treasuryAddress"]) {
@@ -93,6 +94,23 @@ http.createServer(async (req, res) => {
       if (e instanceof AuthError) return send(res, 400, { error: e.code, message: e.message });
       console.error(e);
       return send(res, 500, { error: "server_error" });
+    }
+  }
+  if (req.method === "POST" && req.url === "/api/door/identify") {
+    if (!sameOrigin(req)) return send(res, 403, { error: "cross_origin" });
+    let raw = "";
+    for await (const chunk of req) {
+      raw += chunk;
+      if (raw.length > 4096) return send(res, 413, { error: "too_large" });
+    }
+    try {
+      const body = JSON.parse(raw || "{}");
+      return send(res, 200, await identifyAtDoor(body.text));
+    } catch (e) {
+      if (e instanceof AuthError) return send(res, 400, { error: e.code, message: e.message });
+      if (e instanceof SyntaxError) return send(res, 400, { error: "bad_request" });
+      console.error(e);
+      return send(res, 502, { error: "kyc_unreachable" });
     }
   }
   if (req.method === "POST" && req.url.startsWith("/api/passkey/")) {
