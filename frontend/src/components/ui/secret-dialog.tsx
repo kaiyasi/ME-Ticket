@@ -141,7 +141,7 @@ export function SecretDialogHost() {
     <div className="fixed inset-0 z-50 grid place-items-center bg-ink/45 p-4 backdrop-blur-[2px]" role="presentation"
       onMouseDown={(e) => { if (e.target === e.currentTarget) close(null); }}>
       <div ref={panel} role="dialog" aria-modal="true" aria-labelledby="secretTitle" aria-describedby={req.description ? 'secretDesc' : undefined}
-        className="w-full max-w-[32rem] rounded-[var(--radius-ctl)] border-2 border-ink bg-stock p-5 text-ink shadow-[6px_6px_0_var(--ink)] sm:p-6">
+        className="w-full max-w-[32rem] rounded-[var(--radius-card)] border border-rule bg-stock p-5 text-ink shadow-[var(--shadow-lift)] sm:p-6">
         <div className="flex items-start gap-3">
           <h2 id="secretTitle" className="flex-1 text-[1.3rem]">{req.title}</h2>
           <button type="button" className="btn btn-quiet btn-sm -mr-1" aria-label="關閉" onClick={() => close(null)}>✕</button>

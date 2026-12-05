@@ -95,8 +95,8 @@ function Login() {
   }
   return (
     <motion.section aria-labelledby="loginTitle" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}
-      className="ticket notch-y mx-auto mt-10 grid max-w-[27rem] gap-4 px-7 pb-7 [--cut:5.5rem]">
-      <h1 id="loginTitle" className="-mx-7 flex h-[5.5rem] items-center border-b-2 border-dashed border-rule px-7 text-[1.9rem]">登入</h1>
+      className="card mx-auto mt-10 grid max-w-[27rem] gap-4 px-7 pb-7">
+      <h1 id="loginTitle" className="-mx-7 flex h-[5rem] items-center border-b border-rule px-7 text-[1.6rem]">登入</h1>
       <form className="grid gap-3" onSubmit={(e) => {
         e.preventDefault();
         try { setAccount(parseAddress(addr)); } catch { setMsg('地址格式不對，請輸入 me1… 或 0x… 地址。'); }
@@ -179,16 +179,16 @@ function Profile({ acc }: { acc: Account }) {
                 {rows.map((r, i) => (
                   <motion.li key={r.ev.slug} initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.05 }}>
                     <Link href={`/events/${r.ev.slug}/`} transitionTypes={['nav-forward']}
-                      className="ticket notch-x group grid grid-cols-[7rem_minmax(0,1fr)] text-ink no-underline [--cut:7rem] sm:grid-cols-[10rem_minmax(0,1fr)_auto] sm:[--cut:10rem]">
-                      <div className="min-h-[6.5rem] rounded-l-[var(--radius-ticket)] bg-sunk bg-cover bg-center" style={{ backgroundImage: `url('${cardImage(r.ev.image)}')` }} />
-                      <div className="perf-l px-5 py-4">
+                      className="card card-hover group grid grid-cols-[7rem_minmax(0,1fr)] overflow-hidden text-ink no-underline sm:grid-cols-[10rem_minmax(0,1fr)_auto]">
+                      <div className="min-h-[6.5rem] bg-sunk bg-cover bg-center" style={{ backgroundImage: `url('${cardImage(r.ev.image)}')` }} />
+                      <div className="px-5 py-4">
                         <p className="text-[.82rem] font-bold text-pink-text">{dateLabel(r.ev.date)}</p>
                         <h3 className="text-[1.08rem]"><span className="link-draw">{r.ev.title}</span></h3>
                         <p className="text-[.86rem] text-muted">{r.ev.city} {r.ev.venue}</p>
                         {hist.filter((h) => h.event === r.ev.slug).map((h) => <p key={h.tx} className="text-[.8rem] text-muted">{h.action} <code>{h.tx.slice(0, 10)}…</code></p>)}
                       </div>
                       <div className="col-start-2 flex items-center gap-3 px-5 pb-4 sm:col-start-auto sm:flex-col sm:items-end sm:justify-center sm:py-4">
-                        <Stamp tone={r.status.tone} tilt={-3}>{r.status.text}</Stamp>
+                        <Stamp tone={r.status.tone}>{r.status.text}</Stamp>
                         {r.tickets.length > 0 && <span className="wide text-[.95rem]">{r.tickets.length} 張</span>}
                       </div>
                     </Link>
@@ -196,7 +196,7 @@ function Profile({ acc }: { acc: Account }) {
                 ))}
               </ul>
             ) : (
-              <div className="border-y-2 border-dashed border-rule py-10">
+              <div className="card px-6 py-10">
                 <p className="font-bold">還沒有訂票紀錄。</p>
                 {!acc.did && <p className="mt-1 text-muted">用錢包地址登入只看得到已取票的紀錄；簽名登入後才看得到報名中、中籤的訂單。</p>}
                 <Link href="/" className="btn mt-4">去看活動</Link>
@@ -206,7 +206,7 @@ function Profile({ acc }: { acc: Account }) {
               const list = tab === 'tickets' ? active : collected;
               return list.length
                 ? <div className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] justify-items-center gap-6">{list.map(card)}</div>
-                : <p className="border-y-2 border-dashed border-rule py-10 text-muted">{tab === 'tickets' ? '目前沒有持有中的票券。' : '入場後，票券會升級成收藏版出現在這裡。'}</p>;
+                : <p className="card px-6 py-10 text-muted">{tab === 'tickets' ? '目前沒有持有中的票券。' : '入場後，票券會升級成收藏版出現在這裡。'}</p>;
             })()}
           </motion.div>
         </AnimatePresence>
