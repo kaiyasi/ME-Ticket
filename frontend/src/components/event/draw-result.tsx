@@ -21,11 +21,11 @@ export function DrawResult({ info, s, onBuy, onLogin }: { info: EventInfo; s: Fl
   }, [info.contract, info.demo, info.drawn]);
 
   const mine = !s.meId
-    ? { tone: 'muted', title: '登入看你的結果', body: '登入 ME ID 後，這裡會直接告訴你有沒有抽中。', action: <button type="button" className="btn btn-sm mt-3" onClick={onLogin}>以 ME ID 登入</button> }
+    ? { tone: 'muted', title: '登入看你的結果', body: '登入 ME ID 後，這裡會直接告訴你有沒有中籤。', action: <button type="button" className="btn btn-sm mt-3" onClick={onLogin}>以 ME ID 登入</button> }
     : !s.registered ? { tone: 'muted', title: '你沒有登記這場', body: info.drawn ? '這場已經抽籤。' : '登記截止前都可以登記。', action: info.drawn ? null : <button type="button" className="btn btn-sm mt-3" onClick={onBuy}>前往登記</button> }
-    : !info.drawn ? { tone: 'muted', title: '已登記，等待抽籤', body: '結果公布後結果會馬上顯示在這裡。', action: null }
-    : s.winner ? { tone: 'ok', title: '🎉 恭喜抽中！', body: s.claimed ? '你已完成付款，票券在「我的票券」。' : '請到「我的票券」在 24 小時內完成付款。', action: null }
-    : { tone: 'bad', title: '這次沒有抽中', body: s.waitlistPosition ? `你在候補第 ${s.waitlistPosition} 位，有人退票或逾期就會依序遞補，我們會在這裡通知你。` : '謝謝參加，下一場見。', action: null };
+    : !info.drawn ? { tone: 'muted', title: '已登記，等待抽籤', body: '結果公布後會馬上顯示在這裡。', action: null }
+    : s.winner ? { tone: 'ok', title: '🎉 恭喜中籤！', body: s.claimed ? '你已完成付款，票券在「我的票券」。' : '請到「我的票券」在 24 小時內完成付款。', action: null }
+    : { tone: 'bad', title: '這次未中籤', body: s.waitlistPosition ? `你在候補第 ${s.waitlistPosition} 位，有人退票或逾期就會依序遞補，我們會在這裡通知你。` : '謝謝參加，下一場見。', action: null };
   const toneCls = mine.tone === 'ok' ? 'border-ok' : mine.tone === 'bad' ? 'border-rule' : 'border-rule';
 
   return (

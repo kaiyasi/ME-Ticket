@@ -95,7 +95,10 @@ export async function planCall(id, ticket, deps) {
       const total = price + (seat?.surcharge ?? 0n);
       const dep = depositAddress(deps.config.depositSeed, id.request.contract, id.meId);
       const balance = deps.provider ? await deps.provider.getBalance(dep.address) : 0n;
-      if (balance < total) throw new AuthError("underpaid", `deposit has ${ethers.formatEther(balance)} MEC, ${ethers.formatEther(total)} needed`);
+      if (balance < total) {
+        if (deps.config.assumePaid) return { fn: "claimTicket", params: [id.meId], value: price, seat, depositKey: null };
+        throw new AuthError("underpaid", `deposit has ${ethers.formatEther(balance)} MEC, ${ethers.formatEther(total)} needed`);
+      }
       return { fn: "claimTicket", params: [id.meId], value: price, sweep: total, seat, depositKey: dep.address };
     }
     case "seat": {
@@ -105,7 +108,10 @@ export async function planCall(id, ticket, deps) {
       const seat = await checkSeat(args.seat, id.request.contract, deps);
       const dep = depositAddress(deps.config.depositSeed, id.request.contract, id.meId);
       const balance = deps.provider ? await deps.provider.getBalance(dep.address) : 0n;
-      if (balance < seat.surcharge) throw new AuthError("underpaid", `deposit has ${ethers.formatEther(balance)} MEC, ${ethers.formatEther(seat.surcharge)} needed`);
+      if (balance < seat.surcharge) {
+        if (deps.config.assumePaid) return { target: seat.seatMap, iface: seatIface, fn: "pickSeat", params: [tokenId, seat.zone, seat.row, seat.col], value: seat.surcharge, depositKey: null };
+        throw new AuthError("underpaid", `deposit has ${ethers.formatEther(balance)} MEC, ${ethers.formatEther(seat.surcharge)} needed`);
+      }
       return { target: seat.seatMap, iface: seatIface, fn: "pickSeat", params: [tokenId, seat.zone, seat.row, seat.col], value: seat.surcharge,
         sweep: seat.surcharge, depositKey: seat.surcharge > 0n ? `${dep.address}:seat:${tokenId}:${Date.now()}` : null };
     }
