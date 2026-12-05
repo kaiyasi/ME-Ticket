@@ -19,7 +19,19 @@ export const TICKET_ABI = [
   "function priceFor(bytes32) view returns (uint256)",
   "function tokenPricePaid(uint256) view returns (uint256)",
   "function tokenMeId(uint256) view returns (bytes32)",
+  "function ownerOf(uint256) view returns (address)",
+  "event Claimed(bytes32 indexed meId, uint256 indexed tokenId, uint256 price)",
 ];
+export const SEAT_ABI = [
+  "function ticket() view returns (address)",
+  "function zoneCount() view returns (uint256)",
+  "function zone(uint256) view returns (string,uint256,uint16,uint16)",
+  "function seatKey(uint256,uint256,uint256) view returns (uint256)",
+  "function seatToken(uint256) view returns (uint256)",
+  "function tokenSeat(uint256) view returns (uint256)",
+  "function pickSeat(uint256,uint256,uint256,uint256) payable",
+];
+const seatIface = new ethers.Interface(SEAT_ABI);
 export const RELAY_ABI = ["function relay(address target, address user, bytes data) payable returns (bytes)"];
 const ticketIface = new ethers.Interface(TICKET_ABI);
 
@@ -28,6 +40,21 @@ const bundleOf = (a) => {
   if (!Number.isInteger(b) || b < 0 || b > 4) throw new AuthError("bad_request", "bundle 0-4");
   return b;
 };
+
+/** Validate a requested seat; returns {seatMap, zone, row, col, surcharge}. */
+export async function checkSeat(seat, ticketAddress, deps) {
+  if (!seat || !ethers.isAddress(seat.seatMap)) throw new AuthError("bad_request", "seat needs seatMap, zone, row, col");
+  const [zone, row, col] = [seat.zone, seat.row, seat.col].map(Number);
+  if (![zone, row, col].every((n) => Number.isInteger(n) && n >= 0 && n < 65536)) throw new AuthError("bad_request", "seat zone/row/col");
+  if (deps.registry && !(await deps.registry.isEvent(seat.seatMap))) throw new AuthError("unknown_event", "seat map not registered");
+  const map = deps.seatMapAt(seat.seatMap);
+  if ((await map.ticket()).toLowerCase() !== ticketAddress.toLowerCase()) throw new AuthError("bad_request", "seat map belongs to another event");
+  if (BigInt(zone) >= await map.zoneCount()) throw new AuthError("bad_request", "unknown zone");
+  const [, surcharge, rows, cols] = await map.zone(zone);
+  if (row >= Number(rows) || col >= Number(cols)) throw new AuthError("bad_request", "no such seat");
+  if ((await map.seatToken(await map.seatKey(zone, row, col))) !== 0n) throw new AuthError("seat_taken", "seat already taken");
+  return { seatMap: ethers.getAddress(seat.seatMap), zone, row, col, surcharge };
+}
 
 /** Build {fn, params, value, payment} for a verified identity. */
 export async function planCall(id, ticket, deps) {
@@ -64,10 +91,23 @@ export async function planCall(id, ticket, deps) {
         const payment = await verifyPayment({ txHash: args.paymentTx, from: id.signer, minWei: price }, deps);
         return { fn: "claimTicket", params: [id.meId], value: price, payment };
       }
+      const seat = args.seat ? await checkSeat(args.seat, id.request.contract, deps) : null;
+      const total = price + (seat?.surcharge ?? 0n);
       const dep = depositAddress(deps.config.depositSeed, id.request.contract, id.meId);
       const balance = deps.provider ? await deps.provider.getBalance(dep.address) : 0n;
-      if (balance < price) throw new AuthError("underpaid", `deposit has ${ethers.formatEther(balance)} MEC, ${ethers.formatEther(price)} needed`);
-      return { fn: "claimTicket", params: [id.meId], value: price, depositKey: dep.address };
+      if (balance < total) throw new AuthError("underpaid", `deposit has ${ethers.formatEther(balance)} MEC, ${ethers.formatEther(total)} needed`);
+      return { fn: "claimTicket", params: [id.meId], value: price, sweep: total, seat, depositKey: dep.address };
+    }
+    case "seat": {
+      // Pick (or re-pick after a failed pick) a seat for a ticket already held.
+      const tokenId = BigInt(args.tokenId);
+      if ((await ticket.ownerOf(tokenId)).toLowerCase() !== id.wallet.toLowerCase()) throw new AuthError("bad_request", "not your ticket");
+      const seat = await checkSeat(args.seat, id.request.contract, deps);
+      const dep = depositAddress(deps.config.depositSeed, id.request.contract, id.meId);
+      const balance = deps.provider ? await deps.provider.getBalance(dep.address) : 0n;
+      if (balance < seat.surcharge) throw new AuthError("underpaid", `deposit has ${ethers.formatEther(balance)} MEC, ${ethers.formatEther(seat.surcharge)} needed`);
+      return { target: seat.seatMap, iface: seatIface, fn: "pickSeat", params: [tokenId, seat.zone, seat.row, seat.col], value: seat.surcharge,
+        sweep: seat.surcharge, depositKey: seat.surcharge > 0n ? `${dep.address}:seat:${tokenId}:${Date.now()}` : null };
     }
     case "transfer": {
       const tokenId = BigInt(args.tokenId);
@@ -89,10 +129,29 @@ export async function sendRelayed(id, plan, { relay, payments, deposits }) {
   if (plan.depositKey && deposits && !deposits.add(`${plan.depositKey}:${id.meId}`)) {
     throw new AuthError("payment_used", "deposit already used");
   }
-  const data = ticketIface.encodeFunctionData(plan.fn, plan.params);
-  const tx = await relay.relay(id.request.contract, id.wallet, data, { value: plan.value ?? 0n });
+  const iface = plan.iface ?? ticketIface;
+  const data = iface.encodeFunctionData(plan.fn, plan.params);
+  const tx = await relay.relay(plan.target ?? id.request.contract, id.wallet, data, { value: plan.value ?? 0n });
   const r = await tx.wait();
-  return { txHash: r.hash, block: r.blockNumber, fn: plan.fn };
+  const out = { txHash: r.hash, block: r.blockNumber, fn: plan.fn };
+  if (plan.seat) {
+    // Claim and seat in one order: pick the seat for the token just minted.
+    let tokenId = null;
+    for (const l of r.logs) {
+      try { const p = ticketIface.parseLog(l); if (p?.name === "Claimed") tokenId = p.args.tokenId; } catch { /* other log */ }
+    }
+    out.tokenId = tokenId?.toString() ?? null;
+    try {
+      const sd = seatIface.encodeFunctionData("pickSeat", [tokenId, plan.seat.zone, plan.seat.row, plan.seat.col]);
+      const st = await relay.relay(plan.seat.seatMap, id.wallet, sd, { value: plan.seat.surcharge });
+      const sr = await st.wait();
+      out.seatTx = sr.hash;
+    } catch (e) {
+      out.seatError = "seat_taken";
+      out.refundSeat = plan.seat.surcharge;
+    }
+  }
+  return out;
 }
 
 export function contracts(config, signer, target) {

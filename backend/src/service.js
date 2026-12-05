@@ -1,7 +1,7 @@
 // The relayer core, independent of HTTP so it can be tested directly.
 import { ethers } from "ethers";
 import { resolveIdentity, AuthError } from "./identity.js";
-import { planCall, sendRelayed, contracts } from "./relay.js";
+import { planCall, sendRelayed, contracts, checkSeat, SEAT_ABI } from "./relay.js";
 import { PersistentSet, SessionStore, ProfileStore } from "./store.js";
 import { depositAddress, depositWallet } from "./deposits.js";
 
@@ -56,11 +56,24 @@ export function createService(config, { signer, fetchMeIdImpl, fetchImpl, now } 
     sessions.delete(token);
   }
 
+  function seatDeps(d) {
+    return { ...d, registry, seatMapAt: (a) => new ethers.Contract(a, SEAT_ABI, provider ?? signer) };
+  }
+
+  /** Ticket price (+ bundle) plus the chosen seat's zone surcharge, if any. */
+  async function orderTotal(id, ticket) {
+    const args = id.request.args ?? {};
+    if (id.request.action === "seat") return (await checkSeat(args.seat, id.request.contract, seatDeps({}))).surcharge;
+    const price = await ticket.priceFor(id.meId);
+    if (!args.seat) return price;
+    return price + (await checkSeat(args.seat, id.request.contract, seatDeps({}))).surcharge;
+  }
+
   /** The fan's own deposit address + the exact price for this order. */
   async function depositInfo(req, session) {
     const id = await identify(req, session);
     const { ticket } = await eventOf(id);
-    const price = await ticket.priceFor(id.meId);
+    const price = await orderTotal(id, ticket);
     const d = depositAddress(config.depositSeed, id.request.contract, id.meId);
     return { address: d.address, me1: d.me1, priceWei: price.toString(), priceMec: ethers.formatEther(price) };
   }
@@ -69,7 +82,7 @@ export function createService(config, { signer, fetchMeIdImpl, fetchImpl, now } 
   async function checkDeposit(req, session) {
     const id = await identify(req, session);
     const { ticket } = await eventOf(id);
-    const price = await ticket.priceFor(id.meId);
+    const price = await orderTotal(id, ticket);
     const d = depositAddress(config.depositSeed, id.request.contract, id.meId);
     const balance = provider ? await provider.getBalance(d.address) : 0n;
     return {
@@ -81,15 +94,22 @@ export function createService(config, { signer, fetchMeIdImpl, fetchImpl, now } 
   async function handle(req, session) {
     const id = await identify(req, session);
     const { relay, ticket } = await eventOf(id);
-    const plan = await planCall(id, ticket, { config, payments, knownMeIds, fetchImpl, provider });
+    const plan = await planCall(id, ticket, seatDeps({ config, payments, knownMeIds, fetchImpl, provider }));
     // Deposit path: move the fan's payment to the relayer first, so the
     // relayer can front the same value to the contract in the relayed call.
     if (plan.depositKey && provider) {
       const deposit = depositWallet(config.depositSeed, id.request.contract, id.meId, provider);
-      const tx = await deposit.sendTransaction({ to: await signer.getAddress(), value: plan.value });
+      const tx = await deposit.sendTransaction({ to: await signer.getAddress(), value: plan.sweep ?? plan.value });
       await tx.wait();
     }
     const sent = await sendRelayed(id, plan, { relay, payments, deposits });
+    // The seat went to someone else between check and pick: give the
+    // surcharge back to the fan's deposit so they can pick another seat.
+    if (sent.refundSeat && provider) {
+      const back = depositAddress(config.depositSeed, id.request.contract, id.meId).address;
+      await (await signer.sendTransaction({ to: back, value: sent.refundSeat })).wait();
+    }
+    delete sent.refundSeat;
     return { ...sent, meId: id.meId, wallet: id.wallet };
   }
 
