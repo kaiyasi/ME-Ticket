@@ -2,16 +2,41 @@
 
 網路：ME Hub 測試網 EVM，chainId 400，RPC `https://beta-hub-8545.explorer-testnet.me`。
 區塊鏈瀏覽器：<https://www.explorer-testnet.me/zh-TW/home>，可直接搜尋下列地址或交易雜湊。
-示範網站：<https://ticket.serelix.xyz>（後端狀態：`/health`）。
+示範網站：<https://ticket.serelix.xyz>（後端狀態：`/health`，含鏈／KYC／relayer 檢查：`/health/deep`）。
 
-## 合約
+## 現行合約（2026-12-06 於區塊 5690132 查證）
+
+所有活動合約都已登記在 Registry（`isEvent = true`）。以下數字直接讀自鏈上。
 
 | 合約 | 地址 | 對應功能 |
 |---|---|---|
-| `MeTicketRegistry` | `0xDBaA9ec3764F40304497a5F2b0309Fbcd0E29abD` | 跨場次共用的抽籤權重、各場驗票人員、共用抽籤規則 |
-| `MeRelay` | `0x7cdb23E58B6EAF7Bc03bA1D92035D6Fc93f9565a` | ERC-2771 轉送合約，粉絲不需 EVM 錢包、不付 gas |
-| `TicketNFT`（ME Live 2026 示範場） | `0x9b12C806bC57ba640d5052Dd569F8c31595C65e3` | 示範網站使用的活動合約：100 張票，套票開啟 |
-| `TicketNFT`（完整流程測試場） | `0x7ff26697e51FA4DFb716cd9F7f7283110c6c17a2` | 下表完整流程在這個合約上跑過 |
+| `MeTicketRegistry` | `0x3D658BA01c168e896832b7b0785D14a43FCf1250` | 依範圍（主辦方／單場／系列／全站）計算的忠誠權重與出席次數、活動白名單、forwarder |
+| `MeRelay` | `0xeCE74E9b73d6AC9D0Eb6f4128Da8099718106135` | ERC-2771 轉送合約，粉絲不需 EVM 錢包、不付 gas |
+
+每場活動各有一組 `TicketNFT`＋`SeatMap`＋`BlindSale`：
+
+| 活動 | TicketNFT | 選位／特色 | 鏈上狀態 |
+|---|---|---|---|
+| ME Live 2026 | `0xF9C2eC90f7479B4f2A31B4760348F0923C198f53` | A 先搶先贏（SeatMap `0xf8893D5d3aBf823B86E01fA79cb9D5aCd96AeE02`，BlindSale `0xE5C91C57c1D9f199fC6D21607D35105488051387`） | 20 張、登記 20 人、未開獎 |
+| 夏至音樂祭 | `0x007eD7EfB9B0C78582f150787b5b2E8d2c0288c7` | B 依抽籤順位分批選位 | 20 張、登記 19 人、未開獎 |
+| 北岸春日 | `0xFFE6fc965Bd9F3BFebCBebf2c8324C3094f6B006` | C 系統依順位自動配位 | 20 張、登記 19 人、未開獎 |
+| 潮汐回聲 | `0x4c9c064Db942bBe2E8237714864e95c954f9e285` | 已開獎、領票 15 張後開放盲盒清倉 5 張 | 20 張、鑄造 15 張、已開獎 |
+| Crimson Pulse | `0x726a8bd616F7e43D361091Ded4B243539Bb4D99f` | 實名粉絲走完登記、抽籤、轉送領票、入場，票券為收藏版 | 鑄造 1、已入場 |
+| Blue Hour | `0x864aD78be1A4E52f225d1B0867e5A26D9C784d3d` | 同上 | 鑄造 1、已入場 |
+| Neon Kite | `0x930054e49015a4F9eE129185346b94997D31aF45` | 同上，持票待入場 | 鑄造 1 |
+
+示範場的假粉絲各用獨立錢包（由部署金鑰衍生），主辦方錢包不持有他們的票。
+
+### 早期版本（已歸檔，交易仍可在鏈上查詢）
+
+| 合約 | 地址 |
+|---|---|
+| `MeTicketRegistry` v1 | `0xDBaA9ec3764F40304497a5F2b0309Fbcd0E29abD` |
+| `MeRelay` v1 | `0x7cdb23E58B6EAF7Bc03bA1D92035D6Fc93f9565a` |
+| `TicketNFT` v1 示範場 | `0x9b12C806bC57ba640d5052Dd569F8c31595C65e3` |
+| `TicketNFT` v1 完整流程測試場 | `0x7ff26697e51FA4DFb716cd9F7f7283110c6c17a2` |
+
+以下各節的交易紀錄是在 v1 合約上產生，作為整套流程可在 ME 測試網執行的證據。
 
 ## 真實 ME ID 透過後端轉送報名
 
