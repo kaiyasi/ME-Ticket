@@ -26,7 +26,7 @@ export function VerifyPanel({ prefill }: { prefill: Prefill }) {
   function demo() {
     setF({ seed: DEMO_VERIFICATION.seedText, blockHash: DEMO_VERIFICATION.blockHash, tickets: String(DEMO_VERIFICATION.tickets), registrants: DEMO_VERIFICATION.registrantsText, onchain: DEMO_VERIFICATION.onchainText });
     setOut(null);
-    setNote({ text: '已載入已驗證的示範（3 張票、4 組、10 人）。按「執行驗證」應該會對上。' });
+    setNote({ text: '已載入範例資料（3 張票、4 組、10 人）。按「執行驗證」應該會對上。' });
   }
   function verify() {
     try {
@@ -57,7 +57,7 @@ export function VerifyPanel({ prefill }: { prefill: Prefill }) {
         <p className="mt-3 text-[.85rem] text-muted">只驗證預設規則的抽籤（單次、單池、無保底、無承諾）。主辦方開啟影響抽籤的選項時，工具會拒絕驗證。</p>
         <div className="mt-4 flex flex-wrap gap-2">
           <button type="button" className="btn" onClick={verify}>執行驗證</button>
-          <button type="button" className="btn btn-ghost" onClick={demo}>載入已驗證的示範</button>
+          <button type="button" className="btn btn-ghost" onClick={demo}>載入範例資料</button>
         </div>
         {note && <p className={`result mt-3 ${note.bad ? 'result-bad' : ''}`} aria-live="polite">{note.text}</p>}
         <p className="mt-4 text-[.85rem] text-muted">也可以開獨立版：<a className="link" href="/verification/index.html" target="_blank" rel="noopener">抽籤驗證工具</a></p>

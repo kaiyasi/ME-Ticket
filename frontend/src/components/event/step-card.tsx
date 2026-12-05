@@ -2,6 +2,7 @@
 // One step of the purchase flow. Only the current step is open; a finished
 // step folds into its one-line summary with a check that draws itself.
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { CONFIG } from '@/config.js';
 
 export function StepCard({ n, title, status, summary, lockNote, children, id }:
   { n: number; title: string; status: 'done' | 'current' | 'locked'; summary?: string; lockNote?: string; children: React.ReactNode; id?: string }) {
@@ -35,7 +36,9 @@ export function StepCard({ n, title, status, summary, lockNote, children, id }:
   );
 }
 
-export function Result({ msg }: { msg: { text: string; tone?: 'ok' | 'bad' } | null }) {
+const txUrl = (tx: string) => `${CONFIG.testnet.explorerUrl}/zh-TW/tx/${tx}`;
+
+export function Result({ msg }: { msg: { text: string; tone?: 'ok' | 'bad'; tx?: string } | null }) {
   return (
     <div aria-live="polite" className="min-h-0">
       <AnimatePresence mode="wait" initial={false}>
@@ -44,6 +47,7 @@ export function Result({ msg }: { msg: { text: string; tone?: 'ok' | 'bad' } | n
             initial={{ opacity: 0, y: 6, x: 0 }} animate={msg.tone === 'bad' ? { opacity: 1, y: 0, x: [0, -6, 6, -4, 4, 0] } : { opacity: 1, y: 0 }}
             exit={{ opacity: 0 }} transition={{ duration: 0.3 }}>
             {msg.text}
+            {msg.tx && <> <a className="link ml-1 text-[.85rem] whitespace-nowrap" href={txUrl(msg.tx)} target="_blank" rel="noopener">查看交易紀錄 ↗</a></>}
           </motion.p>
         )}
       </AnimatePresence>
