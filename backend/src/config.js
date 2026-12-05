@@ -16,5 +16,15 @@ export const config = {
   // Minimum ME ID level per event contract (lowercased address), default 1.
   kycMinimum: JSON.parse(process.env.ME_KYC_MINIMUM ?? "{}"),
   requestTtlSec: 300,
+  // Browser login session lifetime (the private key is only needed to log in).
+  sessionTtlSec: Number(process.env.ME_SESSION_TTL_SEC ?? 43200),
+  // Exact browser origin allowed to use the session cookie (prod: https://ticket.serelix.xyz).
+  allowedOrigin: process.env.ME_ALLOWED_ORIGIN ?? "",
+  // Passkeys: relying-party ID (the site's host) and the origins allowed to use it.
+  rpId: process.env.ME_RP_ID ?? "localhost",
+  passkeyOrigins: (process.env.ME_PASSKEY_ORIGINS ?? process.env.ME_ALLOWED_ORIGIN ?? "http://localhost:5173").split(",").map((s) => s.trim()).filter(Boolean),
+  // Master seed for per-fan deposit addresses (see deposits.js). Keep it
+  // secret; rotating it strands funds in previously derived addresses.
+  depositSeed: process.env.ME_DEPOSIT_SEED ?? "",
   dataDir: process.env.ME_DATA_DIR ?? new URL("../data/", import.meta.url).pathname,
 };

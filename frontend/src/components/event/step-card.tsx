@@ -9,7 +9,7 @@ export function StepCard({ n, title, status, summary, lockNote, children, id }:
   const open = status === 'current';
   return (
     <motion.article id={id} layout={!reduce} transition={{ duration: 0.3, ease: [0.2, 0.8, 0.2, 1] }}
-      className={`rounded-[12px] border-2 px-5 py-4 sm:px-6 ${status === 'current' ? 'border-ink bg-stock' : status === 'done' ? 'border-transparent bg-stock' : 'border-dashed border-rule'}`}>
+      className={`rounded-[var(--radius-card)] border px-5 py-4 sm:px-6 ${status === 'current' ? 'border-pink bg-stock shadow-[var(--shadow)]' : status === 'done' ? 'border-rule bg-stock' : 'border-dashed border-rule'}`}>
       <motion.header layout="position" className="flex items-center gap-3">
         <span className={`grid size-8 shrink-0 place-items-center rounded-full text-[.9rem] ${status === 'current' ? 'bg-pink text-on-pink' : status === 'done' ? 'bg-blue text-on-blue' : 'border-2 border-rule text-muted'}`}>
           {status === 'done'

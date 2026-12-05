@@ -19,9 +19,20 @@ never pay gas.
 
 | Contract | Address |
 |---|---|
-| `MeTicketRegistry`: shared weights and door staff | `0xDBaA9ec3764F40304497a5F2b0309Fbcd0E29abD` |
-| `MeRelay`: ERC-2771 trusted forwarder | `0x7cdb23E58B6EAF7Bc03bA1D92035D6Fc93f9565a` |
-| `TicketNFT`: ME Live 2026 demo event (100 tickets, bundles on) | `0x9b12C806bC57ba640d5052Dd569F8c31595C65e3` |
+| `MeTicketRegistry`: scoped weights and door staff | `0x3D658BA01c168e896832b7b0785D14a43FCf1250` |
+| `MeRelay`: ERC-2771 trusted forwarder | `0xeCE74E9b73d6AC9D0Eb6f4128Da8099718106135` |
+| `TicketNFT`: ME Live 2026 demo event (100 tickets, bundles on) | `0xa135F0Ba8AD3188FB658dB50A8fB5D163Cb39f4B` |
+
+Reward scope: every event carries a `scopeId`. The default is the organizer's
+whole programme (`keccak("me-ticket:organizer:", organizer)`); the organizer
+can switch an event to a named series, to itself, or to the global pool. A
+check-in adds +1% and one attendance count only inside the current scope, so
+rewards stay with the organizer/series that granted them. The organizer
+console has the switch; the event page shows the scope and the cumulative
+badges.
+
+The 2026-12-04 deployment (Registry `0xDBaA…`, MeRelay `0x7cdb…`, events
+`0x9b12…`/`0x7dF0…`/`0x5A4a…`) predates scopes and is archived; do not use it.
 
 ## Architecture
 
@@ -130,16 +141,31 @@ call, and logs each relay in `Relayed`.
 | `src/adr036.js` | ADR-036 signature check. It handles ME Network keys (eth_secp256k1: keccak address and digest) and classic Cosmos keys. |
 | `src/kyc.js` | ME ID lookup `GET /metaearth/kyc/DID?address=`. Uses `kycLevel`; `hasMeId` alone is not enough. |
 | `src/identity.js` | Signed request → verified identity. Checks domain, expiry, single-use nonce, active DID, KYC level and address match. |
-| `src/payments.js` | Fan's MEC `MsgSend` to the treasury, checked on chain. Amount must be ≥ the price, and each payment is used once (1 MEC = 1e8 umec = 1e18 wei). |
+| `src/payments.js` | Legacy payment path: fan's MEC `MsgSend` to the treasury, checked on chain. Amount must be ≥ the price, and each payment is used once (1 MEC = 1e8 umec = 1e18 wei). |
+| `src/deposits.js` | Per-fan deposit addresses derived from `ME_DEPOSIT_SEED` (keccak of seed + event + ME ID). The fan pays their own address; the relayer validates the balance, sweeps it to itself and fronts the same value to the contract. |
 | `src/relay.js` | Turns each action into exactly one contract call. The fan's ME ID and wallet always come from the verified identity. |
-| `src/server.js` | HTTP API: `POST /api/whoami`, `POST /api/relay`, `GET /health`. |
+| `src/server.js` | HTTP API: `POST /api/login`, `POST /api/logout`, `GET /api/session`, `GET/PUT /api/organizer/profile`, `POST /api/whoami`, `POST /api/deposit`, `POST /api/deposit/check`, `POST /api/relay`, `GET /health`. |
 
 To run it:
 
 ```bash
 cd backend && npm install
-ME_RELAYER_KEY=… ME_RELAY_ADDRESS=… ME_REGISTRY_ADDRESS=… ME_TREASURY_ADDRESS=me1… npm start
+ME_RELAYER_KEY=… ME_RELAY_ADDRESS=… ME_REGISTRY_ADDRESS=… ME_TREASURY_ADDRESS=me1… \
+ME_DEPOSIT_SEED=… npm start
 ```
+
+`ME_DEPOSIT_SEED` is a secret master seed (rotation strands funds in already
+derived addresses). The claim screen shows the fan a dedicated address; the
+"check" button asks `/api/deposit/check` whether it has been funded, and a
+claim without `paymentTx` uses and sweeps that deposit. The older
+`paymentTx` route is still accepted.
+
+Login verifies the ADR-036 signature once and sets an HttpOnly `me_session`
+cookie (12 h, `ME_SESSION_TTL_SEC`). After that the browser calls the API with
+the cookie, so the recovery phrase/private key is not needed for register,
+claim, transfer or the deposit check. Set `ME_COOKIE_SECURE=1` and `ME_ALLOWED_ORIGIN=https://your.host` behind
+HTTPS (the NAS deployment does). The key is never stored: it only lives in the tab
+during the login request.
 
 On 2026-12-03 a real testnet ME ID was checked end to end: the KYC API
 returned `KYC_LEVEL_TWO`, and the relayed registration went through

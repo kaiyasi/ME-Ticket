@@ -17,12 +17,22 @@ declare module '@/events.js' {
 }
 declare module '@/abi.js' { export const TICKET_ABI: import('ethers').InterfaceAbi; }
 declare module '@/relayer.js' {
-  type Out = { txHash: string; block: number; did?: string; meId?: string; kycLevel?: string };
+  type Out = { txHash: string; block: number; did?: string; meId?: string; kycLevel?: string; tokenId?: string | null; seatTx?: string; seatError?: string };
+  type SeatArg = { seatMap: string; zone: number; row: number; col: number };
+  type Deposit = { address: string; me1: string; priceWei: string; priceMec: string };
+  type DepositCheck = Deposit & { balanceWei: string; balanceMec: string; paid: boolean };
   export function createRelayerClient(o: { signer: string; signArbitrary: unknown; baseUrl?: string; contract?: string }): {
+    readonly hasSession: boolean;
+    login(): Promise<{ did: string; meId: string; wallet: string; kycLevel: string; signer: string }>;
+    session(): Promise<{ did: string; meId: string; wallet: string; kycLevel: string; signer: string } | null>;
+    logout(): Promise<unknown>;
     whoami(): Promise<{ did: string; meId: string; kycLevel: string }>;
+    deposit(args?: { seat?: SeatArg }): Promise<Deposit>;
+    checkDeposit(args?: { seat?: SeatArg }): Promise<DepositCheck>;
     register(bundle?: number): Promise<Out>;
     registerGroup(members: string[], bundle?: number): Promise<Out>;
-    claim(paymentTx: string): Promise<Out>;
+    claim(paymentTx?: string, seat?: SeatArg): Promise<Out>;
+    pickSeat(tokenId: string | number | bigint, seat: SeatArg): Promise<Out>;
     transfer(tokenId: string | number | bigint, paymentTx: string): Promise<Out>;
     returnTicket(tokenId: string | number | bigint): Promise<Out>;
   };

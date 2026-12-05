@@ -12,12 +12,12 @@ export function MorphProvider({ children }: { children: React.ReactNode }) {
 }
 export const useMorph = () => useContext(Ctx);
 
-export function KeyVisual({ slug, from, className, style }: { slug: string; from: 'deck' | 'grid'; className?: string; style?: React.CSSProperties }) {
+export function KeyVisual({ slug, from, className, style, children }: { slug: string; from: 'deck' | 'grid'; className?: string; style?: React.CSSProperties; children?: React.ReactNode }) {
   const { src } = useMorph();
   const mine = from === 'grid' ? !(src?.slug === slug && src.from === 'deck') : src?.slug === slug && src.from === 'deck';
   return (
     <ViewTransition name={mine ? `kv-${slug}` : undefined} share="kv" default="none">
-      <div className={className} style={style} />
+      <div className={className} style={style}>{children}</div>
     </ViewTransition>
   );
 }

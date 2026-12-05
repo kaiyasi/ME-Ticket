@@ -64,9 +64,9 @@ export function VerifyPanel({ prefill }: { prefill: Prefill }) {
       </div>
 
       <div aria-live="polite">
-        {!out && <div className="grid h-full min-h-[14rem] place-items-center rounded-[12px] border-2 border-dashed border-rule p-6 text-center text-muted">驗證結果會出現在這裡。<br />還沒有資料的話，先載入示範。</div>}
+        {!out && <div className="grid h-full min-h-[14rem] place-items-center rounded-[12px] border border-dashed border-rule p-6 text-center text-muted">驗證結果會出現在這裡。<br />還沒有資料的話，先載入示範。</div>}
         {out && (
-          <div key={run} className="ticket p-6">
+          <div key={run} className="card p-6">
             <div className="flex items-start justify-between gap-4">
               <dl className="tfield grid gap-2 text-[.9rem]">
                 <div><dt>公開種子雜湊</dt><dd><code>{shortHash(out.seed)}</code></dd></div>
