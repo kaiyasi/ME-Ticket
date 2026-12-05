@@ -512,7 +512,7 @@ export function OrganizerConsole({ session, detail, orgs, onSwitch, onReload, on
             )}
 
             {d && section === 'sale' && (
-              <Panel title="售票" desc="抽中者 24 小時內選位付款，逾期由候補遞補。">
+              <Panel title="售票" desc="中籤者 24 小時內選位付款，逾期由候補遞補。">
                 <Op title="揭曉盲盒票面" res={res.reveal ?? null} action={<button type="button" className="btn btn-ghost" disabled={!role.owner || d.revealed || !d.drawn || d.cancelled}
                   onClick={() => send('reveal', '揭曉盲盒', () => t().revealBlindBox())}>揭曉盲盒</button>}>
                   一般票售完後才能揭曉，盲盒票會換成正式票面。
