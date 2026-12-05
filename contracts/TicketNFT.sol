@@ -28,7 +28,6 @@ contract TicketNFT is ERC721URIStorage, Ownable, ReentrancyGuard, ERC2771Context
     uint256 public constant WEIGHT_CAP_BPS = 15_000; // priority tweak cap
     uint256 public constant NO_SHOW_DEDUCT_BPS = 500; // -5%, no floor
     uint256 public constant ROYALTY_BPS = 500; // 5% transfer royalty to organizer
-    uint256 public constant BLIND_BOX_BPS = 500; // ~5% of total tickets
 
     // ---- Ticket bundles (organizer selector `ticketBundle`) ----
     // Chosen by the organizer BEFORE the event; default (contract) is off.
@@ -67,10 +66,8 @@ contract TicketNFT is ERC721URIStorage, Ownable, ReentrancyGuard, ERC2771Context
     // ---- Event config ----
     address public organizer;
     uint256 public totalTickets;
-    uint256 public generalTickets; // totalTickets - blindBoxCount
-    uint256 public blindBoxCount; // ~5% of total, fixed at creation
     uint256 public ticketPrice; // MEC (native), face value
-    uint256 public blindBoxPrice; // cheaper than general
+    uint256 public blindBoxPrice; // price cap reference for the clearance sale
     bytes32 public publishedSeed; // published in advance; draw is recomputable
     bytes32 public drawRandomness; // keccak256(publishedSeed, blockhash)
     uint256 public registrationDeadline;
@@ -81,6 +78,13 @@ contract TicketNFT is ERC721URIStorage, Ownable, ReentrancyGuard, ERC2771Context
     bool public blindBoxRevealed;
     uint256 public generalClaimed;
     uint256 public blindBoxClaimed;
+    uint256 public generalReturned;
+    // Blind-box clearance (BlindSale) and seating order. One slot.
+    address public blindSeller;
+    bool public generalClosed;
+    uint64 public drawnAt;
+    uint32 private nextRank;
+    mapping(bytes32 => uint32) public rankOf; // 1-based win order (group shares one); 0 = never won
 
     // ---- Registrants ----
     struct Registrant {
@@ -128,12 +132,6 @@ contract TicketNFT is ERC721URIStorage, Ownable, ReentrancyGuard, ERC2771Context
     // per-member miss weight tweak.
     bytes32[] public winnerIds;
     uint256 public droppedCount; // winners who returned / let the claim expire
-    // Blind-box status, fixed at draw time: the last blindBoxCount winners
-    // of the draw. (Fixed 2026-12-03: it used to be positional in
-    // winnerIds, so _removeWinner's swap could move a winner in or out of
-    // the blind-box set when someone else returned / expired a ticket.
-    // A promoted winner inherits the vacated seat's status instead.)
-    mapping(bytes32 => bool) private blindBoxOf;
 
     // ---- Tickets (lazy mint on claim) ----
     uint256 private nextTokenId = 1;
@@ -152,7 +150,7 @@ contract TicketNFT is ERC721URIStorage, Ownable, ReentrancyGuard, ERC2771Context
     // did not check it at all — a waitlisted person who had received a
     // transferred ticket could be promoted and claim a second ticket.
     // The derived waitlist, promotion, and claim all consult this map.)
-    mapping(bytes32 => bool) private holdsTicket;
+    mapping(bytes32 => bool) public holdsTicket;
 
     // ---- Events ----
     event Registered(bytes32 indexed meId, address indexed wallet, uint256 groupId);
@@ -182,8 +180,6 @@ contract TicketNFT is ERC721URIStorage, Ownable, ReentrancyGuard, ERC2771Context
         require(_blindBoxPrice < _ticketPrice, "blind price");
         organizer = _organizer;
         totalTickets = _totalTickets;
-        blindBoxCount = (_totalTickets * BLIND_BOX_BPS) / 10_000;
-        generalTickets = _totalTickets - blindBoxCount;
         ticketPrice = _ticketPrice;
         blindBoxPrice = _blindBoxPrice;
         publishedSeed = _publishedSeed;
@@ -211,8 +207,7 @@ contract TicketNFT is ERC721URIStorage, Ownable, ReentrancyGuard, ERC2771Context
     /// blind-box) face value + bundle add-on. Same for every member of a
     /// group — a group chooses one bundle together.
     function priceFor(bytes32 meId) public view returns (uint256) {
-        uint256 base = isBlindBoxWinner(meId) ? blindBoxPrice : ticketPrice;
-        return base + bundleAddon(registrants[meId].bundle);
+        return ticketPrice + bundleAddon(registrants[meId].bundle);
     }
 
     // ---- Registration ----
@@ -248,13 +243,6 @@ contract TicketNFT is ERC721URIStorage, Ownable, ReentrancyGuard, ERC2771Context
         _register(meIds, bundle, false, true);
     }
 
-    function registerGroupWithCommitment(bytes32[] calldata meIds, bytes32) external {
-        _register(meIds, BUNDLE_NONE, true, true);
-    }
-
-    function registerGroupWithCommitmentAndBundle(bytes32[] calldata meIds, bytes32, uint8 bundle) external {
-        _register(meIds, bundle, true, true);
-    }
 
     function _one(bytes32 meId) private pure returns (bytes32[] memory ids) {
         ids = new bytes32[](1);
@@ -350,6 +338,7 @@ contract TicketNFT is ERC721URIStorage, Ownable, ReentrancyGuard, ERC2771Context
         bytes32 prevBlockHash = blockhash(block.number - 1);
         drawRandomness = computeRandomness(prevBlockHash);
         drawRounds++;
+        if (drawnAt == 0) drawnAt = uint64(block.timestamp);
         drawn = true;
         claimDeadline = block.timestamp + CLAIM_WINDOW;
 
@@ -433,14 +422,6 @@ contract TicketNFT is ERC721URIStorage, Ownable, ReentrancyGuard, ERC2771Context
         }
         registry.setWeights(scopeId, missIds, missW);
 
-        // Blind-box: the last blindBoxCount winners pay the cheaper price.
-        // Fixed at draw time (see blindBoxOf note above).
-        uint256 blindStart = winnerIds.length > blindBoxCount
-            ? winnerIds.length - blindBoxCount
-            : 0;
-        for (uint256 i = blindStart; i < winnerIds.length; i++) {
-            blindBoxOf[winnerIds[i]] = true;
-        }
         emit Drawn(drawRandomness, winnerIds.length, waitlistCount);
     }
 
@@ -472,9 +453,11 @@ contract TicketNFT is ERC721URIStorage, Ownable, ReentrancyGuard, ERC2771Context
 
     function _markWinners(uint256 groupId) internal {
         bytes32[] storage members = groupMembers[groupId];
+        uint32 rank = ++nextRank;
         for (uint256 i = 0; i < members.length; i++) {
             bytes32 meId = members[i];
             registrants[meId].isWinner = true;
+            rankOf[meId] = rank;
             winnerIds.push(meId);
             // Win resets weight to base (skip the write when already base).
             if (weightOf(meId) != int256(BASE_WEIGHT_BPS)) _setWeight(meId, int256(BASE_WEIGHT_BPS));
@@ -494,36 +477,6 @@ contract TicketNFT is ERC721URIStorage, Ownable, ReentrancyGuard, ERC2771Context
         return winnerIds;
     }
 
-    /// @notice Waitlist, derived from the shuffled group order minus the
-    /// winner set (see the gas note above). Empty before the draw.
-    /// Promoted people leave the waitlist by becoming winners, so the
-    /// first entry is always the next person to promote.
-    function getWaitlist() external view returns (bytes32[] memory) {
-        if (!drawn) return new bytes32[](0);
-        // Two passes: count first (a transferred ticket removes its
-        // holder from the waitlist), then fill an exact-size array.
-        uint256 count = 0;
-        uint32[] storage order = drawOrder;
-        for (uint256 o = 0; o < order.length; o++) {
-            bytes32[] storage members = groupMembers[groupIds[order[o]]];
-            for (uint256 i = 0; i < members.length; i++) {
-                if (_onWaitlist(members[i])) count++;
-            }
-        }
-        bytes32[] memory list = new bytes32[](count);
-        uint256 idx = 0;
-        for (uint256 o = 0; o < order.length; o++) {
-            bytes32[] storage members = groupMembers[groupIds[order[o]]];
-            for (uint256 i = 0; i < members.length; i++) {
-                if (_onWaitlist(members[i])) {
-                    list[idx] = members[i];
-                    idx++;
-                }
-            }
-        }
-        return list;
-    }
-
     /// @notice True if an ME ID is currently on the waitlist: registered,
     /// not a winner, not dropped, and not already holding a ticket
     /// (e.g. received one by transfer).
@@ -532,24 +485,6 @@ contract TicketNFT is ERC721URIStorage, Ownable, ReentrancyGuard, ERC2771Context
             !registrants[meId].isWinner &&
             !registrants[meId].dropped &&
             !holdsTicket[meId];
-    }
-
-    /// @notice 1-based waitlist position of an ME ID (0 = not waitlisted).
-    /// Use this instead of the legacy `waitlistPosition` struct field,
-    /// which is no longer written (see the gas note above).
-    function waitlistPositionOf(bytes32 meId) external view returns (uint256) {
-        if (!drawn || !_onWaitlist(meId)) return 0;
-        uint256 pos = 0;
-        uint32[] storage order = drawOrder;
-        for (uint256 o = 0; o < order.length; o++) {
-            bytes32[] storage members = groupMembers[groupIds[order[o]]];
-            for (uint256 i = 0; i < members.length; i++) {
-                if (!_onWaitlist(members[i])) continue;
-                pos++;
-                if (members[i] == meId) return pos;
-            }
-        }
-        return 0;
     }
 
     /// @notice First person on the derived waitlist (bytes32(0) if none).
@@ -569,14 +504,11 @@ contract TicketNFT is ERC721URIStorage, Ownable, ReentrancyGuard, ERC2771Context
         return holdsTicket[meId];
     }
 
-    function isBlindBoxWinner(bytes32 meId) public view returns (bool) {
-        if (!registrants[meId].isWinner) return false;
-        return blindBoxOf[meId];
-    }
 
     // ---- Claim: pays in MEC, lazy mint, 24h window ----
     function claimTicket(bytes32 meId) external payable nonReentrant {
         require(drawn, "draw not run");
+        require(!generalClosed, "general sale closed");
         require(!cancelled, "event cancelled");
         require(registrants[meId].exists, "unknown ME ID");
         require(registrants[meId].isWinner, "not a winner");
@@ -584,7 +516,6 @@ contract TicketNFT is ERC721URIStorage, Ownable, ReentrancyGuard, ERC2771Context
         require(!holdsTicket[meId], "already holds a ticket");
         require(block.timestamp <= claimDeadline, "claim window expired");
         require(registrants[meId].wallet == _msgSender(), "wallet does not match ME ID");
-        bool blindBox = isBlindBoxWinner(meId);
         // Claim price = ticket (or cheaper blind-box) face value + bundle
         // add-on, in MEC. Return / cancellation refund tokenPricePaid,
         // so the full bundle amount is refunded automatically.
@@ -597,15 +528,9 @@ contract TicketNFT is ERC721URIStorage, Ownable, ReentrancyGuard, ERC2771Context
         tokenMeId[tokenId] = meId;
         tokenPricePaid[tokenId] = price;
         tokenBundle[tokenId] = registrants[meId].bundle;
-        tokenIsBlindBox[tokenId] = blindBox;
         mintedTokenIds.push(tokenId);
-        if (blindBox) {
-            blindBoxClaimed++;
-            _setTokenURI(tokenId, BLIND_BOX_HIDDEN_URI);
-        } else {
-            generalClaimed++;
-            _setTokenURI(tokenId, _ticketURI(tokenId, false));
-        }
+        generalClaimed++;
+        _setTokenURI(tokenId, _ticketURI(tokenId, false));
         emit Claimed(meId, tokenId, price);
     }
 
@@ -615,14 +540,11 @@ contract TicketNFT is ERC721URIStorage, Ownable, ReentrancyGuard, ERC2771Context
         require(registrants[meId].isWinner, "not a winner");
         require(!registrants[meId].claimed, "already claimed");
         require(block.timestamp > claimDeadline, "claim window still open");
-        bool seatBlind = blindBoxOf[meId];
         registrants[meId].isWinner = false;
         registrants[meId].dropped = true;
         droppedCount++;
         _removeWinner(meId);
         bytes32 promoted = _promoteNext();
-        // The promoted winner inherits the vacated seat's blind-box status.
-        if (promoted != bytes32(0)) blindBoxOf[promoted] = seatBlind;
         emit ClaimExpired(meId, promoted);
     }
 
@@ -637,9 +559,11 @@ contract TicketNFT is ERC721URIStorage, Ownable, ReentrancyGuard, ERC2771Context
     }
 
     function _promoteNext() internal returns (bytes32) {
+        if (generalClosed) return bytes32(0);
         bytes32 next = _firstWaitlisted();
         if (next == bytes32(0)) return bytes32(0);
         registrants[next].isWinner = true;
+        rankOf[next] = ++nextRank;
         // Promotion is a win: reset weight to base, like _markWinners.
         // (Without this, a promoted person kept the +2% miss tweak.)
         _setWeight(next, int256(BASE_WEIGHT_BPS));
@@ -661,8 +585,8 @@ contract TicketNFT is ERC721URIStorage, Ownable, ReentrancyGuard, ERC2771Context
         require(!cancelled, "event cancelled");
         address seller = ownerOf(tokenId);
         require(tokenTransferCount[tokenId] == 0, "transfer limited to once");
-        require(seller != _msgSender(), "seller cannot buy own ticket");
-        require(registrants[toMeId].exists, "recipient ME ID not registered");
+        require(seller != _msgSender(), "own ticket");
+        require(registrants[toMeId].exists, "recipient not registered");
         require(!_holdsTicket(toMeId), "one person one ticket");
         require(_msgSender() == to, "buyer must be the recipient");
         uint256 price = tokenPricePaid[tokenId];
@@ -688,11 +612,12 @@ contract TicketNFT is ERC721URIStorage, Ownable, ReentrancyGuard, ERC2771Context
     function returnTicket(uint256 tokenId) external nonReentrant {
         require(ownerOf(tokenId) == _msgSender(), "not the ticket holder");
         require(block.timestamp >= tokenTransferredAt[tokenId] + TRANSFER_COOLDOWN, "transfer cooldown");
+        require(!tokenIsBlindBox[tokenId], "blind box not returnable");
         bytes32 meId = tokenMeId[tokenId];
         uint256 price = tokenPricePaid[tokenId];
         tokenRefunded[tokenId] = true;
         holdsTicket[meId] = false;
-        bool seatBlind = blindBoxOf[meId];
+        generalReturned++;
         _burn(tokenId);
         (bool ok, ) = payable(_msgSender()).call{value: price}("");
         require(ok, "refund failed");
@@ -702,8 +627,6 @@ contract TicketNFT is ERC721URIStorage, Ownable, ReentrancyGuard, ERC2771Context
         droppedCount++;
         _removeWinner(meId);
         bytes32 promoted = _promoteNext();
-        // The promoted winner inherits the vacated seat's blind-box status.
-        if (promoted != bytes32(0)) blindBoxOf[promoted] = seatBlind;
         emit Returned(tokenId, promoted);
     }
 
@@ -747,9 +670,36 @@ contract TicketNFT is ERC721URIStorage, Ownable, ReentrancyGuard, ERC2771Context
         }
     }
 
-    // ---- Blind-box reveal: only after all general tickets sold out ----
+    // ---- Blind-box clearance: sold by BlindSale after general sale ----
+    function setBlindSeller(address s) external onlyOwner {
+        require(blindSeller == address(0) && s != address(0), "seller set");
+        blindSeller = s;
+    }
+
+    function closeGeneral() external {
+        require(msg.sender == blindSeller, "seller only");
+        generalClosed = true;
+    }
+
+    /// @notice Mint a clearance blind-box ticket (BlindSale checks eligibility).
+    function mintBlind(address to, bytes32 meId) external payable nonReentrant {
+        require(msg.sender == blindSeller && generalClosed && !cancelled, "seller only");
+        require(!holdsTicket[meId], "not eligible"); // BlindSale checks the buyer
+        holdsTicket[meId] = true;
+        uint256 tokenId = nextTokenId++;
+        _mint(to, tokenId);
+        tokenMeId[tokenId] = meId;
+        tokenPricePaid[tokenId] = msg.value;
+        tokenIsBlindBox[tokenId] = true;
+        mintedTokenIds.push(tokenId);
+        blindBoxClaimed++;
+        _setTokenURI(tokenId, blindBoxRevealed ? _ticketURI(tokenId, false) : BLIND_BOX_HIDDEN_URI);
+        emit Claimed(meId, tokenId, msg.value);
+    }
+
+    // ---- Blind-box reveal: once the clearance is open ----
     function revealBlindBox() external onlyOwner {
-        require(generalClaimed >= generalTickets, "general tickets not sold out");
+        require(generalClosed, "clearance not open");
         require(!blindBoxRevealed, "already revealed");
         blindBoxRevealed = true;
         for (uint256 i = 0; i < mintedTokenIds.length; i++) {
@@ -805,7 +755,7 @@ contract TicketNFT is ERC721URIStorage, Ownable, ReentrancyGuard, ERC2771Context
 
     function _update(address to, uint256 tokenId, address auth) internal override returns (address from) {
         from = _ownerOf(tokenId);
-        require(from == address(0) || to == address(0) || ruleTransfer, "tickets move only via transferTicket");
+        require(from == address(0) || to == address(0) || ruleTransfer, "rule transfers only");
         return super._update(to, tokenId, auth);
     }
 

@@ -35,6 +35,7 @@ function Section({ id, title, children }: { id: string; title: string; children:
 
 export function EventView({ ev }: { ev: EventItem }) {
   const info = useEventInfo(ev);
+  const clr = info.clearance;
   const now = useNow();
   const sale = saleState(ev, info, now ?? 0);
   const flow = useFanFlow(ev);
@@ -51,7 +52,12 @@ export function EventView({ ev }: { ev: EventItem }) {
   const live = useLive();
   const seatMap = useSeatMap(ev.seatMap);
   const seated = !!ev.seatMap && !s.blindBox;
-  const needsSeat = seated && live && s.winner && (!s.claimed ? true : !s.mySeat && !s.returned && !s.transferred);
+  const seatMode = s.seatRules?.mode ?? 0;
+  const seatClosed = !!s.seatRules?.seatDeadline && Date.now() / 1000 > s.seatRules.seatDeadline;
+  // First come: pick before paying. Batches / auto: pay first, seat after.
+  const needsSeat = seated && live && (s.winner || s.claimed) && !seatClosed
+    && (!s.claimed ? seatMode === 0 : !s.mySeat && !s.returned && !s.transferred);
+  const batchWait = seatMode === 1 && s.seatStartAt != null && Date.now() < s.seatStartAt;
   const reduce = useReducedMotion();
   const tabsRef = useRef<HTMLDivElement>(null);
   useEffect(() => { if (/#(tickets|verify)$/.test(location.hash)) setTab(location.hash.slice(1) as Tab); }, []);
@@ -60,6 +66,7 @@ export function EventView({ ev }: { ev: EventItem }) {
     : s.claimed && !s.returned && !s.transferred ? { label: '查看我的票券', onClick: () => toTickets(), disabled: false }
     : s.winner && !s.claimed ? { label: '中籤了，前往付款', onClick: () => toTickets(), disabled: false }
     : s.registered && !s.drawn ? { label: '已登記，等待抽籤', onClick: () => toTickets(), disabled: false }
+    : clr?.opened && clr.sold < clr.count && (now ?? 0) < clr.deadline ? { label: `撿漏盲盒 ${clr.price} MEC`, onClick: () => toTickets(), disabled: false }
     : info.drawn ? { label: '登記已截止', onClick: () => toBuy(), disabled: true }
     : null;
   const toBuy = () => { setTab('buy'); requestAnimationFrame(() => document.getElementById('ev-register')?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })); };
@@ -67,9 +74,14 @@ export function EventView({ ev }: { ev: EventItem }) {
 
   const ticketState: NftState = s.returned || s.transferred ? 'void' : s.checkedIn ? 'collectible' : s.blindBox && !s.mySeat ? 'blind' : 'pass';
   const bundle = bundleById(s.bundle);
-  const facePrice = s.blindBox ? info.blindPrice : info.price;
+  const facePrice = s.blindBox ? (clr?.price ?? info.blindPrice) : info.price;
   const total = bundleTotalMec(s.bundle, facePrice);
   const owns = s.claimed && !s.returned && !s.transferred;
+  const rules = s.seatRules;
+  const seatNote = !ev.seatMap ? '本場不劃位，依入場順序。'
+    : rules?.mode === 1 ? `依抽籤順位分批選位：每批 ${rules.batchSize} 人、每批 ${Math.round(rules.batchSeconds / 60)} 分鐘，輪到後隨時可選。`
+    : rules?.mode === 2 ? '只選票區，座位由系統依抽籤順位分配該區最好的位子。'
+    : '中籤付款後在座位圖上自己選位，先選先得。';
   const claimLeft = s.claimDeadlineMs && now ? s.claimDeadlineMs - now * 1000 : null;
 
   const stepper = (
@@ -109,8 +121,10 @@ export function EventView({ ev }: { ev: EventItem }) {
         <Section id="ev-tiers" title="票種">
           <div className="grid gap-4 sm:grid-cols-2">
             {[
-              { name: '一般票', price: info.price, qty: `共 ${info.general} 張`, note: ev.seatMap ? '中籤後在座位圖上自己選位。' : '本場不劃位，依入場順序。', img: '/images/edition-general-v1.webp' },
-              { name: '盲盒票', price: info.blindPrice, qty: `共 ${info.blind} 張，座位開演前揭曉`, note: ev.seatMap ? '不用選位，開演前由系統隨機配位。' : '較便宜，票面開演前揭曉。', img: '/images/edition-blind-v1.webp', blind: true },
+              { name: '一般票', price: info.price, qty: `共 ${info.general} 張，中籤者每人一張`, note: seatNote, img: '/images/edition-general-v1.webp' },
+              { name: '盲盒票（清倉）', price: clr?.opened ? clr.price : '—',
+                qty: clr?.opened ? `清倉 ${clr.count} 張，剩 ${Math.max(0, clr.count - clr.sold)} 張` : '一般票結束後，主辦方視剩餘座位決定是否開放',
+                note: ev.seatMap ? '價格較低，不能選位；選位結束後由系統從剩餘座位隨機分配。' : '價格較低，撿剩下的名額。', img: '/images/edition-blind-v1.webp', blind: true },
             ].map((t) => (
               <article key={t.name} className="card overflow-hidden">
                 <div className="h-[8.5rem] bg-sunk bg-cover bg-center" style={{ backgroundImage: `url('${t.img}')` }} />
@@ -253,7 +267,22 @@ export function EventView({ ev }: { ev: EventItem }) {
     </div>
   );
 
-  const ticketsPage = !s.meId ? empty('登入查看你的票券', '用 ME ID 登入後，這場的登記、抽籤結果與票券都會在這裡。', <button type="button" className="btn" onClick={flow.login}>以 ME ID 登入</button>)
+  const clearanceOpen = !!clr?.opened && clr.sold < clr.count && (now ?? 0) < clr.deadline && !info.cancelled;
+  const clearanceCard = clearanceOpen && !owns ? (
+    <section className="card mb-6 border-l-4 border-l-pink p-6">
+      <p className="text-[.8rem] font-bold text-pink">撿漏盲盒</p>
+      <h3 className="mt-1 text-[1.25rem]">還有 {clr!.count - clr!.sold} 張，{clr!.price} MEC</h3>
+      <p className="mt-1 text-[.9rem] text-muted">一般票已結束，主辦方把剩下的座位用較低價格開放。不能選位，選位結束後系統從剩餘座位隨機分配。
+        {clr!.openToAll ? '所有完成實名的人都能買，' : '限本場登記過的人購買，'}每人限一張，買了不能退（活動取消會全額退款）。
+        截止 {new Date(clr!.deadline * 1000).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}。</p>
+      {s.meId
+        ? <button type="button" className="btn mt-4" disabled={s.blindBusy} onClick={flow.blindBuy}>{s.blindBusy ? '購買中…' : `買一張盲盒（${clr!.price} MEC）`}</button>
+        : <button type="button" className="btn mt-4" onClick={flow.login}>以 ME ID 登入購買</button>}
+      <Result msg={s.msg.blind} />
+    </section>
+  ) : null;
+
+  const ticketsPage0 = !s.meId ? empty('登入查看你的票券', '用 ME ID 登入後，這場的登記、抽籤結果與票券都會在這裡。', <button type="button" className="btn" onClick={flow.login}>以 ME ID 登入</button>)
     : !s.registered && !s.claimed ? (
       <>
         {empty('你還沒有這場的票', '登記抽籤後，中籤就能在這裡付款並取得票券。', <button type="button" className="btn" onClick={toBuy}>前往登記</button>)}
@@ -327,16 +356,36 @@ export function EventView({ ev }: { ev: EventItem }) {
 
       {s.claimed && needsSeat && (
         <section className="card border-l-4 border-l-pink p-6">
-          <h3 className="text-[1.15rem]">選擇你的座位</h3>
-          <p className="mt-1 mb-4 text-[.9rem] text-muted">票已經在你名下，挑好座位後按「確認這個座位」。有加價的票區會另外收差額。</p>
-          {seatMap.zones ? (
+          <h3 className="text-[1.15rem]">{seatMode === 2 ? '選擇票區' : '選擇你的座位'}</h3>
+          {seatMode === 2 ? (
+            s.myZone != null ? (
+              <p className="mt-1 text-[.92rem]">已選 <strong>{seatMap.zones?.[s.myZone]?.name ?? `第 ${s.myZone + 1} 區`}</strong>。座位會在選位截止後，依抽籤順位分配該區最前排、最中間的空位。</p>
+            ) : (
+              <>
+                <p className="mt-1 mb-4 text-[.9rem] text-muted">這場由系統配位：你只要選票區，座位會依抽籤順位分配（順位越前，位子越好）。有加價的票區另收差額。</p>
+                <div className="flex flex-wrap gap-2">
+                  {(seatMap.zones ?? []).map((z) => (
+                    <button key={z.index} type="button" className="btn btn-ghost" disabled={s.seatBusy} onClick={() => flow.pickZone(z.index)}>
+                      {z.name}{z.surcharge > 0n ? `（+${z.surchargeMec} MEC）` : ''}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )
+          ) : batchWait ? (
+            <p className="mt-1 text-[.92rem]">這場依抽籤順位分批選位。你的順位是第 <strong>{s.rank || '—'}</strong> 位，
+              <strong>{new Date(s.seatStartAt!).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</strong> 開始可以選，輪到後不會過期。</p>
+          ) : (
+            <p className="mt-1 mb-4 text-[.9rem] text-muted">票已經在你名下，挑好座位後按「確認這個座位」。有加價的票區會另外收差額。</p>
+          )}
+          {seatMode !== 2 && !batchWait && (seatMap.zones ? (
             <>
               <SeatPicker zones={seatMap.zones} seatMap={ev.seatMap!} basePriceMec={addMec(info.price, bundle.addonMec)}
                 value={s.seat} onChange={flow.setSeat} disabled={s.seatBusy} />
               <button type="button" className="btn mt-4" onClick={flow.pickSeat} disabled={!s.seat || s.seatBusy}>{s.seatBusy ? '選位中…' : '確認這個座位'}</button>
-              <Result msg={s.msg.claim} />
             </>
-          ) : <p className="text-[.9rem] text-muted">{seatMap.error ? `座位圖讀取失敗：${seatMap.error}` : '座位圖讀取中…'}</p>}
+          ) : <p className="text-[.9rem] text-muted">{seatMap.error ? `座位圖讀取失敗：${seatMap.error}` : '座位圖讀取中…'}</p>)}
+          <Result msg={s.msg.claim} />
         </section>
       )}
 
@@ -434,7 +483,7 @@ export function EventView({ ev }: { ev: EventItem }) {
             </div>
             <AnimatePresence mode="wait" initial={false}>
               <motion.div key={tab} initial={reduce ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.2 }}>
-                {tab === 'buy' ? buyPage : tab === 'tickets' ? ticketsPage : <DrawResult info={info} s={s} onBuy={toBuy} onLogin={flow.login} />}
+                {tab === 'buy' ? buyPage : tab === 'tickets' ? <>{clearanceCard}{ticketsPage0}</> : <DrawResult info={info} s={s} onBuy={toBuy} onLogin={flow.login} />}
               </motion.div>
             </AnimatePresence>
           </>

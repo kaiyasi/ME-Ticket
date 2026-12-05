@@ -75,7 +75,7 @@ describe("ME Ticket — relayed fans (ERC-2771 via MeRelay)", function () {
     await (await ticket.claimTicket(meId("ORG"), { value: await ticket.priceFor(meId("ORG")) })).wait();
     const tokenId = await ticket.mintedTokenIds(0);
     expect(await rejects(
-      ticket.transferFrom(organizer.address, other.address, tokenId), /tickets move only via transferTicket/
+      ticket.transferFrom(organizer.address, other.address, tokenId), /rule transfers only/
     )).to.equal(true);
   });
 });

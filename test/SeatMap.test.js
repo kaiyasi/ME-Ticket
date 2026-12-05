@@ -97,21 +97,6 @@ describe("SeatMap — pick your seat after winning", function () {
     expect((await seats.occupancy(0))[6]).to.equal(false);
   });
 
-  it("blind-box tickets cannot pick; organizer assigns them random free seats", async function () {
-    const { ticket, seats, signers } = await setup(20);
-    await (await seats.setSeatMap(["A"], [0n], [5], [5])).wait();
-    const all = await claimAll(ticket, signers, 15);
-    const blind = all.filter((t) => t.blind);
-    expect(blind.length).to.be.greaterThan(0);
-    expect(await rejects(seats.connect(blind[0].signer).pickSeat(blind[0].tokenId, 0, 0, 0), /blind box seats are assigned/)).to.equal(true);
-    const g = all.find((t) => !t.blind);
-    await (await seats.connect(g.signer).pickSeat(g.tokenId, 0, 0, 0)).wait();
-    await (await seats.assignBlindSeats(blind.map((t) => t.tokenId))).wait();
-    for (const t of blind) expect((await seats.seatOf(t.tokenId)).has).to.equal(true);
-    const taken = (await seats.occupancy(0)).filter(Boolean).length;
-    expect(taken).to.equal(1 + blind.length);
-  });
-
   it("a relayed fan can pick a seat through MeRelay", async function () {
     const { ticket, seats, relay, relayer, signers } = await setup();
     await (await seats.setSeatMap(["A"], [E("0.1")], [2], [2])).wait();

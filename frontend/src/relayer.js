@@ -22,6 +22,7 @@ const ERRORS = {
   unknown_event: '不是 ME Ticket 的活動。',
   unknown_member: '有團員還沒驗證 ME ID。',
   upstream: 'ME Network 服務暫時連不上，請稍後再試。',
+  sale_closed: '盲盒清倉目前沒有開放。',
   session_expired: '登入已過期，請重新登入。',
   csrf_header: '請求來源不明，請重新整理後再試。',
   cross_origin: '請求來源不明，請重新整理後再試。',
@@ -121,6 +122,8 @@ export function createRelayerClient({ signer, signArbitrary, baseUrl = CONFIG.te
     registerGroup: async (members, bundle = 0) => call('registerGroup', { members, bundle }),
     claim: async (paymentTx, seat) => call('claim', { ...(paymentTx ? { paymentTx } : {}), ...(seat ? { seat } : {}) }),
     pickSeat: async (tokenId, seat) => call('seat', { tokenId: String(tokenId), seat }),
+    pickZone: async (tokenId, seat) => call('zone', { tokenId: String(tokenId), seat }),
+    blindBuy: async (blindSale) => call('blindBuy', { blindSale }),
     transfer: async (tokenId, paymentTx) => call('transfer', { tokenId: String(tokenId), paymentTx }),
     returnTicket: async (tokenId) => call('return', { tokenId: String(tokenId) }),
   };
