@@ -19,6 +19,7 @@ function open(dir) {
   db.exec("CREATE TABLE IF NOT EXISTS used (kind TEXT NOT NULL, k TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (kind, k))");
   db.exec("CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, signer TEXT NOT NULL, wallet TEXT NOT NULL, did TEXT NOT NULL, me_id TEXT NOT NULL, kyc TEXT, expires INTEGER NOT NULL)");
   db.exec("CREATE TABLE IF NOT EXISTS organizer_profiles (address TEXT PRIMARY KEY, json TEXT NOT NULL, updated INTEGER NOT NULL)");
+  db.exec("CREATE TABLE IF NOT EXISTS fan_profiles (me_id TEXT PRIMARY KEY, json TEXT NOT NULL, updated INTEGER NOT NULL)");
   db.exec("CREATE TABLE IF NOT EXISTS passkeys (id TEXT PRIMARY KEY, public_key TEXT NOT NULL, counter INTEGER NOT NULL, transports TEXT, signer TEXT NOT NULL, wallet TEXT NOT NULL, did TEXT NOT NULL, me_id TEXT NOT NULL, kyc TEXT, created INTEGER NOT NULL, last_used INTEGER)");
   db.exec("CREATE TABLE IF NOT EXISTS passkey_challenges (challenge TEXT PRIMARY KEY, kind TEXT NOT NULL, me_id TEXT, expires INTEGER NOT NULL)");
   if (file !== ":memory:") dbs.set(file, db);
@@ -121,5 +122,23 @@ export class PasskeyStore {
     const r = this.takeChallenge.get(challenge, kind);
     if (!r || r.expires < Date.now()) return null;
     return { meId: r.me_id };
+  }
+}
+
+/** A fan's own profile (display name, avatar, …), keyed by the verified ME ID. */
+export class FanProfileStore {
+  constructor(dir) {
+    const db = open(dir);
+    this.getStmt = db.prepare("SELECT json, updated FROM fan_profiles WHERE me_id = ?");
+    this.putStmt = db.prepare("INSERT INTO fan_profiles (me_id, json, updated) VALUES (?, ?, ?) ON CONFLICT(me_id) DO UPDATE SET json = excluded.json, updated = excluded.updated");
+  }
+  get(meId) {
+    const row = this.getStmt.get(meId.toLowerCase());
+    return row ? { ...JSON.parse(row.json), updated: row.updated } : null;
+  }
+  set(meId, profile) {
+    const now = Date.now();
+    this.putStmt.run(meId.toLowerCase(), JSON.stringify(profile), now);
+    return { ...profile, updated: now };
   }
 }

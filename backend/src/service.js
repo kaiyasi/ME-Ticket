@@ -2,7 +2,8 @@
 import { ethers } from "ethers";
 import { resolveIdentity, AuthError } from "./identity.js";
 import { planCall, sendRelayed, contracts, checkSeat, checkBlindSale, SEAT_ABI, BLIND_ABI, skipsPayment } from "./relay.js";
-import { PersistentSet, SessionStore, ProfileStore, PasskeyStore } from "./store.js";
+import { PersistentSet, SessionStore, ProfileStore, PasskeyStore, FanProfileStore } from "./store.js";
+import { cleanFanProfile } from "./fan-profile.js";
 import { createPasskeys } from "./passkeys.js";
 import { depositAddress, depositWallet } from "./deposits.js";
 
@@ -15,6 +16,7 @@ export function createService(config, { signer, fetchMeIdImpl, fetchImpl, now } 
   const knownMeIds = new PersistentSet(config.dataDir, "verified-me-ids");
   const sessions = new SessionStore(config.dataDir);
   const profiles = new ProfileStore(config.dataDir);
+  const fanProfiles = new FanProfileStore(config.dataDir);
   const passkeys = createPasskeys({ config, store: new PasskeyStore(config.dataDir), sessions, fetchMeIdImpl });
   const registry = new ethers.Contract(config.registryAddress, REGISTRY_ABI, signer);
   const provider = signer.provider;
@@ -166,5 +168,8 @@ export function createService(config, { signer, fetchMeIdImpl, fetchImpl, now } 
     return profiles.get(address);
   }
 
-  return { whoami, login, sessionOf, logout, depositInfo, checkDeposit, handle, saveProfile, getProfile, readOwnProfile, passkeys };
+  const myProfile = (session) => fanProfiles.get(session.meId);
+  const saveMyProfile = (body, session) => fanProfiles.set(session.meId, cleanFanProfile(body));
+
+  return { whoami, login, sessionOf, logout, depositInfo, checkDeposit, handle, saveProfile, getProfile, readOwnProfile, passkeys, myProfile, saveMyProfile };
 }
