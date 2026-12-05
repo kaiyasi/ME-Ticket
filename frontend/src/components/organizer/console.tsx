@@ -402,7 +402,7 @@ export function OrganizerConsole() {
 
       {view === 'event' && (
       <div className="mx-auto w-[min(var(--container-page),100%-2.5rem)]">
-        <dl aria-label="活動數據" className="tfield mt-8 grid grid-cols-2 border-y-2 border-ink sm:grid-cols-3 lg:grid-cols-5">
+        <dl aria-label="活動數據" className="tfield card mt-8 grid grid-cols-2 overflow-hidden sm:grid-cols-3 lg:grid-cols-5">
           {[
             ['登記人數', d ? d.regs.toLocaleString() : '—', '一個 ME ID 一筆', 'text-blue-text'],
             ['已領票', d ? d.minted : '—', d ? `總票數 ${d.total}` : '總票數 —', 'text-pink-text'],
@@ -438,13 +438,13 @@ export function OrganizerConsole() {
 
           <div className="grid min-w-0 gap-12">
             <section id="ph-draw" aria-labelledby="ph-draw-h" className="scroll-mt-[calc(var(--head)+1rem)]">
-              <h2 id="ph-draw-h" className="mb-4 flex flex-wrap items-baseline gap-x-3 border-b-2 border-ink pb-2 text-[1.4rem]">開獎 <small className="text-[.88rem] font-normal text-muted">登記截止後由主辦方執行，只能一次</small></h2>
+              <h2 id="ph-draw-h" className="mb-4 flex flex-wrap items-baseline gap-x-3 pb-1 text-[1.3rem]">開獎 <small className="text-[.88rem] font-normal text-muted">登記截止後由主辦方執行，只能一次</small></h2>
               <dl className="tfield mb-5 grid gap-3 sm:grid-cols-3">
                 <div><dt>登記截止</dt><dd>{d ? when(d.deadline) : '—'}</dd></div>
                 <div><dt>公開種子（雜湊）</dt><dd><code>{d ? `${d.seed.slice(0, 14)}…` : '—'}</code></dd></div>
                 <div><dt>抽籤亂數</dt><dd><code>{d ? (d.drawn ? `${d.randomness.slice(0, 14)}…` : '尚未開獎') : '—'}</code></dd></div>
               </dl>
-              <div className="ticket p-6">
+              <div className="card p-6">
                 <Op title="執行開獎" res={res.draw ?? null} action={<button type="button" className="btn" disabled={!role.owner || !d || d.drawn || d.cancelled}
                   onClick={() => send('draw', '開獎', async () => { const est = await t().drawWinners.estimateGas(); return t().drawWinners({ gasLimit: (est * 3n) / 2n }); })}>開獎</button>}>
                   依共用權重做單次加權抽籤，結果寫上鏈，任何人都能用公開種子與開獎區塊重算。
@@ -453,8 +453,8 @@ export function OrganizerConsole() {
             </section>
 
             <section id="ph-sale" aria-labelledby="ph-sale-h" className="scroll-mt-[calc(var(--head)+1rem)]">
-              <h2 id="ph-sale-h" className="mb-4 flex flex-wrap items-baseline gap-x-3 border-b-2 border-ink pb-2 text-[1.4rem]">售票 <small className="text-[.88rem] font-normal text-muted">抽中者 24 小時內領票，逾期遞補候補</small></h2>
-              <div className="ticket p-6">
+              <h2 id="ph-sale-h" className="mb-4 flex flex-wrap items-baseline gap-x-3 pb-1 text-[1.3rem]">售票 <small className="text-[.88rem] font-normal text-muted">抽中者 24 小時內領票，逾期遞補候補</small></h2>
+              <div className="card p-6">
                 <Op title="揭曉盲盒座位" res={res.reveal ?? null} action={<button type="button" className="btn btn-ghost" disabled={!role.owner || !d || d.revealed || !d.drawn || d.cancelled}
                   onClick={() => send('reveal', '揭曉盲盒', () => t().revealBlindBox())}>揭曉盲盒</button>}>
                   一般票售完後才能揭曉，盲盒票會換成正式票面。
@@ -468,9 +468,9 @@ export function OrganizerConsole() {
             </section>
 
             <section id="ph-door" aria-labelledby="ph-door-h" className="scroll-mt-[calc(var(--head)+1rem)]">
-              <h2 id="ph-door-h" className="mb-4 flex flex-wrap items-baseline gap-x-3 border-b-2 border-ink pb-2 text-[1.4rem]">入場 <small className="text-[.88rem] font-normal text-muted">驗票人員核對 ME Pass 與票上的 ME ID</small></h2>
+              <h2 id="ph-door-h" className="mb-4 flex flex-wrap items-baseline gap-x-3 pb-1 text-[1.3rem]">入場 <small className="text-[.88rem] font-normal text-muted">驗票人員核對 ME Pass 與票上的 ME ID</small></h2>
               <div className="grid gap-4 md:grid-cols-2">
-                <div className="ticket p-6">
+                <div className="card p-6">
                   <h3 className="text-[1.05rem]">驗票</h3>
                   <p className="mt-1 text-[.9rem] text-muted">持票人出示 ME Pass，輸入票券編號與對方的 ME ID。通過後票券變成收藏版，持票人下一場權重 +1%。</p>
                   <div className="mt-4 grid gap-3 sm:grid-cols-[8rem_1fr]">
@@ -484,7 +484,7 @@ export function OrganizerConsole() {
                   }}>確認入場</button>
                   {res.checkin && <p className={`result mt-3 ${res.checkin.tone === 'ok' ? 'result-ok' : res.checkin.tone === 'bad' ? 'result-bad' : ''}`} aria-live="polite">{res.checkin.text}</p>}
                 </div>
-                <div className="ticket p-6">
+                <div className="card p-6">
                   <h3 className="text-[1.05rem]">驗票人員</h3>
                   <p className="mt-1 text-[.9rem] text-muted">指派或取消驗票人員的 EVM 地址。只有這場活動的主辦方可以設定。</p>
                   <label className="field mt-4">驗票人員地址<input className="input font-mono text-[.88rem]" placeholder="0x…" value={f.staff} onChange={(e) => setF({ ...f, staff: e.target.value })} spellCheck={false} /></label>
@@ -499,8 +499,8 @@ export function OrganizerConsole() {
             </section>
 
             <section id="ph-close" aria-labelledby="ph-close-h" className="scroll-mt-[calc(var(--head)+1rem)]">
-              <h2 id="ph-close-h" className="mb-4 flex flex-wrap items-baseline gap-x-3 border-b-2 border-ink pb-2 text-[1.4rem]">結算 <small className="text-[.88rem] font-normal text-muted">活動結束後</small></h2>
-              <div className="ticket p-6">
+              <h2 id="ph-close-h" className="mb-4 flex flex-wrap items-baseline gap-x-3 pb-1 text-[1.3rem]">結算 <small className="text-[.88rem] font-normal text-muted">活動結束後</small></h2>
+              <div className="card p-6">
                 <Op title="結算缺席" res={res.settle ?? null} action={<button type="button" className="btn btn-ghost" disabled={!role.owner} onClick={() => send('settle', '結算缺席', () => t().settleNoShows())}>結算缺席</button>}>
                   領了票卻沒入場的人，下一場權重 −5%。
                 </Op>
@@ -515,7 +515,7 @@ export function OrganizerConsole() {
             </section>
 
             <section id="ph-log" aria-labelledby="ph-log-h" className="scroll-mt-[calc(var(--head)+1rem)]">
-              <h2 id="ph-log-h" className="mb-4 border-b-2 border-ink pb-2 text-[1.4rem]">操作紀錄</h2>
+              <h2 id="ph-log-h" className="mb-4 pb-1 text-[1.3rem]">操作紀錄</h2>
               <ol ref={logBox} className="max-h-64 overflow-auto rounded-[12px] bg-[var(--footer)] p-4 font-mono text-[.84rem] leading-relaxed text-[var(--footer-ink)]">
                 {log.length === 0 && <li className="opacity-60">尚無操作。</li>}
                 <AnimatePresence initial={false}>

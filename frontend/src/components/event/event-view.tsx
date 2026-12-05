@@ -234,7 +234,7 @@ export function EventView({ ev }: { ev: EventItem }) {
                 ? <NftTicket print state={ticketState} title={ev.title} image={ev.image} date={dateLabel(ev.date)} venue={`${ev.city} ${ev.venue}`}
                     holder={s.meId} tokenId={s.tokenId} total={info.total} kind={s.blindBox ? '盲盒票' : '一般票'} bundle={bundle.name}
                     checkedInAt={s.checkedInAt} voidText={s.returned ? 'RETURNED' : 'TRANSFERRED'} />
-                : <div className="grid h-[19rem] w-full max-w-[20rem] place-items-center rounded-[var(--radius-ticket)] border-2 border-dashed border-rule p-6 text-center text-[.9rem] text-muted">領票後，票券會從這裡印出來。</div>}
+                : <div className="grid h-[19rem] w-full max-w-[20rem] place-items-center rounded-[var(--radius-ticket)] border border-dashed border-rule p-6 text-center text-[.9rem] text-muted">領票後，票券會從這裡印出來。</div>}
             </div>
             <div>
               <p>{s.winner ? `已抽中，請在 24 小時內領票。` : '抽中後，這裡會出現領票按鈕。'}</p>
@@ -247,7 +247,7 @@ export function EventView({ ev }: { ev: EventItem }) {
               {live ? (
                 s.winner && !s.claimed ? (
                   s.deposit ? (
-                    <div className="mt-4 rounded-[var(--radius-ctl)] border-2 border-dashed border-rule p-4">
+                    <div className="mt-4 rounded-[var(--radius-ctl)] border border-dashed border-rule p-4">
                       <p className="text-[.8rem] font-bold text-muted">付款地址（ME 測試網）</p>
                       <div className="mt-1 flex items-start gap-2">
                         <code className="flex-1 break-all font-mono text-[.85rem]">{s.deposit.address}</code>
@@ -322,7 +322,7 @@ export function EventView({ ev }: { ev: EventItem }) {
         <div className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] justify-items-center gap-6">
           {s.claimed ? <NftTicket state={ticketState} title={ev.title} image={ev.image} date={dateLabel(ev.date)} venue={`${ev.city} ${ev.venue}`} holder={s.meId}
             tokenId={s.tokenId} total={info.total} kind={s.blindBox ? '盲盒票' : '一般票'} bundle={bundle.name} checkedInAt={s.checkedInAt} voidText={s.returned ? 'RETURNED' : 'TRANSFERRED'} />
-            : <div className="grid h-[16rem] w-full max-w-[20rem] place-items-center rounded-[var(--radius-ticket)] border-2 border-dashed border-rule p-6 text-center text-[.9rem] text-muted">領票並入場後，收藏版票券會出現在這裡。</div>}
+            : <div className="grid h-[16rem] w-full max-w-[20rem] place-items-center rounded-[var(--radius-ticket)] border border-dashed border-rule p-6 text-center text-[.9rem] text-muted">領票並入場後，收藏版票券會出現在這裡。</div>}
         </div>
       </section>
     </div>
