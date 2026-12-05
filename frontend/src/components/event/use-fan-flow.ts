@@ -17,9 +17,10 @@ import { errText, isLiveHost, localProvider, testnetProvider } from '@/lib/live'
 import { askConfirm, askSecret, askText, PASSKEY } from '@/components/ui/secret-dialog';
 import { offerPasskey, passkeyLogin, passkeySupported } from '@/lib/passkey';
 import type { EventItem } from '@/lib/types';
-import { seatOfToken, type Seat } from '@/lib/seats';
+import { seatLabel, seatOfToken, type Seat } from '@/lib/seats';
+import { addMec } from '@/lib/money';
 
-export type Msg = { text: string; tone?: 'ok' | 'bad' } | null;
+export type Msg = { text: string; tone?: 'ok' | 'bad'; tx?: string } | null;
 export type FlowState = {
   meId: string | null; meIdHash: string | null; connected: boolean;
   registered: boolean; groupSize: number; bundle: number; claimPriceMec: string | null;
@@ -45,9 +46,11 @@ const initial: FlowState = {
 const hashMeId = (id: string) => ethers.keccak256(ethers.toUtf8Bytes(id));
 export const shortHash = (h?: string | null) => (h ? `${h.slice(0, 10)}…${h.slice(-6)}` : '—');
 export const bundleById = (id: number) => CONFIG.bundles.find((b) => b.id === id) ?? CONFIG.bundles[0];
-export function bundleTotalMec(bundleId: number, blindBox: boolean) {
-  const base = blindBox ? Number(CONFIG.blindBoxPriceMec) : Number(CONFIG.ticketPriceMec);
-  return (base + Number(bundleById(bundleId).addonMec)).toFixed(1).replace(/\.0$/, '');
+export function bundleTotalMec(bundleId: number, base: string) {
+  return addMec(base, bundleById(bundleId).addonMec);
+}
+function legacyBundleTotal(bundleId: number, blindBox: boolean) {
+  return addMec(blindBox ? CONFIG.blindBoxPriceMec : CONFIG.ticketPriceMec, bundleById(bundleId).addonMec);
 }
 
 type Chain = {
@@ -69,8 +72,8 @@ export function useFanFlow(ev: EventItem) {
     ref.current = next;
     setState(next);
   }, []);
-  const say = useCallback((key: keyof FlowState['msg'], text: string, tone?: 'ok' | 'bad') => {
-    patch((s) => ({ msg: { ...s.msg, [key]: { text, tone } } }));
+  const say = useCallback((key: keyof FlowState['msg'], text: string, tone?: 'ok' | 'bad', tx?: string) => {
+    patch((s) => ({ msg: { ...s.msg, [key]: { text, tone, tx } } }));
   }, [patch]);
 
   // ---- connect: testnet (live) or local Hardhat (best effort) ----
@@ -238,16 +241,16 @@ export function useFanFlow(ev: EventItem) {
           ? await c.registerGroup([s.meIdHash!, ...others.map((d) => ethers.keccak256(ethers.toUtf8Bytes(`me-did:${d}`)))], bundle)
           : await c.register(bundle);
         addHistory({ event: ev.slug, action: '報名抽籤', tx: r.txHash });
-        say('register', `登記成功（ME 測試網）：交易 ${r.txHash}，區塊 ${r.block}。套票：${name}。`, 'ok');
+        say('register', `登記完成（${name}）。開獎後結果會顯示在這裡，抽中會請你在 24 小時內選位付款。`, 'ok', r.txHash);
       } else if (chain.current.contract) {
         const c = chain.current.contract;
         const tx = bundle > 0
           ? (ids.length === 1 ? await c.registerWithBundle(s.meIdHash, bundle) : await c.registerGroupWithBundle(ids.map(hashMeId), bundle))
           : (ids.length === 1 ? await c.register(s.meIdHash) : await c.registerGroup(ids.map(hashMeId)));
         await tx.wait();
-        say('register', `登記成功（已上本機鏈）：${ids.join('、')}，共 ${ids.length} 人，同池一起抽。套票：${name}，領票共 ${bundleTotalMec(bundle, false)} MEC。`, 'ok');
+        say('register', `登記成功（已上本機鏈）：${ids.join('、')}，共 ${ids.length} 人，同池一起抽。套票：${name}，領票共 ${legacyBundleTotal(bundle, false)} MEC。`, 'ok');
       } else {
-        say('register', `登記成功（本地模擬）：${ids.join('、')}，共 ${ids.length} 人，同池一起抽。套票：${name}，領票共 ${bundleTotalMec(bundle, false)} MEC。`, 'ok');
+        say('register', `登記成功（本地模擬）：${ids.join('、')}，共 ${ids.length} 人，同池一起抽。套票：${name}，領票共 ${legacyBundleTotal(bundle, false)} MEC。`, 'ok');
       }
       patch({ registered: true });
     } catch (err) {
@@ -290,7 +293,7 @@ export function useFanFlow(ev: EventItem) {
       }
       const s = ref.current;
       say('draw', s.winner
-        ? `開獎完成：你抽中了${s.blindBox ? '（盲盒票，票價較便宜，座位待揭曉）' : ''}！請在 24 小時內一鍵領票。`
+        ? `開獎完成：你抽中了${s.blindBox ? '（盲盒票，票價較便宜，座位待揭曉）' : ''}！請在 24 小時內完成選位與付款。`
         : '開獎完成：這次沒抽中，已自動成為候補，不用重新登記。', s.winner ? 'ok' : undefined);
     } catch (err) {
       patch({ drawing: null });
@@ -359,7 +362,7 @@ export function useFanFlow(ev: EventItem) {
           const mySeat = ev.seatMap && tokenId !== null ? await seatOfToken(ev.seatMap, tokenId).catch(() => null) : null;
           patch({ claimed: true, claimPriceMec: info.priceMec, tokenId, mySeat, seat: null, depositChecking: false });
           if (r.seatError) say('claim', `已領到票券 #${tokenId}，但你選的座位剛被別人選走，座位加價已退回付款地址。請在下方重新選位。`, 'bad');
-          else say('claim', `領票成功（ME 測試網）：票券 #${tokenId}，已付 ${info.priceMec} MEC，交易 ${r.txHash}。`, 'ok');
+          else say('claim', `付款完成！票券 #${tokenId}（${info.priceMec} MEC）已存入「我的票券」。`, 'ok', r.txHash);
         } finally {
           patch({ depositChecking: false });
         }
@@ -372,7 +375,7 @@ export function useFanFlow(ev: EventItem) {
         priceMec = ethers.formatEther(price);
         await (await c.claimTicket(s.meIdHash, { value: price })).wait();
       } else {
-        priceMec = bundleTotalMec(s.bundle, s.blindBox);
+        priceMec = legacyBundleTotal(s.bundle, s.blindBox);
       }
       patch({ claimed: true, claimPriceMec: priceMec, tokenId: s.tokenId ?? 1 });
       const b = bundleById(s.bundle);
@@ -399,7 +402,7 @@ export function useFanFlow(ev: EventItem) {
         const r = await chain.current.client!.transfer(tokenId, paymentTx.trim());
         addHistory({ event: ev.slug, action: '承接轉讓', tx: r.txHash });
         patch({ claimed: true, tokenId: Number(tokenId), buyMode: false });
-        say('transfer', `已買下票券 #${tokenId}（票面價 ${priceMec} MEC，5% 給主辦方），交易 ${r.txHash}。轉讓限一次，24 小時內不能退票。`, 'ok');
+        say('transfer', `購買成功，票券 #${tokenId}（票面價 ${priceMec} MEC）已轉到你的名下。24 小時內不能退票。`, 'ok', r.txHash);
       } catch (err) { say('transfer', `購買失敗：${errText(err)}`, 'bad'); }
       return;
     }
@@ -418,7 +421,7 @@ export function useFanFlow(ev: EventItem) {
         const r = await chain.current.client!.returnTicket(s.tokenId!);
         addHistory({ event: ev.slug, action: '退票', tx: r.txHash });
         patch({ returned: true });
-        say('transfer', `已退票：MEC 退回你的地址，候補第一名已遞補。交易 ${r.txHash}。`, 'ok');
+        say('transfer', '退票完成，票款已退回你的帳戶。', 'ok', r.txHash);
       } catch (err) { say('transfer', `退票失敗：${errText(err)}`, 'bad'); }
       return;
     }
@@ -452,8 +455,9 @@ export function useFanFlow(ev: EventItem) {
       if (!info.paid) { say('claim', `座位加價 ${info.priceMec} MEC 尚未收到（付款地址 ${info.address}）。`); return; }
       const r = await client.pickSeat(s.tokenId, s.seat);
       addHistory({ event: ev.slug, action: '選位', tx: r.txHash });
-      patch({ mySeat: await seatOfToken(ev.seatMap, s.tokenId), seat: null });
-      say('claim', `選位完成，交易 ${r.txHash}。`, 'ok');
+      const mine = await seatOfToken(ev.seatMap, s.tokenId);
+      patch({ mySeat: mine, seat: null });
+      say('claim', mine ? `選位完成：${seatLabel(null, mine)}。` : '選位完成。', 'ok', r.txHash);
     } catch (err) { say('claim', `選位失敗：${errText(err)}`, 'bad'); }
     finally { patch({ seatBusy: false }); }
   }, [ev, patch, say]);
