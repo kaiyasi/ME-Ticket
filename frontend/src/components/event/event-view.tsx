@@ -20,6 +20,7 @@ import { PayBox } from './pay-box';
 import { seatLabel, useSeatMap } from '@/lib/seats';
 import { addMec } from '@/lib/money';
 import { saleState, useEventInfo, useNow } from './use-event-info';
+import { SaleTimeline } from './sale-timeline';
 import { bundleById, bundleTotalMec, flowSteps, useFanFlow } from './use-fan-flow';
 
 type Tab = 'buy' | 'tickets' | 'verify';
@@ -117,6 +118,8 @@ export function EventView({ ev }: { ev: EventItem }) {
             </dd></div>
           </dl>
         </Section>
+
+        {info.loaded && !info.demo && <Section id="ev-timeline" title="售票時程"><SaleTimeline info={info} eventDate={ev.date} now={now} /></Section>}
 
         <Section id="ev-tiers" title="票種">
           <div className="grid gap-4 sm:grid-cols-2">
