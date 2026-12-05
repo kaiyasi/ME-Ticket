@@ -18,6 +18,7 @@ import { createService } from "./service.js";
 import { AuthError } from "./identity.js";
 import { identifyAtDoor } from "./door.js";
 import { issueEntryCode } from "./entry-code.js";
+import { createNotifier, healthWatch } from "./notify.js";
 import { createOrgs } from "./orgs.js";
 import { UpstreamError } from "./net.js";
 import { createLimiter, LIMITS, bucketOf, clientIp } from "./ratelimit.js";
@@ -72,6 +73,24 @@ function sameOrigin(req) {
   try { return new URL(o).host === (req.headers["x-forwarded-host"] ?? req.headers.host); } catch { return false; }
 }
 let deepCache = { at: 0, body: {} };
+// Deep check for monitors: no amounts or addresses, only pass/fail flags.
+async function deepHealth() {
+  if (Date.now() - deepCache.at < 30_000) return deepCache.body;
+  const check = async (fn) => { try { return await Promise.race([fn(), new Promise((_, r) => setTimeout(() => r(new Error("timeout")), 8000))]); } catch { return false; } };
+  const [chain, relayerFunded, kyc] = await Promise.all([
+    check(async () => (await provider.getBlockNumber()) > 0),
+    check(async () => (await provider.getBalance(await signer.getAddress())) >= config.relayerFloorWei * 5n),
+    check(async () => (await fetch(`${config.cosmosRest}/cosmos/base/tendermint/v1beta1/node_info`)).ok),
+  ]);
+  deepCache = { at: Date.now(), body: { ok: chain && relayerFunded && kyc, chain, relayerFunded, kyc } };
+  return deepCache.body;
+}
+const notifier = createNotifier();
+if (notifier.channels.length) {
+  const watch = healthWatch(notifier, process.env.NEXT_PUBLIC_BRAND_NAME ?? "ME Ticket");
+  setInterval(() => { deepHealth().then(watch).catch((e) => console.error("watch:", e.message)); }, 5 * 60_000).unref();
+  console.log("notify channels:", notifier.channels.join(", "));
+}
 let queue = Promise.resolve(); // one relayed tx at a time: nonces stay ordered
 
 http.createServer(async (req, res) => {
@@ -79,16 +98,8 @@ http.createServer(async (req, res) => {
   if (req.method === "GET" && req.url === "/health") return send(res, 200, { ok: true, chainId: config.chainId });
   // Deep check for monitors: no amounts or addresses, only pass/fail flags.
   if (req.method === "GET" && req.url === "/health/deep") {
-    if (Date.now() - deepCache.at < 30_000) return send(res, deepCache.body.ok ? 200 : 503, deepCache.body);
-    const check = async (fn) => { try { return await Promise.race([fn(), new Promise((_, r) => setTimeout(() => r(new Error("timeout")), 8000))]); } catch { return false; } };
-    const [chain, relayerFunded, kyc] = await Promise.all([
-      check(async () => (await provider.getBlockNumber()) > 0),
-      check(async () => (await provider.getBalance(await signer.getAddress())) >= config.relayerFloorWei * 5n),
-      check(async () => (await fetch(`${config.cosmosRest}/cosmos/base/tendermint/v1beta1/node_info`)).ok),
-    ]);
-    const ok = chain && relayerFunded && kyc;
-    deepCache = { at: Date.now(), body: { ok, chain, relayerFunded, kyc } };
-    return send(res, ok ? 200 : 503, { ok, chain, relayerFunded, kyc });
+    const body = await deepHealth();
+    return send(res, body.ok ? 200 : 503, body);
   }
   { const b = bucketOf(req.method, req.url); const wait = limiter(`${b}:${clientIp(req)}`, LIMITS[b]);
     if (wait) return send(res, 429, { error: "rate_limited", retryAfter: wait }, { "retry-after": String(wait) }); }
