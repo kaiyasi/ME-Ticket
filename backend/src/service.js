@@ -89,7 +89,7 @@ export function createService(config, { signer, fetchMeIdImpl, fetchImpl, now } 
     const balance = provider ? await provider.getBalance(d.address) : 0n;
     return {
       address: d.address, me1: d.me1, priceWei: price.toString(), priceMec: ethers.formatEther(price),
-      balanceWei: balance.toString(), balanceMec: ethers.formatEther(balance), paid: balance >= price,
+      balanceWei: balance.toString(), balanceMec: ethers.formatEther(balance), paid: balance >= price || Boolean(config.assumePaid), assumed: balance < price && Boolean(config.assumePaid),
     };
   }
 

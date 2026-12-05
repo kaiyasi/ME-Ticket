@@ -103,7 +103,7 @@ export function EventView({ ev }: { ev: EventItem }) {
         <Section id="ev-tiers" title="票種">
           <div className="grid gap-4 sm:grid-cols-2">
             {[
-              { name: '一般票', price: info.price, qty: `共 ${info.general} 張`, note: ev.seatMap ? '抽中後在座位圖上自己選位。' : '本場不劃位，依入場順序。', img: '/images/edition-general-v1.webp' },
+              { name: '一般票', price: info.price, qty: `共 ${info.general} 張`, note: ev.seatMap ? '中籤後在座位圖上自己選位。' : '本場不劃位，依入場順序。', img: '/images/edition-general-v1.webp' },
               { name: '盲盒票', price: info.blindPrice, qty: `共 ${info.blind} 張，座位開演前揭曉`, note: ev.seatMap ? '不用選位，開演前由系統隨機配位。' : '較便宜，票面開演前揭曉。', img: '/images/edition-blind-v1.webp', blind: true },
             ].map((t) => (
               <article key={t.name} className="card overflow-hidden">
@@ -201,7 +201,7 @@ export function EventView({ ev }: { ev: EventItem }) {
               {s.drawn && (
                 <motion.div initial={reduce ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="card flex flex-wrap items-center gap-5 p-5">
                   {s.winner
-                    ? <><Stamp tone="ok" size="lg" slam>抽中</Stamp><p className="flex-1">請在 24 小時內到「我的票券」領票。</p><button type="button" className="btn" onClick={toTickets}>去領票</button></>
+                    ? <><Stamp tone="ok" size="lg" slam>中籤</Stamp><p className="flex-1">請在 24 小時內到「我的票券」領票。</p><button type="button" className="btn" onClick={toTickets}>去領票</button></>
                     : <>
                         <Stamp tone="blue" size="lg" slam>候補 第 {s.waitlistPosition} 位</Stamp>
                         <dl className="tfield grid flex-1 grid-cols-2 gap-3">
@@ -234,9 +234,9 @@ export function EventView({ ev }: { ev: EventItem }) {
     : s.transferred ? { tone: 'muted', title: '票券已轉讓', body: '這張票已轉到對方名下。' }
     : s.checkedIn ? { tone: 'ok', title: '已入場', body: '票券已升級為收藏版，下一場抽籤權重 +1%。' }
     : s.claimed ? { tone: 'ok', title: '票券已就緒', body: '入場時打開 ME Pass 出示個人 QR 碼即可，不用另外出示票券。' }
-    : s.winner ? { tone: 'pink', title: '恭喜抽中！請完成付款', body: claimLeft != null && claimLeft > 0 ? `剩 ${Math.floor(claimLeft / 3600e3)} 小時 ${Math.floor((claimLeft % 3600e3) / 60e3)} 分，逾期由候補遞補。` : claimLeft != null ? '付款期限已過。' : '請在 24 小時內完成。' }
-    : s.drawn ? { tone: 'muted', title: '這次沒有抽中', body: s.waitlistPosition ? `你在候補第 ${s.waitlistPosition} 位，有人退票或逾期就會遞補。` : '謝謝參加，下一場見。' }
-    : { tone: 'muted', title: '已登記，等待抽籤', body: `套票：${bundle.name}。結果公布後結果會出現在這裡。` };
+    : s.winner ? { tone: 'pink', title: '恭喜中籤！請完成付款', body: claimLeft != null && claimLeft > 0 ? `剩 ${Math.floor(claimLeft / 3600e3)} 小時 ${Math.floor((claimLeft % 3600e3) / 60e3)} 分，逾期由候補遞補。` : claimLeft != null ? '付款期限已過。' : '請在 24 小時內完成。' }
+    : s.drawn ? { tone: 'muted', title: '這次未中籤', body: s.waitlistPosition ? `你在候補第 ${s.waitlistPosition} 位，有人退票或逾期就會遞補。` : '謝謝參加，下一場見。' }
+    : { tone: 'muted', title: '已登記，等待抽籤', body: `套票：${bundle.name}。結果公布後會出現在這裡。` };
   const bannerCls = banner.tone === 'ok' ? 'border-l-ok' : banner.tone === 'pink' ? 'border-l-pink' : 'border-l-rule';
   const empty = (title: string, body: string, action: React.ReactNode) => (
     <div className="card grid justify-items-center gap-2 px-6 py-14 text-center">
@@ -250,7 +250,7 @@ export function EventView({ ev }: { ev: EventItem }) {
   const ticketsPage = !s.meId ? empty('登入查看你的票券', '用 ME ID 登入後，這場的登記、抽籤結果與票券都會在這裡。', <button type="button" className="btn" onClick={flow.login}>以 ME ID 登入</button>)
     : !s.registered && !s.claimed ? (
       <>
-        {empty('你還沒有這場的票', '登記抽籤後，抽中就能在這裡付款並取得票券。', <button type="button" className="btn" onClick={toBuy}>前往登記</button>)}
+        {empty('你還沒有這場的票', '登記抽籤後，中籤就能在這裡付款並取得票券。', <button type="button" className="btn" onClick={toBuy}>前往登記</button>)}
         {s.buyMode && <div className="card mt-6 p-6"><section>
           <h3 className="mb-1 text-[1.05rem]">{s.buyMode ? '購買轉讓票' : '轉讓與退票'}</h3>
           <p className="mb-3 text-[.9rem] text-muted">{s.buyMode ? '輸入賣方提供的票券編號，以票面價買下。' : '以票面價轉讓一次，或退票按票面價退款。'}</p>

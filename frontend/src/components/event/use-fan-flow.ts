@@ -241,7 +241,7 @@ export function useFanFlow(ev: EventItem) {
           ? await c.registerGroup([s.meIdHash!, ...others.map((d) => ethers.keccak256(ethers.toUtf8Bytes(`me-did:${d}`)))], bundle)
           : await c.register(bundle);
         addHistory({ event: ev.slug, action: '報名抽籤', tx: r.txHash });
-        say('register', `登記完成（${name}）。結果公布後結果會顯示在這裡，抽中會請你在 24 小時內選位付款。`, 'ok', r.txHash);
+        say('register', `登記完成（${name}）。結果公布後會顯示在這裡，中籤會請你在 24 小時內選位付款。`, 'ok', r.txHash);
       } else if (chain.current.contract) {
         const c = chain.current.contract;
         const tx = bundle > 0
@@ -293,8 +293,8 @@ export function useFanFlow(ev: EventItem) {
       }
       const s = ref.current;
       say('draw', s.winner
-        ? `抽籤完成：你抽中了${s.blindBox ? '（盲盒票，票價較便宜，座位待揭曉）' : ''}！請在 24 小時內完成選位與付款。`
-        : '抽籤完成：這次沒抽中，已自動成為候補，不用重新登記。', s.winner ? 'ok' : undefined);
+        ? `抽籤完成：你中籤了${s.blindBox ? '（盲盒票，票價較便宜，座位待揭曉）' : ''}！請在 24 小時內完成選位與付款。`
+        : '抽籤完成：這次未中籤，已自動成為候補，不用重新登記。', s.winner ? 'ok' : undefined);
     } catch (err) {
       patch({ drawing: null });
       say('draw', `抽籤失敗：${errText(err)}`, 'bad');
@@ -311,7 +311,7 @@ export function useFanFlow(ev: EventItem) {
         if (await chain.current.read!.drawn()) {
           await loadLiveDraw();
           const w = ref.current.winner;
-          say('draw', w ? '抽籤完成：你抽中了！請在 24 小時內領票。' : '抽籤完成：這次沒抽中，已自動成為候補。', w ? 'ok' : undefined);
+          say('draw', w ? '抽籤完成：你中籤了！請在 24 小時內領票。' : '抽籤完成：這次未中籤，已自動成為候補。', w ? 'ok' : undefined);
         } else say('draw', '還沒抽籤。抽籤由主辦方在鏈上執行，結果公布後再按一次查看結果。');
       } catch (err) { say('draw', `讀取鏈上狀態失敗：${errText(err)}`, 'bad'); }
       return;
@@ -474,7 +474,7 @@ export function flowSteps(s: FlowState) {
   const summaries: Record<number, string> = {
     1: s.meId ? `已用 ME ID ${s.meId} 登入。` : '',
     2: s.registered ? `已登記，共 ${s.groupSize} 人，同池一起抽。套票：${bundleById(s.bundle).name}。` : '',
-    3: s.drawn ? (s.winner ? '抽中了，請到「我的票券」領票。' : `沒抽中，候補第 ${s.waitlistPosition} 位，自動等遞補。`) : '',
+    3: s.drawn ? (s.winner ? '已中籤，請到「我的票券」領票。' : `未中籤，候補第 ${s.waitlistPosition} 位，自動等遞補。`) : '',
     4: s.claimed ? `已用 ${s.claimPriceMec ?? CONFIG.ticketPriceMec} MEC 領票（${bundleById(s.bundle).name}）。` : '',
     5: s.checkedIn ? '已入場，票升級成收藏版了。' : '',
   };
