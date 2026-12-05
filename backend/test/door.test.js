@@ -20,3 +20,11 @@ test("identifyAtDoor resolves the ME ID through KYC", async () => {
   await assert.rejects(identifyAtDoor(ME1, async () => null), { code: "no_me_id" });
   await assert.rejects(identifyAtDoor("nope"), { code: "bad_request" });
 });
+
+import { skipsPayment } from "../src/relay.js";
+test("only listed me1 accounts skip payment", () => {
+  const config = { assumePaidFor: ["me1pvry2dg0khn38jkfxscxuus2q2eq6g6989xzxm"] };
+  assert.equal(skipsPayment(config, { signer: "me1pvry2dg0khn38jkfxscxuus2q2eq6g6989xzxm" }), true);
+  assert.equal(skipsPayment(config, { signer: "me1dvlwggzc8kgm5ltttq68pxjdu23sju6upj2g57" }), false);
+  assert.equal(skipsPayment({ assumePaidFor: [] }, { signer: "me1pvry2dg0khn38jkfxscxuus2q2eq6g6989xzxm" }), false);
+});
