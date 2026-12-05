@@ -17,7 +17,8 @@ import { errText, isLiveHost, localProvider, testnetProvider } from '@/lib/live'
 import { askConfirm, askSecret, askText, PASSKEY } from '@/components/ui/secret-dialog';
 import { offerPasskey, passkeyLogin, passkeySupported } from '@/lib/passkey';
 import type { EventItem } from '@/lib/types';
-import { seatLabel, seatOfToken, type Seat } from '@/lib/seats';
+import { seatLabel, seatOfToken, seatMapContract, readSeatRules, type Seat, type SeatRules } from '@/lib/seats';
+import { blindSaleContract } from '@/lib/blind';
 import { addMec } from '@/lib/money';
 
 export type Msg = { text: string; tone?: 'ok' | 'bad'; tx?: string } | null;
@@ -29,7 +30,8 @@ export type FlowState = {
   claimDeadlineMs: number | null; tokenId: number | null; buyMode: boolean;
   deposit: { address: string; me1: string; priceMec: string } | null; depositChecking: boolean;
   seat: Seat | null; mySeat: { zone: number; row: number; col: number } | null; seatBusy: boolean;
-  msg: Record<'login' | 'register' | 'draw' | 'recompute' | 'claim' | 'transfer' | 'checkin' | 'cancel', Msg>;
+  rank: number; myZone: number | null; blindBusy: boolean; seatRules: SeatRules | null; seatStartAt: number | null;
+  msg: Record<'login' | 'register' | 'draw' | 'recompute' | 'claim' | 'transfer' | 'checkin' | 'cancel' | 'blind', Msg>;
   verifyPrefill: { seed: string; blockHash: string; tickets: string; onchain: string; note: string } | null;
 };
 
@@ -39,7 +41,8 @@ const initial: FlowState = {
   claimed: false, checkedIn: false, checkedInAt: null, transferred: false, returned: false, cancelled: false,
   claimDeadlineMs: null, tokenId: null, buyMode: false,
   deposit: null, depositChecking: false, seat: null, mySeat: null, seatBusy: false,
-  msg: { login: null, register: null, draw: null, recompute: null, claim: null, transfer: null, checkin: null, cancel: null },
+  rank: 0, myZone: null, blindBusy: false, seatRules: null, seatStartAt: null,
+  msg: { login: null, register: null, draw: null, recompute: null, claim: null, transfer: null, checkin: null, cancel: null, blind: null },
   verifyPrefill: null,
 };
 
@@ -117,25 +120,40 @@ export function useFanFlow(ev: EventItem) {
     const c = chain.current.read!;
     const h = ref.current.meIdHash!;
     const winner = await c.isWinner(h);
-    const blindBox = winner ? await c.isBlindBoxWinner(h) : false;
     let waitlistPosition = 0;
-    if (!winner) waitlistPosition = Number(await c.waitlistPositionOf(h));
-    patch({ drawn: true, winner, blindBox, waitlistPosition, waitlistAhead: Math.max(0, waitlistPosition - 1) });
-  }, [patch]);
+    if (!winner && ev.blindSale) waitlistPosition = Number(await blindSaleContract(ev.blindSale).waitlistPositionOf(h).catch(() => 0n));
+    const rank = winner ? Number(await c.rankOf(h).catch(() => 0n)) : 0;
+    patch({ drawn: true, winner, waitlistPosition, waitlistAhead: Math.max(0, waitlistPosition - 1), rank });
+  }, [patch, ev]);
 
   // ---- deposit address (live): one address per fan, shown before paying ----
   useEffect(() => {
     if (!live.current || !state.meId || !state.winner || state.claimed) return;
     const client = chain.current.client;
     if (!client) return;
-    // Seated events: the amount depends on the zone, so wait for a seat.
-    if (ev.seatMap && !state.blindBox && !state.seat) { patch({ deposit: null }); return; }
+    // First-come seating: the amount depends on the zone, so wait for a seat.
+    // Batches / auto: pay the ticket now, the seat (and its surcharge) later.
+    const pickNow = ev.seatMap && !state.blindBox && (state.seatRules?.mode ?? 0) === 0;
+    if (pickNow && !state.seat) { patch({ deposit: null }); return; }
     let gone = false;
     client.deposit(state.seat ? { seat: state.seat } : {})
       .then((d) => { if (!gone) patch({ deposit: { address: d.address, me1: d.me1, priceMec: d.priceMec } }); })
       .catch(() => { /* the check button will report the error */ });
     return () => { gone = true; };
-  }, [state.meId, state.winner, state.claimed, state.seat, state.blindBox, ev.seatMap, patch]);
+  }, [state.meId, state.winner, state.claimed, state.seat, state.blindBox, state.seatRules, ev.seatMap, patch]);
+
+  // Seating rules of a seated event (first come / batches / auto).
+  useEffect(() => {
+    if (!ev.seatMap || !live.current) return;
+    readSeatRules(ev.seatMap).then((seatRules) => patch({ seatRules })).catch(() => {});
+  }, [ev.seatMap, patch]);
+
+  // Batches: when this ticket may start picking.
+  useEffect(() => {
+    if (!ev.seatMap || state.tokenId == null || state.seatRules?.mode !== 1) return;
+    seatMapContract(ev.seatMap).batchStart(state.tokenId)
+      .then((t: bigint) => patch({ seatStartAt: Number(t) * 1000 })).catch(() => {});
+  }, [ev.seatMap, state.tokenId, state.seatRules, patch]);
 
   // Applies a verified identity (from a fresh signature or an existing
   // session cookie) and restores this fan's state for the event.
@@ -150,11 +168,17 @@ export function useFanFlow(ev: EventItem) {
       patch({ registered: true, bundle: Number(reg.bundle) });
       say('register', '這個 ME ID 已經登記過這場活動。');
       if (await chain.current.read!.drawn()) await loadLiveDraw();
-      const tokenId = await findMyToken();
-      if (tokenId !== null) {
-        patch({ claimed: true, tokenId });
-        say('claim', `你持有票券 #${tokenId}。`, 'ok');
-        if (ev.seatMap) patch({ mySeat: await seatOfToken(ev.seatMap, tokenId).catch(() => null) });
+    }
+    // Also covers clearance buyers who never registered.
+    const tokenId = await findMyToken();
+    if (tokenId !== null) {
+      const blindBox = Boolean(await chain.current.read!.tokenIsBlindBox(tokenId));
+      patch({ claimed: true, tokenId, blindBox });
+      say('claim', `你持有票券 #${tokenId}。`, 'ok');
+      if (ev.seatMap) {
+        const mySeat = await seatOfToken(ev.seatMap, tokenId).catch(() => null);
+        const z = Number(await seatMapContract(ev.seatMap).tokenZone(tokenId).catch(() => 0n));
+        patch({ mySeat, myZone: z > 0 ? z - 1 : null });
       }
     }
     if (!ref.current.claimed) patch({ buyMode: true });
@@ -269,15 +293,9 @@ export function useFanFlow(ev: EventItem) {
         const prev = await (c.runner!.provider as ethers.Provider).getBlock(receipt.blockNumber - 1);
         const h = ref.current.meIdHash!;
         const winner = await c.isWinner(h);
-        const blindBox = winner ? await c.isBlindBoxWinner(h) : false;
-        let pos = 0;
-        if (!winner) {
-          const list: string[] = await c.getWaitlist();
-          const idx = list.findIndex((w) => w.toLowerCase() === h.toLowerCase());
-          pos = idx >= 0 ? idx + 1 : 0;
-        }
+        const pos = 0;
         patch({
-          drawn: true, drawing: null, winner, blindBox, waitlistPosition: pos, waitlistAhead: Math.max(0, pos - 1),
+          drawn: true, drawing: null, winner, waitlistPosition: pos, waitlistAhead: Math.max(0, pos - 1),
           claimDeadlineMs: Date.now() + CONFIG.claimWindowHours * 3600e3,
           verifyPrefill: { seed: CONFIG.publishedSeed, blockHash: prev!.hash!, tickets: String(CONFIG.totalTickets), onchain: (await c.getWinners()).join('\n'), note: '已帶入本次抽籤的種子、blockhash 與鏈上中獎名單。貼上登記名單後按「執行驗證」即可對照。' },
         });
@@ -287,7 +305,7 @@ export function useFanFlow(ev: EventItem) {
         const winner = seedNum % 10 < 1 || ref.current.groupSize > 1;
         const pos = winner ? 0 : (seedNum % 800) + 101;
         patch({
-          drawn: true, drawing: null, winner, blindBox: winner && seedNum % 20 === 0,
+          drawn: true, drawing: null, winner, blindBox: false,
           waitlistPosition: pos, waitlistAhead: Math.max(0, pos - 1), claimDeadlineMs: Date.now() + CONFIG.claimWindowHours * 3600e3,
         });
       }
@@ -348,8 +366,9 @@ export function useFanFlow(ev: EventItem) {
         if (!client) return say('claim', '請先登入。', 'bad');
         patch({ depositChecking: true });
         try {
-          if (ev.seatMap && !s.blindBox && !s.seat) { say('claim', '請先在座位圖上選一個座位。', 'bad'); return; }
-          const seatArgs = s.seat && !s.blindBox ? { seat: s.seat } : {};
+          const pickNow = ev.seatMap && !s.blindBox && (s.seatRules?.mode ?? 0) === 0;
+          if (pickNow && !s.seat) { say('claim', '請先在座位圖上選一個座位。', 'bad'); return; }
+          const seatArgs = pickNow && s.seat ? { seat: s.seat } : {};
           const info = await client.checkDeposit(seatArgs);
           if (!info.paid) {
             say('claim', `尚未收到付款（目前 ${Number(info.balanceMec).toFixed(4)} / ${info.priceMec} MEC）。轉帳後約 15–30 秒再按一次。`);
@@ -462,7 +481,45 @@ export function useFanFlow(ev: EventItem) {
     finally { patch({ seatBusy: false }); }
   }, [ev, patch, say]);
 
-  return { state, live, login, register, draw, recompute, claim, transfer, returnTicket, cancelSim, checkIn, setBundle, setSeat, pickSeat };
+  // ---- blind-box clearance: buy one (deposit or test-account skip) ----
+  const blindBuy = useCallback(async () => {
+    const client = chain.current.client;
+    if (!client || !ev.blindSale) return;
+    patch({ blindBusy: true });
+    try {
+      const info = await client.checkDeposit({ blindSale: ev.blindSale });
+      if (!info.paid) {
+        say('blind', `請先轉 ${info.priceMec} MEC 到你的付款地址 ${info.me1}，入帳後再按一次。`);
+        return;
+      }
+      const r = await client.blindBuy(ev.blindSale);
+      addHistory({ event: ev.slug, action: '撿漏盲盒', tx: r.txHash });
+      const tokenId = await findMyToken();
+      patch({ claimed: true, blindBox: true, tokenId, buyMode: false });
+      say('blind', '買到了！座位會在選位結束後隨機分配，到時候票面會顯示座位。', 'ok', r.txHash);
+    } catch (err) { say('blind', `購買失敗：${errText(err)}`, 'bad'); }
+    finally { patch({ blindBusy: false }); }
+  }, [ev, patch, say, findMyToken]);
+
+  // ---- mode C: choose a zone; the seat comes later by draw rank ----
+  const pickZone = useCallback(async (zone: number) => {
+    const s = ref.current;
+    const client = chain.current.client;
+    if (!client || s.tokenId == null || !ev.seatMap) return;
+    patch({ seatBusy: true });
+    try {
+      const seat = { seatMap: ev.seatMap, zone, row: 0, col: 0 };
+      const info = await client.checkDeposit({ seat, zoneOnly: true });
+      if (!info.paid) { say('claim', `票區加價 ${info.priceMec} MEC 尚未收到（付款地址 ${info.me1}）。`); return; }
+      const r = await client.pickZone(s.tokenId, seat);
+      addHistory({ event: ev.slug, action: '選票區', tx: r.txHash });
+      patch({ myZone: zone });
+      say('claim', '已選好票區，座位會依抽籤順位自動分配。', 'ok', r.txHash);
+    } catch (err) { say('claim', `選票區失敗：${errText(err)}`, 'bad'); }
+    finally { patch({ seatBusy: false }); }
+  }, [ev, patch, say]);
+
+  return { state, live, login, register, draw, recompute, claim, transfer, returnTicket, cancelSim, checkIn, setBundle, setSeat, pickSeat, blindBuy, pickZone };
 }
 
 /** Which of the five steps are done, and which one is current. */

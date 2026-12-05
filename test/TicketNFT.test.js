@@ -1,6 +1,7 @@
 import { describe, it } from "node:test";
 import { expect } from "chai";
 import { network } from "hardhat";
+import { views } from "./views.js";
 
 const { ethers } = await network.create();
 
@@ -100,7 +101,7 @@ describe("ME Ticket — locked plan rules", function () {
     ]);
     await ticket.drawWinners();
     const winners = await ticket.getWinners();
-    const waitlist = await ticket.getWaitlist();
+    const waitlist = await (await views(ethers, ticket)).getWaitlist();
     expect(winners.length + waitlist.length).to.equal(12);
     const groupStatus = ["g1", "g2", "g3"].map((n) =>
       winners.includes(meId(n)) ? "win" : "wait"
@@ -125,7 +126,7 @@ describe("ME Ticket — locked plan rules", function () {
     await registerSingles(ticket, users, ["a", "b", "c"]);
     await ticket.drawWinners();
     const winners = await ticket.getWinners();
-    const waitlistBefore = await ticket.getWaitlist();
+    const waitlistBefore = await (await views(ethers, ticket)).getWaitlist();
     expect(winners.length).to.equal(2);
     expect(waitlistBefore.length).to.equal(1);
     const waitlisted = waitlistBefore[0];
@@ -134,7 +135,7 @@ describe("ME Ticket — locked plan rules", function () {
     const winnerIdx = winners[0] === meId("a") ? 0 : winners[0] === meId("b") ? 1 : 2;
     const winnerSigner = users[winnerIdx];
     const winnerMeId = winners[0];
-    const isBlind = await ticket.isBlindBoxWinner(winnerMeId);
+    const isBlind = false;
     const price = isBlind ? BLIND_PRICE : PRICE;
     await ticket.connect(winnerSigner).claimTicket(winnerMeId, { value: price });
     const balBefore = await ethers.provider.getBalance(winnerSigner.address);
@@ -146,9 +147,9 @@ describe("ME Ticket — locked plan rules", function () {
 
     // Waitlist #1 is now a winner and can claim.
     expect(await ticket.isWinner(waitlisted)).to.equal(true);
-    expect(await ticket.getWaitlist()).to.have.length(0);
+    expect(await (await views(ethers, ticket)).getWaitlist()).to.have.length(0);
     const waitlistedIdx = ["a", "b", "c"].findIndex((n) => meId(n) === waitlisted);
-    const wlIsBlind = await ticket.isBlindBoxWinner(waitlisted);
+    const wlIsBlind = false;
     await ticket.connect(users[waitlistedIdx]).claimTicket(waitlisted, {
       value: wlIsBlind ? BLIND_PRICE : PRICE,
     });
@@ -162,7 +163,7 @@ describe("ME Ticket — locked plan rules", function () {
     const winners = await ticket.getWinners();
     const winnerMeId = winners[0];
     const winnerIdx = ["a", "b"].findIndex((n) => meId(n) === winnerMeId);
-    const isBlind = await ticket.isBlindBoxWinner(winnerMeId);
+    const isBlind = false;
     await ticket.connect(users[winnerIdx]).claimTicket(winnerMeId, {
       value: isBlind ? BLIND_PRICE : PRICE,
     });
@@ -184,7 +185,7 @@ describe("ME Ticket — locked plan rules", function () {
     await registerSingles(ticket, users, ["a", "b"]);
     await ticket.drawWinners();
     const winners = await ticket.getWinners();
-    const waitlist = await ticket.getWaitlist();
+    const waitlist = await (await views(ethers, ticket)).getWaitlist();
     expect(winners.length).to.equal(1);
     expect(waitlist.length).to.equal(1);
     // Move past the 24h claim window, then expire the unclaimed win.
@@ -193,7 +194,7 @@ describe("ME Ticket — locked plan rules", function () {
     await ticket.expireClaim(winners[0]);
     expect(await ticket.isWinner(waitlist[0])).to.equal(true);
     const wlIdx = ["a", "b"].findIndex((n) => meId(n) === waitlist[0]);
-    const isBlind = await ticket.isBlindBoxWinner(waitlist[0]);
+    const isBlind = false;
     await ticket.connect(users[wlIdx]).claimTicket(waitlist[0], {
       value: isBlind ? BLIND_PRICE : PRICE,
     });
@@ -225,31 +226,6 @@ describe("ME Ticket — locked plan rules", function () {
     expect(await ticket.cancelled()).to.equal(true);
   });
 
-  it("blind-box is ~5% of total, cheaper, seats hidden until general sells out", async function () {
-    const { ticket } = await deploy(100);
-    expect(await ticket.blindBoxCount()).to.equal(5n);
-    expect(await ticket.generalTickets()).to.equal(95n);
-    expect(await ticket.blindBoxPrice()).to.be.lt(await ticket.ticketPrice());
-    await expectRevert(ticket.revealBlindBox(), "general tickets not sold out");
-  });
-
-  it("blind-box edge: fewer winners than blind-box count does not underflow", async function () {
-    // 100 tickets => blindBoxCount 5, but only 3 registrants win.
-    // isBlindBoxWinner used to underflow on winnerIds.length - blindBoxCount
-    // and claimTicket reverted for every winner (fixed 2026-12-03).
-    const { ticket, users } = await deploy(100);
-    await registerSingles(ticket, users, ["a", "b", "c"]);
-    await ticket.drawWinners();
-    const winners = await ticket.getWinners();
-    expect(winners.length).to.equal(3);
-    for (const w of winners) {
-      expect(await ticket.isBlindBoxWinner(w)).to.equal(true);
-      const idx = ["a", "b", "c"].findIndex((n) => meId(n) === w);
-      await ticket.connect(users[idx]).claimTicket(w, { value: BLIND_PRICE });
-    }
-    expect(await ticket.mintedCount()).to.equal(3n);
-  });
-
   it("organizer selector defaults are the locked rules", async function () {
     const { ticket } = await deploy();
     const opts = await ticket.options();
@@ -270,7 +246,7 @@ describe("ME Ticket — locked plan rules", function () {
     const winners = await ticket.getWinners();
     const winnerMeId = winners[0];
     const winnerIdx = ["a", "b"].findIndex((n) => meId(n) === winnerMeId);
-    const isBlind = await ticket.isBlindBoxWinner(winnerMeId);
+    const isBlind = false;
     await ticket.connect(users[winnerIdx]).claimTicket(winnerMeId, {
       value: isBlind ? BLIND_PRICE : PRICE,
     });

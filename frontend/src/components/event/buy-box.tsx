@@ -20,7 +20,8 @@ export function BuyBox({ ev, info, sale, now, onBuy, onTickets, cta }:
       {ev.open && !info.cancelled && (
         <div>
           <p className="mb-1.5 text-[.8rem] text-muted">{info.drawn ? '已公布結果' : left > 0 ? '距離登記截止' : '登記已截止'}</p>
-          {info.drawn ? <p className="font-bold">中籤者請在 24 小時內領票</p>
+          {info.clearance?.opened ? <p className="font-bold">盲盒清倉中，剩 {Math.max(0, info.clearance.count - info.clearance.sold)} 張</p>
+            : info.drawn ? <p className="font-bold">中籤者請在 24 小時內領票</p>
             : left > 0 ? <Countdown seconds={left} />
             : <p className="font-bold">{info.loaded ? '等待主辦方抽籤' : '讀取中'}</p>}
         </div>
@@ -28,7 +29,9 @@ export function BuyBox({ ev, info, sale, now, onBuy, onTickets, cta }:
       {!ev.open && <p className="font-bold">活動已結束，感謝參與。</p>}
       <ul className="border-y border-rule">
         <li className="flex items-baseline justify-between border-b border-rule py-2.5"><span>一般票</span><strong className="wide">{info.price} MEC</strong></li>
-        <li className="flex items-baseline justify-between py-2.5"><span>盲盒票</span><strong className="wide"><span className="bg-[linear-gradient(transparent_60%,var(--yellow)_60%)]">{info.blindPrice}</span> MEC</strong></li>
+        <li className="flex items-baseline justify-between py-2.5"><span>盲盒票（清倉）</span>{info.clearance?.opened
+          ? <strong className="wide"><span className="bg-[linear-gradient(transparent_60%,var(--yellow)_60%)]">{info.clearance.price}</span> MEC</strong>
+          : <span className="text-[.85rem] text-muted">一般票結束後視剩餘開放</span>}</li>
       </ul>
       {ev.open && (
         <dl className="tfield grid grid-cols-3 text-center">

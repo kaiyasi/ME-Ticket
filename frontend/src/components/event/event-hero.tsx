@@ -29,7 +29,7 @@ export function EventHero({ ev, info, sale, onBuy, cta }: { ev: EventItem; info:
           <dl className="mt-5 grid w-full gap-2.5 text-[.95rem]">
             <div className="flex gap-3"><dt className="w-16 shrink-0 text-white/60">時間</dt><dd className="font-bold">{dateLabel(ev.date)}</dd></div>
             <div className="flex gap-3"><dt className="w-16 shrink-0 text-white/60">地點</dt><dd className="font-bold">{ev.city} {ev.venue}</dd></div>
-            <div className="flex gap-3"><dt className="w-16 shrink-0 text-white/60">票價</dt><dd className="font-bold">{info.blindPrice}–{info.price} MEC</dd></div>
+            <div className="flex gap-3"><dt className="w-16 shrink-0 text-white/60">票價</dt><dd className="font-bold">{info.clearance?.opened ? `${info.clearance.price}–${info.price}` : info.price} MEC</dd></div>
             {ev.open && <div className="flex gap-3"><dt className="w-16 shrink-0 text-white/60">登記截止</dt><dd className="font-bold">{deadline ? deadline.toLocaleString('zh-TW', { hour12: false, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '讀取中'}</dd></div>}
           </dl>
           {ev.open && <button type="button" className="btn btn-lg mt-6 w-full sm:w-auto sm:min-w-[12rem]" onClick={cta ? cta.onClick : onBuy} disabled={cta?.disabled}>{cta ? cta.label : '立即購票'}</button>}

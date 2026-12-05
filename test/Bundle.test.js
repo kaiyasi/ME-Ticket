@@ -1,6 +1,7 @@
 import { describe, it } from "node:test";
 import { expect } from "chai";
 import { network } from "hardhat";
+import { views } from "./views.js";
 import { runDraw } from "../verification/verify-draw.js";
 
 const { ethers } = await network.create();
@@ -124,7 +125,7 @@ describe("ME Ticket — ticket bundles (organizer selector ON for ME Live 2026 d
     for (const w of winners) {
       const idx = ["a", "b", "c"].findIndex((n) => meId(n) === w);
       const price = await ticket.priceFor(w);
-      const blind = await ticket.isBlindBoxWinner(w);
+      const blind = false;
       // Blind-box winners pay blind price + bundle add-on instead.
       const expected = blind
         ? BLIND_PRICE + ADDON[Number(await ticket.bundleOf(w))]
@@ -196,10 +197,10 @@ describe("ME Ticket — ticket bundles (organizer selector ON for ME Live 2026 d
     const tool = runDraw(groups, 3, randomness);
     const winners = await ticket.getWinners();
     expect(tool.winners.map(meId)).to.deep.equal([...winners]);
-    expect(tool.waitlist.map(meId)).to.deep.equal([...(await ticket.getWaitlist())]);
+    expect(tool.waitlist.map(meId)).to.deep.equal([...(await (await views(ethers, ticket)).getWaitlist())]);
     // Winners reset to base, losers +2% — regardless of bundle chosen.
     expect(await ticket.weightOf(winners[0])).to.equal(10000n);
-    expect(await ticket.weightOf((await ticket.getWaitlist())[0])).to.equal(10200n);
+    expect(await ticket.weightOf((await (await views(ethers, ticket)).getWaitlist())[0])).to.equal(10200n);
   });
 
   it("return refunds the full bundle amount (ticket + add-on) in MEC", async function () {
@@ -217,29 +218,16 @@ describe("ME Ticket — ticket bundles (organizer selector ON for ME Live 2026 d
     expect(balAfter - balBefore + gasUsed).to.equal(ethers.parseEther("2.6")); // full bundle refund
   });
 
-  it("blind-box winner with a bundle pays blind price + bundle add-on", async function () {
-    // 100 tickets => 5 blind-box; only 2 registrants, both win as blind-box.
+  it("undersubscribed: every winner gets a general ticket and pays face value + bundle", async function () {
+    // 100 tickets, only 2 registrants: no fixed blind share any more.
     const { ticket, users } = await deploy(100);
     await ticket.connect(users[0]).registerWithBundle(meId("a"), 1); // transport
     await ticket.connect(users[1]).registerWithBundle(meId("b"), 0);
     await ticket.drawWinners();
-    expect(await ticket.isBlindBoxWinner(meId("a"))).to.equal(true);
-    expect(await ticket.priceFor(meId("a"))).to.equal(
-      ethers.parseEther("0.8") // 0.5 blind + 0.3 transport
-    );
-    await ticket
-      .connect(users[0])
-      .claimTicket(meId("a"), { value: ethers.parseEther("0.8") });
-    expect(await ticket.tokenPricePaid(1)).to.equal(ethers.parseEther("0.8"));
+    expect(await ticket.priceFor(meId("a"))).to.equal(PRICE + ethers.parseEther("0.3"));
+    await ticket.connect(users[0]).claimTicket(meId("a"), { value: PRICE + ethers.parseEther("0.3") });
+    expect(await ticket.tokenIsBlindBox(1)).to.equal(false);
     expect(await ticket.tokenBundle(1)).to.equal(1n);
-    // The blind-box hidden URI does NOT leak the bundle (seat hidden
-    // until reveal) — the bundle lives on-chain in tokenBundle.
-    expect(await ticket.tokenURI(1)).to.equal("ipfs://meticket/blindbox/hidden");
-    // Check-in flips to the collectible edition and keeps the bundle on it.
-    await ticket.checkIn(1, meId("a"));
-    const uri = await ticket.tokenURI(1);
-    expect(uri).to.include("collectible");
-    expect(uri).to.include("/bundle-1");
   });
 
   it("cancellation refunds the full bundle amount for every ticket", async function () {

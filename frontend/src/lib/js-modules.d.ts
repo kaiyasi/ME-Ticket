@@ -27,12 +27,14 @@ declare module '@/relayer.js' {
     session(): Promise<{ did: string; meId: string; wallet: string; kycLevel: string; signer: string } | null>;
     logout(): Promise<unknown>;
     whoami(): Promise<{ did: string; meId: string; kycLevel: string }>;
-    deposit(args?: { seat?: SeatArg }): Promise<Deposit>;
-    checkDeposit(args?: { seat?: SeatArg }): Promise<DepositCheck>;
+    deposit(args?: { seat?: SeatArg; blindSale?: string; zoneOnly?: boolean }): Promise<Deposit>;
+    checkDeposit(args?: { seat?: SeatArg; blindSale?: string; zoneOnly?: boolean }): Promise<DepositCheck>;
     register(bundle?: number): Promise<Out>;
     registerGroup(members: string[], bundle?: number): Promise<Out>;
     claim(paymentTx?: string, seat?: SeatArg): Promise<Out>;
     pickSeat(tokenId: string | number | bigint, seat: SeatArg): Promise<Out>;
+    pickZone(tokenId: string | number | bigint, seat: SeatArg): Promise<Out>;
+    blindBuy(blindSale: string): Promise<Out>;
     transfer(tokenId: string | number | bigint, paymentTx: string): Promise<Out>;
     returnTicket(tokenId: string | number | bigint): Promise<Out>;
   };
@@ -48,7 +50,7 @@ declare module '@/verify.js' {
   export function verifyDraw(o: { seedInput: string; blockHash: string; tickets: string | number; registrantsText: string; onchainText: string }): {
     refused?: boolean; enabled: string[]; seed: string; drawRandomness: string;
     groups: { groupId: string }[];
-    result: { order: number[]; winners: string[]; waitlist: string[]; blindBoxWinners: string[] };
+    result: { order: number[]; winners: string[]; waitlist: string[] };
     comparison: { ok: boolean; expectedCount: number; computedCount: number } | null;
   };
 }
