@@ -300,3 +300,9 @@ html.theme-switching::view-transition-new(root) { animation: theme-reveal 560ms 
 }
 @keyframes holo-shift { from { background-position: 0% 50%; } to { background-position: 100% 50%; } }
 @media (prefers-reduced-motion: reduce) { .holo-frame, .holo-sheen { animation: none; } }
+.holo-gold {
+  background: linear-gradient(160deg, #ffe9a3, #e0b03c 35%, #fff3c4 50%, #d19a22 70%, #f7d774);
+  background-size: 100% 220%;
+  animation: holo-shift 5s ease-in-out infinite alternate;
+}
+@media (prefers-reduced-motion: reduce) { .holo-gold { animation: none; } }
