@@ -26,5 +26,7 @@ export const config = {
   // Master seed for per-fan deposit addresses (see deposits.js). Keep it
   // secret; rotating it strands funds in previously derived addresses.
   depositSeed: process.env.ME_DEPOSIT_SEED ?? "",
+  // Demo: treat every payment as received; the relayer fronts the price.
+  assumePaid: process.env.ME_ASSUME_PAID === "1",
   dataDir: process.env.ME_DATA_DIR ?? new URL("../data/", import.meta.url).pathname,
 };
