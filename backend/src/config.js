@@ -31,6 +31,10 @@ export const config = {
   // Master seed for per-fan deposit addresses (see deposits.js). Keep it
   // secret; rotating it strands funds in previously derived addresses.
   depositSeed: process.env.ME_DEPOSIT_SEED ?? "",
+  // Signs rotating entry QR codes. Falls back to a key derived from the
+  // deposit seed (domain-separated) so existing deployments keep working.
+  entrySecret: process.env.ME_ENTRY_SECRET
+    || (process.env.ME_DEPOSIT_SEED ? ethers.keccak256(ethers.toUtf8Bytes(`me-entry-secret:${process.env.ME_DEPOSIT_SEED}`)) : ""),
   // Testing: these me1 accounts skip payment; the relayer fronts the price.
   assumePaidFor: (process.env.ME_ASSUME_PAID_FOR ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean),
   dataDir: process.env.ME_DATA_DIR ?? new URL("../data/", import.meta.url).pathname,
