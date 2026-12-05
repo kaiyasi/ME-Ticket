@@ -152,18 +152,22 @@ export function SeatAdmin({ seatMap, ticket, getSigner, owner, drawn, onLog }:
             </label>
           ))}
         </div>
-        {mode === 1 && (
-          <div className="flex flex-wrap gap-3">
-            <label className="field">每批人數<input className="input w-28" inputMode="numeric" value={batchSize} disabled={drawn} onChange={(e) => setBatchSize(e.target.value)} /></label>
-            <label className="field">每批時間（分鐘）<input className="input w-28" inputMode="numeric" value={batchMin} disabled={drawn} onChange={(e) => setBatchMin(e.target.value)} /></label>
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {mode === 1 && <label className="field">每批人數<input className="input" inputMode="numeric" value={batchSize} disabled={drawn} onChange={(e) => setBatchSize(e.target.value)} /></label>}
+            {mode === 1 && <label className="field">每批時間（分鐘）<input className="input" inputMode="numeric" value={batchMin} disabled={drawn} onChange={(e) => setBatchMin(e.target.value)} /></label>}
+            <label className="field">選位截止<input className="input" type="datetime-local" value={deadline} disabled={drawn} onChange={(e) => setDeadline(e.target.value)} />
+              <small>過了就不能再選，之後才能幫盲盒票配位；留空表示不設截止。</small></label>
           </div>
-        )}
-        <label className="field max-w-[18rem]">選位截止<small>過了就不能再選；之後才能幫盲盒票配位。留空表示不設截止。</small>
-          <input className="input" type="datetime-local" value={deadline} disabled={drawn} onChange={(e) => setDeadline(e.target.value)} /></label>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[.88rem] text-muted">鏈上目前：{rules ? SEAT_MODE_LABEL[rules.mode] : '讀取中'}{rules?.mode === 1 ? `・每批 ${rules.batchSize} 人／${Math.round(rules.batchSeconds / 60)} 分鐘` : ''}{rules?.seatDeadline ? `・${new Date(rules.seatDeadline * 1000).toLocaleString('zh-TW')} 截止` : ''}</span>
-          <span className="flex-1" />
-          <button type="button" className="btn btn-sm" disabled={!owner || drawn || busy} onClick={saveMode}>{drawn ? '已抽籤，選位方式已鎖定' : '儲存選位方式'}</button>
+          <div className="grid gap-3 rounded-[var(--radius-ctl)] bg-sunk/60 p-4 text-[.88rem]">
+            <p className="font-bold">鏈上目前設定</p>
+            <dl className="grid gap-1.5">
+              <div className="flex justify-between gap-3"><dt className="text-muted">方式</dt><dd className="font-bold">{rules ? SEAT_MODE_LABEL[rules.mode] : '讀取中'}</dd></div>
+              {rules?.mode === 1 && <div className="flex justify-between gap-3"><dt className="text-muted">分批</dt><dd>每批 {rules.batchSize} 人／{Math.round(rules.batchSeconds / 60)} 分鐘</dd></div>}
+              <div className="flex justify-between gap-3"><dt className="text-muted">截止</dt><dd>{rules?.seatDeadline ? new Date(rules.seatDeadline * 1000).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '未設定'}</dd></div>
+            </dl>
+            <button type="button" className="btn btn-sm" disabled={!owner || drawn || busy} onClick={saveMode}>{drawn ? '已抽籤，選位方式已鎖定' : '儲存選位方式'}</button>
+          </div>
         </div>
       </fieldset>
       <div className="overflow-x-auto">
