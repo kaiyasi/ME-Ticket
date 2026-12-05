@@ -513,9 +513,9 @@ export function OrganizerConsole({ session, detail, orgs, onSwitch, onReload, on
 
             {d && section === 'sale' && (
               <Panel title="售票" desc="中籤者 24 小時內選位付款，逾期由候補遞補。">
-                <Op title="揭曉盲盒票面" res={res.reveal ?? null} action={<button type="button" className="btn btn-ghost" disabled={!role.owner || d.revealed || !d.drawn || d.cancelled}
+                <Op title="揭曉盲盒票面" res={res.reveal ?? null} action={<button type="button" className="btn btn-ghost" disabled={!role.owner || d.revealed || !d.drawn || d.cancelled || d.genClaimed < d.general}
                   onClick={() => send('reveal', '揭曉盲盒', () => t().revealBlindBox())}>揭曉盲盒</button>}>
-                  一般票售完後才能揭曉，盲盒票會換成正式票面。
+                  一般票售完後才能揭曉，盲盒票會換成正式票面。{!d.revealed && d.genClaimed < d.general && <><br /><span className="text-muted">目前一般票已領 {d.genClaimed} / {d.general} 張，還不能揭曉。座位可以先到「座位圖」用「盲盒隨機配位」分配。</span></>}
                 </Op>
                 <Op title="處理逾期未領" res={res.expire ?? null} action={<button type="button" className="btn btn-ghost"
                   onClick={() => { if (!f.expireId.trim()) return put('expire', '請輸入 ME ID。', 'bad'); void send('expire', '遞補', () => t().expireClaim(meIdOf(f.expireId))); }}>遞補</button>}>
