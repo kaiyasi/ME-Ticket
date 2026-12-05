@@ -21,7 +21,7 @@ export function DrawReel({ left }: { left: number }) {
         <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(var(--ink),transparent_35%,transparent_65%,var(--ink))]" />
       </div>
       <p className="text-[.95rem] text-muted" aria-live="polite">
-        開獎中 <Roll className="wide text-[1.4rem] text-ink" value={left} /> 秒
+        抽籤中 <Roll className="wide text-[1.4rem] text-ink" value={left} /> 秒
         <span className="mt-2 block h-[3px] w-full min-w-[8rem] overflow-hidden rounded-full bg-rule">
           <motion.span className="block h-full origin-left bg-yellow" initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: total, ease: 'linear' }} />
         </span>

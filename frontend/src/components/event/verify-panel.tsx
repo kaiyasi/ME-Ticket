@@ -44,11 +44,11 @@ export function VerifyPanel({ prefill }: { prefill: Prefill }) {
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div>
-        <p className="mb-5 max-w-[40rem] text-muted">輸入公開種子與開獎區塊的 blockhash，重算抽籤結果。任何人都能做，不需要信任平台。</p>
+        <p className="mb-5 max-w-[40rem] text-muted">輸入公開種子與抽籤區塊的 blockhash，重算抽籤結果。任何人都能做，不需要信任平台。</p>
         <div className="grid gap-4 sm:grid-cols-[1fr_6rem]">
           <label className="field">公開種子<input className="input" value={f.seed} onChange={set('seed')} /></label>
           <label className="field">總票數<input className="input" type="number" min={1} value={f.tickets} onChange={set('tickets')} /></label>
-          <label className="field sm:col-span-2">開獎區塊的 blockhash<input className="input font-mono text-[.88rem]" placeholder="0x…（64 個十六進位字元）" value={f.blockHash} onChange={set('blockHash')} /></label>
+          <label className="field sm:col-span-2">抽籤區塊的 blockhash<input className="input font-mono text-[.88rem]" placeholder="0x…（64 個十六進位字元）" value={f.blockHash} onChange={set('blockHash')} /></label>
           <label className="field sm:col-span-2">登記名單<small>每行一組，成員用逗號分開；行的順序就是登記順序。</small>
             <textarea className="input" rows={4} placeholder={'A: MEID-ANA, MEID-BEN, MEID-CID\nB: MEID-DAN, MEID-EVA'} value={f.registrants} onChange={set('registrants')} /></label>
           <label className="field sm:col-span-2">鏈上中獎名單（選填）<small>每行一位，可貼 ME ID 或 0x 雜湊。</small>

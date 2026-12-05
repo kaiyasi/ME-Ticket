@@ -71,7 +71,7 @@ export function EventView({ ev }: { ev: EventItem }) {
       <span className="absolute top-4 right-[10%] left-[10%] h-[3px] bg-[repeating-linear-gradient(90deg,var(--rule)_0_8px,transparent_8px_14px)]" aria-hidden="true" />
       <motion.span className="absolute top-4 left-[10%] h-[3px] w-[80%] origin-left bg-blue" aria-hidden="true"
         initial={false} animate={{ scaleX: steps.progress }} transition={{ type: 'spring', stiffness: 120, damping: 22 }} />
-      {['登入', '登記', '開獎', ev.seatMap ? '選位付款' : '領票', '入場'].map((name, i) => {
+      {['登入', '登記', '抽籤', ev.seatMap ? '選位付款' : '領票', '入場'].map((name, i) => {
         const st = steps.status(i + 1);
         return (
           <li key={name} className="relative z-[1] grid justify-items-center gap-1 text-center">
@@ -184,14 +184,14 @@ export function EventView({ ev }: { ev: EventItem }) {
                 <Result msg={s.msg.register} />
               </StepCard>
 
-              <StepCard n={3} title="開獎" status={steps.status(3)} summary={steps.summaries[3]} lockNote="先完成上一步：登記。">
+              <StepCard n={3} title="抽籤" status={steps.status(3)} summary={steps.summaries[3]} lockNote="先完成上一步：登記。">
                 <dl className="tfield grid gap-3 sm:grid-cols-2">
                   <div><dt>已登記</dt><dd>{info.registrants != null && !info.demo ? `${info.registrants.toLocaleString()} 人` : '—'}</dd></div>
                   <div><dt>公開種子</dt><dd><code>{CONFIG.publishedSeed}</code></dd></div>
                 </dl>
                 {s.drawing !== null && s.drawing > 0 && <DrawReel left={s.drawing} />}
                 <div className="mt-4 flex flex-wrap gap-2">
-                  <button type="button" className="btn" onClick={flow.draw} disabled={s.drawing !== null}>查看開獎</button>
+                  <button type="button" className="btn" onClick={flow.draw} disabled={s.drawing !== null}>查看抽籤結果</button>
                   <button type="button" className="btn btn-ghost" onClick={flow.recompute}>查看抽籤亂數</button>
                 </div>
                 <Result msg={s.msg.draw} />
@@ -236,7 +236,7 @@ export function EventView({ ev }: { ev: EventItem }) {
     : s.claimed ? { tone: 'ok', title: '票券已就緒', body: '入場時打開 ME Pass 出示個人 QR 碼即可，不用另外出示票券。' }
     : s.winner ? { tone: 'pink', title: '恭喜抽中！請完成付款', body: claimLeft != null && claimLeft > 0 ? `剩 ${Math.floor(claimLeft / 3600e3)} 小時 ${Math.floor((claimLeft % 3600e3) / 60e3)} 分，逾期由候補遞補。` : claimLeft != null ? '付款期限已過。' : '請在 24 小時內完成。' }
     : s.drawn ? { tone: 'muted', title: '這次沒有抽中', body: s.waitlistPosition ? `你在候補第 ${s.waitlistPosition} 位，有人退票或逾期就會遞補。` : '謝謝參加，下一場見。' }
-    : { tone: 'muted', title: '已登記，等待開獎', body: `套票：${bundle.name}。開獎後結果會出現在這裡。` };
+    : { tone: 'muted', title: '已登記，等待抽籤', body: `套票：${bundle.name}。結果公布後結果會出現在這裡。` };
   const bannerCls = banner.tone === 'ok' ? 'border-l-ok' : banner.tone === 'pink' ? 'border-l-pink' : 'border-l-rule';
   const empty = (title: string, body: string, action: React.ReactNode) => (
     <div className="card grid justify-items-center gap-2 px-6 py-14 text-center">
@@ -285,12 +285,8 @@ export function EventView({ ev }: { ev: EventItem }) {
           {needsSeat && !seatMap.zones && <p className="mb-4 text-[.9rem] text-muted">{seatMap.error ? `座位圖讀取失敗：${seatMap.error}` : '座位圖讀取中…'}</p>}
           {seated && s.claimed && s.mySeat && <p className="mb-4 rounded-[var(--radius-ctl)] bg-blue-soft px-4 py-3 font-bold text-blue-text">你的座位：{seatLabel(seatMap.zones, s.mySeat)}</p>}
           {ev.seatMap && s.blindBox && s.winner && <p className="mb-4 text-[.9rem] text-muted">盲盒票不用選位，開演前由系統從剩餘座位隨機配位，結果可用公開亂數驗證。</p>}
-          <div className="max-w-[40rem]">
+          <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_17rem]">
             <div>
-                            <p className="mt-1 text-[.9rem] text-muted">套票 {bundle.name}，領票共 {total} MEC（票價 {facePrice} + 加價 {bundle.addonMec}）。退票或活動取消時全額退回。</p>
-              <dl className="tfield mt-4 grid grid-cols-1 gap-3">
-                <div><dt>付款期限（剩餘時間）</dt><dd>{claimLeft == null ? '24 小時' : claimLeft <= 0 ? '已逾期' : `${Math.floor(claimLeft / 3600e3)} 時 ${Math.floor((claimLeft % 3600e3) / 60e3)} 分`}</dd></div>
-              </dl>
               {live ? (
                 s.winner && !s.claimed ? (
                   s.deposit ? (
@@ -307,6 +303,18 @@ export function EventView({ ev }: { ev: EventItem }) {
                 </>
               )}
             </div>
+            <aside className="rounded-[var(--radius-card)] border border-rule bg-sunk/50 p-5 text-[.9rem]">
+              <h4 className="mb-3 text-[1rem]">訂單明細</h4>
+              <dl className="grid gap-2">
+                <div className="flex justify-between gap-3"><dt className="text-muted">套票</dt><dd className="text-right font-bold">{bundle.name}</dd></div>
+                <div className="flex justify-between gap-3"><dt className="text-muted">票價</dt><dd>{facePrice} MEC</dd></div>
+                <div className="flex justify-between gap-3"><dt className="text-muted">加價</dt><dd>{bundle.addonMec} MEC</dd></div>
+                <div className="mt-1 flex justify-between gap-3 border-t border-rule pt-3"><dt className="font-bold">合計</dt><dd className="font-bold">{total} MEC</dd></div>
+              </dl>
+              <p className="mt-4 text-muted">付款期限</p>
+              <p className="font-bold">{claimLeft == null ? '24 小時' : claimLeft <= 0 ? '已逾期' : `${Math.floor(claimLeft / 3600e3)} 時 ${Math.floor((claimLeft % 3600e3) / 60e3)} 分`}</p>
+              <p className="mt-4 text-[.82rem] text-muted">退票或活動取消時全額退回。</p>
+            </aside>
           </div>
         </section>
       )}
