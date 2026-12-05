@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
-import { OrganizerConsole } from '@/components/organizer/console';
+import { OrganizerPortal } from '@/components/organizer/portal';
 
 export const metadata: Metadata = { title: '主辦方後台' };
 export default function OrganizerPage() {
-  return <OrganizerConsole />;
+  return <OrganizerPortal />;
 }

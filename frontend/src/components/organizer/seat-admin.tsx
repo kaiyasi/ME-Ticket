@@ -19,8 +19,8 @@ const DEFAULT: Row[] = [
   { name: 'B 區', surcharge: '0', rows: '4', cols: '12' },
 ];
 
-export function SeatAdmin({ seatMap, ticket, signer, owner, drawn, onLog }:
-  { seatMap?: string; ticket: string; signer: ethers.Signer | null; owner: boolean; drawn: boolean; onLog: (t: string, tone?: 'ok' | 'bad') => void }) {
+export function SeatAdmin({ seatMap, ticket, getSigner, owner, drawn, onLog }:
+  { seatMap?: string; ticket: string; getSigner: () => Promise<ethers.Signer | null>; owner: boolean; drawn: boolean; onLog: (t: string, tone?: 'ok' | 'bad') => void }) {
   const { zones, reload } = useSeatMap(seatMap, 15000);
   const [rows, setRows] = useState<Row[]>(DEFAULT);
   const [busy, setBusy] = useState(false);
@@ -34,6 +34,7 @@ export function SeatAdmin({ seatMap, ticket, signer, owner, drawn, onLog }:
   const set = (i: number, k: keyof Row, v: string) => setRows(rows.map((r, j) => (j === i ? { ...r, [k]: v } : r)));
 
   async function save() {
+    const signer = await getSigner();
     if (!signer) return;
     setBusy(true); setMsg({ text: '儲存座位圖：送出中…' });
     try {
@@ -49,6 +50,7 @@ export function SeatAdmin({ seatMap, ticket, signer, owner, drawn, onLog }:
   }
 
   async function assignBlind() {
+    const signer = await getSigner();
     if (!signer) return;
     setBusy(true); setMsg({ text: '盲盒配位：讀取票券…' });
     try {

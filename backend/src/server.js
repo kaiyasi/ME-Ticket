@@ -16,6 +16,7 @@ import { config } from "./config.js";
 import { createService } from "./service.js";
 import { AuthError } from "./identity.js";
 import { identifyAtDoor } from "./door.js";
+import { createOrgs } from "./orgs.js";
 import { UpstreamError } from "./net.js";
 
 for (const k of ["relayerKey", "relayAddress", "registryAddress", "treasuryAddress"]) {
@@ -24,6 +25,19 @@ for (const k of ["relayerKey", "relayAddress", "registryAddress", "treasuryAddre
 const provider = meProvider(config.evmRpc, config.chainId);
 const signer = new ethers.NonceManager(new ethers.Wallet(config.relayerKey, provider));
 const service = createService(config, { signer });
+const OWNER_ABI = ["function owner() view returns (address)", "function checkIn(uint256 tokenId, bytes32 meId)"];
+let relayerAddress = "";
+signer.getAddress().then((a) => { relayerAddress = a; });
+const orgs = createOrgs({
+  dir: config.dataDir,
+  relayerAddress: () => relayerAddress,
+  ownerOf: (event) => new ethers.Contract(event, OWNER_ABI, provider).owner(),
+  checkIn: async (event, tokenId, meId) => {
+    const tx = await (queue = queue.catch(() => {}).then(() => new ethers.Contract(event, OWNER_ABI, signer).checkIn(tokenId, meId)));
+    await tx.wait();
+    return tx.hash;
+  },
+});
 
 const COOKIE = "me_session";
 const MAX_BODY = 64 * 1024;
@@ -94,6 +108,44 @@ http.createServer(async (req, res) => {
       if (e instanceof AuthError) return send(res, 400, { error: e.code, message: e.message });
       console.error(e);
       return send(res, 500, { error: "server_error" });
+    }
+  }
+  if (req.url.startsWith("/api/orgs") || req.url.startsWith("/api/invites/")) {
+    if (!sameOrigin(req)) return send(res, 403, { error: "cross_origin" });
+    const session = service.sessionOf(cookies(req)[COOKIE]);
+    const path = new URL(req.url, "http://local").pathname.split("/").filter(Boolean).slice(1); // ["orgs", id, ...]
+    let body = {};
+    if (req.method !== "GET") {
+      if (req.headers["x-me-ticket"] !== "1") return send(res, 403, { error: "csrf_header" });
+      let raw = "";
+      for await (const chunk of req) {
+        raw += chunk;
+        if (raw.length > MAX_BODY) return send(res, 413, { error: "too_large" });
+      }
+      try { body = raw ? JSON.parse(raw) : {}; } catch { return send(res, 400, { error: "bad_request" }); }
+    }
+    const M = req.method;
+    try {
+      if (path[0] === "invites" && M === "GET" && path.length === 2) return send(res, 200, orgs.preview(path[1]));
+      if (!session) return send(res, 401, { error: "session_expired" });
+      if (path[0] === "invites" && M === "POST" && path[2] === "accept") return send(res, 200, orgs.accept(path[1], session));
+      if (path[0] === "orgs") {
+        const [, id, sub, subId] = path;
+        if (!id && M === "GET") return send(res, 200, { orgs: orgs.list(session) });
+        if (!id && M === "POST") return send(res, 200, orgs.create(body, session));
+        if (id && !sub && M === "GET") return send(res, 200, orgs.get(id, session));
+        if (id && !sub && M === "PATCH") return send(res, 200, orgs.update(id, body, session));
+        if (sub === "invites" && !subId && M === "POST") return send(res, 200, orgs.invite(id, body, session));
+        if (sub === "invites" && subId && M === "DELETE") return send(res, 200, orgs.revokeInvite(id, subId, session));
+        if (sub === "members" && subId && M === "PATCH") return send(res, 200, orgs.setRole(id, subId, body.role, session));
+        if (sub === "members" && subId && M === "DELETE") return send(res, 200, orgs.remove(id, subId, session));
+        if (sub === "checkin" && M === "POST") return send(res, 200, await orgs.checkin(id, body, session));
+      }
+      return send(res, 404, { error: "not_found" });
+    } catch (e) {
+      if (e instanceof AuthError) return send(res, e.code === "forbidden" ? 403 : e.code === "not_found" ? 404 : 400, { error: e.code, message: e.message });
+      console.error(e);
+      return send(res, 502, { error: "chain_error", message: e.shortMessage ?? e.message });
     }
   }
   if (req.method === "POST" && req.url === "/api/door/identify") {
