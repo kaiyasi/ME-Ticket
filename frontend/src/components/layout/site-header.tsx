@@ -40,13 +40,13 @@ export function SiteHeader() {
   return (
     <header className="site-header sticky top-0 z-20 bg-stock" style={{ viewTransitionName: 'site-header' }}>
       <div className="mx-auto flex min-h-[var(--head)] w-[min(var(--container-page),100%-2.5rem)] flex-wrap items-center gap-x-6 gap-y-2 py-2 md:flex-nowrap">
-        <Wordmark role={organizer ? '主辦方後台' : undefined} />
+        <Wordmark role={organizer ? '主辦後台' : undefined} />
         {!organizer && <div className="order-last w-full md:order-none md:max-w-[28rem] md:flex-1"><SiteSearch /></div>}
         <div className="ml-auto flex items-center gap-1">
           {organizer
             ? <Link href="/" className="btn btn-quiet btn-sm">回到售票首頁</Link>
             : <>
-                <Link href="/organizer/" className="btn btn-quiet btn-sm hidden lg:inline-flex">主辦方專區</Link>
+                <Link href="/organizer/" className="btn btn-quiet btn-sm hidden lg:inline-flex">我要辦活動</Link>
                 <Link href="/profile/#tickets" className="btn btn-quiet btn-sm hidden sm:inline-flex" aria-current={path.startsWith('/profile') ? 'page' : undefined}>我的票券</Link>
               </>}
           <ThemeToggle />
