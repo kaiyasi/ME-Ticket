@@ -136,69 +136,138 @@ export function SeatAdmin({ seatMap, ticket, getSigner, owner, drawn, onLog }:
   }
 
   const closed = !!rules?.seatDeadline && Date.now() / 1000 > rules.seatDeadline;
+  const dirtyMode = !!rules && (rules.mode !== mode
+    || (mode === 1 && (rules.batchSize !== Number(batchSize) || rules.batchSeconds !== Number(batchMin) * 60)));
+  const fmt = (t: number) => new Date(t * 1000).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const ZONE_TONES = ['bg-pink', 'bg-blue', 'bg-ink/70', 'bg-yellow', 'bg-pink/50', 'bg-blue/50'];
+
+  const card = (n: number, title: string, desc: string, body: React.ReactNode, foot: React.ReactNode) => (
+    <section className="overflow-hidden rounded-[var(--radius-card)] border border-rule bg-paper">
+      <header className="flex items-start gap-3 border-b border-rule px-5 py-4">
+        <span className="grid size-7 shrink-0 place-items-center rounded-full bg-ink text-[.8rem] font-bold text-paper">{n}</span>
+        <div><h3 className="text-[1.02rem]">{title}</h3><p className="mt-0.5 text-[.85rem] text-muted">{desc}</p></div>
+      </header>
+      <div className="p-5">{body}</div>
+      <footer className="flex flex-wrap items-center gap-3 border-t border-rule bg-sunk/40 px-5 py-3">{foot}</footer>
+    </section>
+  );
+
   return (
-    <div className="grid gap-4">
-      <fieldset className="grid gap-3 rounded-[var(--radius-card)] border border-rule p-4">
-        <legend className="px-1 text-[.95rem] font-bold">選位方式</legend>
-        <div className="grid gap-2 sm:grid-cols-3">
-          {([
-            [0, '先搶先贏', '中籤者付款後同時開放選位，先選先得。'],
-            [1, '分批選位', '依抽籤順位分批，輪到才能選；不拚手速。'],
-            [2, '系統配位', '中籤者只選票區，系統依順位配最好的位子。'],
-          ] as [SeatMode, string, string][]).map(([v, t, d]) => (
-            <label key={v} className={`cursor-pointer rounded-[var(--radius-ctl)] border p-3 ${mode === v ? 'border-ink' : 'border-rule'}`}>
-              <span className="flex items-center gap-2 font-bold"><input type="radio" name="seat-mode" checked={mode === v} disabled={drawn} onChange={() => setMode(v)} />{t}</span>
-              <span className="mt-1 block text-[.82rem] text-muted">{d}</span>
-            </label>
-          ))}
-        </div>
-        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {mode === 1 && <label className="field">每批人數<input className="input" inputMode="numeric" value={batchSize} disabled={drawn} onChange={(e) => setBatchSize(e.target.value)} /></label>}
-            {mode === 1 && <label className="field">每批時間（分鐘）<input className="input" inputMode="numeric" value={batchMin} disabled={drawn} onChange={(e) => setBatchMin(e.target.value)} /></label>}
-            <label className="field">選位截止<input className="input" type="datetime-local" value={deadline} disabled={drawn} onChange={(e) => setDeadline(e.target.value)} />
-              <small>過了就不能再選，之後才能幫盲盒票配位；留空表示不設截止。</small></label>
-          </div>
-          <div className="grid gap-3 rounded-[var(--radius-ctl)] bg-sunk/60 p-4 text-[.88rem]">
-            <p className="font-bold">鏈上目前設定</p>
-            <dl className="grid gap-1.5">
-              <div className="flex justify-between gap-3"><dt className="text-muted">方式</dt><dd className="font-bold">{rules ? SEAT_MODE_LABEL[rules.mode] : '讀取中'}</dd></div>
-              {rules?.mode === 1 && <div className="flex justify-between gap-3"><dt className="text-muted">分批</dt><dd>每批 {rules.batchSize} 人／{Math.round(rules.batchSeconds / 60)} 分鐘</dd></div>}
-              <div className="flex justify-between gap-3"><dt className="text-muted">截止</dt><dd>{rules?.seatDeadline ? new Date(rules.seatDeadline * 1000).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '未設定'}</dd></div>
-            </dl>
-            <button type="button" className="btn btn-sm" disabled={!owner || drawn || busy} onClick={saveMode}>{drawn ? '已抽籤，選位方式已鎖定' : '儲存選位方式'}</button>
-          </div>
-        </div>
-      </fieldset>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[32rem] border-collapse text-[.92rem]">
-          <thead><tr className="border-b border-rule text-left text-[.8rem] text-muted">
-            <th className="py-2 font-medium">票區名稱</th><th className="py-2 font-medium">加價（MEC）</th><th className="py-2 font-medium">排數</th><th className="py-2 font-medium">每排座位</th><th className="py-2 font-medium">席數</th><th />
-          </tr></thead>
-          <tbody>
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]">
+      <div className="grid min-w-0 gap-6">
+        {card(1, '票區', '名稱、加價與座位數。抽籤後鎖定。',
+          <div className="grid gap-2">
+            <div className="grid grid-cols-[minmax(0,1fr)_6.5rem_4.5rem_4.5rem_3rem_2rem] gap-2 px-1 text-[.78rem] text-muted max-sm:hidden">
+              <span>票區名稱</span><span>加價 MEC</span><span>排數</span><span>每排</span><span className="text-right">席數</span><span />
+            </div>
             {rows.map((r, i) => (
-              <tr key={i} className="border-b border-rule">
-                <td className="py-2 pr-2"><input className="input py-1.5" value={r.name} disabled={drawn} onChange={(e) => set(i, 'name', e.target.value)} aria-label="票區名稱" /></td>
-                <td className="py-2 pr-2"><input className="input py-1.5" inputMode="decimal" value={r.surcharge} disabled={drawn} onChange={(e) => set(i, 'surcharge', e.target.value)} aria-label="加價" /></td>
-                <td className="py-2 pr-2"><input className="input w-20 py-1.5" inputMode="numeric" value={r.rows} disabled={drawn} onChange={(e) => set(i, 'rows', e.target.value)} aria-label="排數" /></td>
-                <td className="py-2 pr-2"><input className="input w-20 py-1.5" inputMode="numeric" value={r.cols} disabled={drawn} onChange={(e) => set(i, 'cols', e.target.value)} aria-label="每排座位" /></td>
-                <td className="wide py-2">{(Number(r.rows) || 0) * (Number(r.cols) || 0)}</td>
-                <td className="py-2 text-right">{!drawn && rows.length > 1 && <button type="button" className="btn btn-quiet btn-sm" onClick={() => setRows(rows.filter((_, j) => j !== i))}>刪除</button>}</td>
-              </tr>
+              <div key={i} className="grid grid-cols-3 items-end gap-2 max-sm:rounded-[var(--radius-ctl)] max-sm:border max-sm:border-rule max-sm:p-3 sm:grid-cols-[minmax(0,1fr)_6.5rem_4.5rem_4.5rem_3rem_2rem] sm:items-center">
+                <span className="col-span-3 flex min-w-0 items-center gap-2 sm:col-span-1">
+                  <span className={`size-3 shrink-0 rounded-[3px] ${ZONE_TONES[i % ZONE_TONES.length]}`} aria-hidden="true" />
+                  <input className="input py-1.5" value={r.name} disabled={drawn} onChange={(e) => set(i, 'name', e.target.value)} aria-label="票區名稱" />
+                  {!drawn && rows.length > 1 && <button type="button" className="px-1 text-muted hover:text-ink sm:hidden" aria-label={`刪除 ${r.name}`} onClick={() => setRows(rows.filter((_, j) => j !== i))}>✕</button>}
+                </span>
+                {([['surcharge', '加價 MEC', 'decimal'], ['rows', '排數', 'numeric'], ['cols', '每排', 'numeric']] as [keyof Row, string, 'decimal' | 'numeric'][]).map(([k, label, mode]) => (
+                  <label key={k} className="grid gap-1 text-[.75rem] text-muted">
+                    <span className="sm:sr-only">{label}</span>
+                    <input className="input py-1.5 text-ink" inputMode={mode} value={r[k]} disabled={drawn} onChange={(e) => set(i, k, e.target.value)} aria-label={label} />
+                  </label>
+                ))}
+                <span className="wide text-right max-sm:hidden">{(Number(r.rows) || 0) * (Number(r.cols) || 0)}</span>
+                <span className="text-right max-sm:hidden">{!drawn && rows.length > 1 && (
+                  <button type="button" className="text-muted hover:text-ink" aria-label={`刪除 ${r.name}`} onClick={() => setRows(rows.filter((_, j) => j !== i))}>✕</button>
+                )}</span>
+              </div>
             ))}
-          </tbody>
-        </table>
+          </div>,
+          <>
+            {!drawn && <button type="button" className="btn btn-ghost btn-sm" disabled={rows.length >= 16}
+              onClick={() => setRows([...rows, { name: `${String.fromCharCode(65 + rows.length)} 區`, surcharge: '0', rows: '3', cols: '10' }])}>＋ 新增票區</button>}
+            <span className="text-[.85rem] text-muted">{rows.length} 區・共 {seats} 席</span>
+            <span className="flex-1" />
+            <button type="button" className="btn btn-sm" disabled={!owner || drawn || busy} onClick={save}>{drawn ? '已鎖定' : '儲存票區'}</button>
+          </>)}
+
+        {card(2, '選位方式', '中籤者怎麼選座位。抽籤後鎖定。',
+          <div className="grid gap-4">
+            <div className="grid gap-2 sm:grid-cols-3">
+              {([
+                [0, '先搶先贏', '付款後同時開放，先選先得。'],
+                [1, '分批選位', '依抽籤順位分批，輪到才能選。'],
+                [2, '系統配位', '只選票區，依順位配最好的位子。'],
+              ] as [SeatMode, string, string][]).map(([v, t, d]) => (
+                <label key={v} className={`cursor-pointer rounded-[var(--radius-ctl)] border-2 p-3 transition-colors ${mode === v ? 'border-pink bg-pink/5' : 'border-rule hover:border-muted'}`}>
+                  <span className="flex items-center gap-2 font-bold"><input type="radio" name="seat-mode" className="accent-[var(--pink)]" checked={mode === v} disabled={drawn} onChange={() => setMode(v)} />{t}</span>
+                  <span className="mt-1 block text-[.82rem] text-muted">{d}</span>
+                </label>
+              ))}
+            </div>
+            <div className="grid gap-3 sm:grid-cols-3">
+              {mode === 1 && <label className="field">每批人數<input className="input" inputMode="numeric" value={batchSize} disabled={drawn} onChange={(e) => setBatchSize(e.target.value)} /></label>}
+              {mode === 1 && <label className="field">每批時間（分鐘）<input className="input" inputMode="numeric" value={batchMin} disabled={drawn} onChange={(e) => setBatchMin(e.target.value)} /></label>}
+              <label className={`field ${mode === 1 ? '' : 'sm:col-span-2'}`}>選位截止
+                <input className="input" type="datetime-local" value={deadline} disabled={drawn} onChange={(e) => setDeadline(e.target.value)} /></label>
+            </div>
+            <p className="text-[.82rem] text-muted">截止後不能再選位，主辦才能幫盲盒票隨機配位。留空表示不設截止。</p>
+          </div>,
+          <>
+            <span className="text-[.85rem] text-muted">{dirtyMode ? '尚未儲存的變更' : '已與鏈上一致'}</span>
+            <span className="flex-1" />
+            <button type="button" className="btn btn-sm" disabled={!owner || drawn || busy} onClick={saveMode}>{drawn ? '已鎖定' : '儲存選位方式'}</button>
+          </>)}
+
+        {card(3, '抽籤後配位', '依選位方式，在抽籤後由主辦執行。',
+          <ul className="grid gap-3 text-[.9rem]">
+            {rules?.mode === 2 && (
+              <li className="flex flex-wrap items-center justify-between gap-3">
+                <span><strong>依順位自動配位</strong><br /><span className="text-muted">把已選票區的票，依抽籤順位排進該區前排中間的位子。</span></span>
+                <button type="button" className="btn btn-ghost btn-sm" disabled={!owner || !drawn || busy} onClick={assignAutoSeats}>執行</button>
+              </li>
+            )}
+            <li className="flex flex-wrap items-center justify-between gap-3">
+              <span><strong>盲盒隨機配位</strong><br /><span className="text-muted">{rules?.seatDeadline && !closed ? `選位截止（${fmt(rules.seatDeadline)}）後才能執行。` : '用公開亂數，從剩下的空位分配給盲盒票。'}</span></span>
+              <button type="button" className="btn btn-ghost btn-sm" disabled={!owner || !drawn || busy || (!!rules?.seatDeadline && !closed)} onClick={assignBlind}>執行</button>
+            </li>
+          </ul>,
+          <span className="text-[.85rem] text-muted">{drawn ? '已抽籤，可以執行。' : '抽籤後才能執行。'}</span>)}
+
+        {msg && <p className={`result ${msg.tone === 'ok' ? 'result-ok' : msg.tone === 'bad' ? 'result-bad' : ''}`} aria-live="polite">{msg.text}</p>}
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        {!drawn && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setRows([...rows, { name: `${String.fromCharCode(65 + rows.length)} 區`, surcharge: '0', rows: '3', cols: '10' }])} disabled={rows.length >= 16}>新增票區</button>}
-        <span className="text-[.88rem] text-muted">共 {seats} 席{zones ? `・鏈上目前 ${zones.length} 區` : ''}</span>
-        <span className="flex-1" />
-        <button type="button" className="btn" disabled={!owner || drawn || busy} onClick={save}>{drawn ? '已公布結果，座位圖已鎖定' : '儲存座位圖'}</button>
-        {rules?.mode === 2 && <button type="button" className="btn btn-ghost" disabled={!owner || !drawn || busy} onClick={assignAutoSeats}>依順位自動配位</button>}
-        <button type="button" className="btn btn-ghost" disabled={!owner || !drawn || busy || (!!rules?.seatDeadline && !closed)} onClick={assignBlind}
-          title={rules?.seatDeadline && !closed ? '選位截止後才能配位' : undefined}>盲盒隨機配位</button>
-      </div>
-      {msg && <p className={`result ${msg.tone === 'ok' ? 'result-ok' : msg.tone === 'bad' ? 'result-bad' : ''}`} aria-live="polite">{msg.text}</p>}
+
+      <aside className="grid gap-4 lg:sticky lg:top-[calc(var(--head)+1.5rem)]">
+        <section className="rounded-[var(--radius-card)] border border-rule bg-paper p-5">
+          <p className="text-[.8rem] text-muted">目前設定（鏈上）</p>
+          <dl className="mt-3 grid gap-2.5 text-[.9rem]">
+            <div className="flex justify-between gap-3"><dt className="text-muted">總座位</dt><dd className="wide">{zones ? zones.reduce((n, z) => n + z.rows * z.cols, 0) : '—'}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-muted">已占用</dt><dd className="wide">{zones ? zones.reduce((n, z) => n + z.taken.filter(Boolean).length, 0) : '—'}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-muted">選位方式</dt><dd className="font-bold">{rules ? SEAT_MODE_LABEL[rules.mode] : '—'}</dd></div>
+            {rules?.mode === 1 && <div className="flex justify-between gap-3"><dt className="text-muted">分批</dt><dd>{rules.batchSize} 人／{Math.round(rules.batchSeconds / 60)} 分</dd></div>}
+            <div className="flex justify-between gap-3"><dt className="text-muted">選位截止</dt><dd>{rules?.seatDeadline ? fmt(rules.seatDeadline) : '未設定'}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-muted">狀態</dt><dd className="font-bold">{drawn ? (closed ? '選位已截止' : '選位中') : '可編輯'}</dd></div>
+          </dl>
+        </section>
+        <section className="rounded-[var(--radius-card)] border border-rule bg-paper p-5">
+          <p className="mb-3 text-[.8rem] text-muted">座位預覽</p>
+          <div className="mb-3 rounded-[4px] bg-ink/80 py-1 text-center text-[.7rem] font-bold tracking-[.3em] text-paper">STAGE</div>
+          <div className="grid gap-3">
+            {rows.map((r, i) => {
+              const R = Math.min(Number(r.rows) || 0, 20), C = Math.min(Number(r.cols) || 0, 30);
+              const taken = zones?.[i]?.taken;
+              return (
+                <div key={i}>
+                  <p className="mb-1 flex justify-between text-[.75rem]"><span className="font-bold">{r.name || `第 ${i + 1} 區`}</span><span className="text-muted">{Number(r.surcharge) > 0 ? `+${r.surcharge}` : '不加價'}</span></p>
+                  <div className="grid justify-center gap-[3px]" style={{ gridTemplateColumns: `repeat(${C || 1}, minmax(0, 14px))` }}>
+                    {Array.from({ length: R * C }, (_, k) => (
+                      <span key={k} className={`aspect-square rounded-[3px] ${taken?.[k] ? 'bg-muted/40' : ZONE_TONES[i % ZONE_TONES.length]}`} />
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <p className="mt-3 text-[.75rem] text-muted">灰色為已被選走的座位。</p>
+        </section>
+      </aside>
     </div>
   );
 }
