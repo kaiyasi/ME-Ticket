@@ -39,7 +39,7 @@ export const CONFIG = {
   testnet: {
     rpcUrl: 'https://beta-hub-8545.explorer-testnet.me',
     chainId: 400,
-    contractAddress: '0xa135F0Ba8AD3188FB658dB50A8fB5D163Cb39f4B', // ME Live 2026 demo event (default; event.html?e=0x… overrides)
+    contractAddress: '0x30aba125e54b07ebBE8620DF91BEA531109485AF', // ME Live 2026 demo event (default; event.html?e=0x… overrides)
     registryAddress: '0x3D658BA01c168e896832b7b0785D14a43FCf1250', // shared weights + door staff
     relayAddress: '0xeCE74E9b73d6AC9D0Eb6f4128Da8099718106135', // MeRelay (ERC-2771)
     relayerUrl: globalThis.location?.origin ?? '', // same-origin: the host (or next dev) proxies /api to backend/

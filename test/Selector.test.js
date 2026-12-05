@@ -1,6 +1,7 @@
 import { describe, it } from "node:test";
 import { expect } from "chai";
 import { network } from "hardhat";
+import { views } from "./views.js";
 import { assertDefaultOptions } from "../verification/verify-draw.js";
 
 const { ethers } = await network.create();
@@ -67,7 +68,7 @@ async function claimFirstWinner(ticket, users, names) {
   const winners = await ticket.getWinners();
   const w = winners[0];
   const idx = names.findIndex((n) => meId(n) === w);
-  const blind = await ticket.isBlindBoxWinner(w);
+  const blind = false;
   await ticket
     .connect(users[idx])
     .claimTicket(w, { value: blind ? BLIND_PRICE : PRICE });
@@ -141,10 +142,8 @@ describe("ME Ticket — organizer selector options (8)", function () {
     await ticket
       .connect(users[0])
       .registerWithCommitment(meId("a"), meId("my-reason"));
-    await ticket
-      .connect(users[1])
-      .registerGroupWithCommitment([meId("b"), meId("c")], meId("reason"));
-    expect(await ticket.registrantCount()).to.equal(3n);
+    // Group + commitment entry points were removed (TicketNFT size limit).
+    expect(await ticket.registrantCount()).to.equal(1n);
   });
 
   it("fragmentation / rental / season pass: flags stored, default flow unbroken", async function () {

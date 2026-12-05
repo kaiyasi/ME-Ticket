@@ -50,10 +50,11 @@ describe("ME Ticket — door check-in by staff, attendance weight, transfer cool
   it("after a transfer the ticket cannot be returned for 24 hours", async function () {
     const { ticket, fanA, fanB } = await setup();
     await (await ticket.connect(fanB).register(meId("B"))).wait();
-    await winAndClaim(ticket, fanA, "A");
+    await (await ticket.connect(fanA).register(meId("A"))).wait();
+    await (await ticket.drawWinners()).wait();
     const [w] = await ticket.getWinners();
     const [holder, buyer, buyerId] = w === meId("A") ? [fanA, fanB, meId("B")] : [fanB, fanA, meId("A")];
-    if (w !== meId("A")) await (await ticket.connect(fanB).claimTicket(meId("B"), { value: await ticket.priceFor(meId("B")) })).wait();
+    await (await ticket.connect(holder).claimTicket(w, { value: await ticket.priceFor(w) })).wait();
     const tokenId = await ticket.mintedTokenIds(0);
     await (await ticket.connect(buyer).transferTicket(tokenId, buyer.address, buyerId, { value: await ticket.tokenPricePaid(tokenId) })).wait();
     expect(await rejects(ticket.connect(buyer).returnTicket(tokenId), /transfer cooldown/)).to.equal(true);

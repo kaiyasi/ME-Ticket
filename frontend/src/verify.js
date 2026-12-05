@@ -79,9 +79,6 @@ export function parseWeights(text) {
   return Object.keys(weights).length ? weights : null;
 }
 
-export function blindBoxCountFor(totalTickets) {
-  return Math.floor((totalTickets * 5) / 100);
-}
 
 // Default locked-rule selection. groups: [{ groupId, members: [...] }]
 // in registration order. Groups are never split.
@@ -103,12 +100,7 @@ export function runDraw(groups, totalTickets, drawRandomness, weights = null) {
     if (groupWon[g]) continue;
     for (const m of groups[g].members) waitlist.push(m);
   }
-  const blindBoxCount = blindBoxCountFor(totalTickets);
-  const blindBoxWinners =
-    blindBoxCount > 0 && winners.length > 0
-      ? winners.slice(-Math.min(blindBoxCount, winners.length))
-      : [];
-  return { order, winners, waitlist, blindBoxWinners, blindBoxCount };
+  return { order, winners, waitlist };
 }
 
 export function labelToMeId(label) {

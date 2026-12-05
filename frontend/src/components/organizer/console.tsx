@@ -13,6 +13,7 @@ import { Stamp } from '@/components/ui/stamp';
 import { askConfirm, askSecret } from '@/components/ui/secret-dialog';
 import { EVENTS } from '@/lib/events';
 import { SeatAdmin } from './seat-admin';
+import { blindSaleContract, readClearance, type Clearance } from '@/lib/blind';
 import { QrScanner } from './qr-scanner';
 import { seatLabel, seatOfToken } from '@/lib/seats';
 import { RANK, ROLE_LABEL, api, type Org, type OrgDetail } from '@/lib/orgs';
@@ -27,6 +28,7 @@ const REGISTRY_ABI = [
 type Res = { text: string; tone?: 'ok' | 'bad'; tx?: string } | null;
 type Data = {
   regs: number; minted: number; total: number; general: number; blindCount: number; genClaimed: number; blindClaimed: number;
+  genReturned: number; closed: boolean; winners: string[]; claimDeadline: number; clearance: Clearance | null;
   price: string; blindPrice: string; drawn: boolean; revealed: boolean; cancelled: boolean; deadline: number; seed: string; randomness: string; balance: string;
 };
 type LogLine = { id: number; t: string; text: string; tone?: 'ok' | 'bad' };
@@ -135,16 +137,22 @@ export function OrganizerConsole({ session, detail, orgs, onSwitch, onReload, on
   const refresh = useCallback(async () => {
     const t = ticket.current;
     if (!t || !provider.current) return;
-    const [regs, minted, total, general, blindCount, genClaimed, blindClaimed, price, blindPrice, drawn, revealed, cancelled, deadline, seed, randomness, owner, balance, scopeId, scopeLabel, organizer] = await Promise.all([
-      t.registrantCount(), t.mintedCount(), t.totalTickets(), t.generalTickets(), t.blindBoxCount(), t.generalClaimed(), t.blindBoxClaimed(),
+    const [regs, minted, total, genClaimed, blindClaimed, price, blindPrice, drawn, revealed, cancelled, deadline, seed, randomness, owner, balance, scopeId, scopeLabel, organizer,
+      genReturned, closed, winners, claimDeadline] = await Promise.all([
+      t.registrantCount(), t.mintedCount(), t.totalTickets(), t.generalClaimed(), t.blindBoxClaimed(),
       t.ticketPrice(), t.blindBoxPrice(), t.drawn(), t.blindBoxRevealed(), t.cancelled(), t.registrationDeadline(), t.publishedSeed(), t.drawRandomness(),
       t.owner(), provider.current.getBalance(t.target), t.scopeId(), t.scopeLabel(), t.organizer(),
+      t.generalReturned(), t.generalClosed(), t.getWinners(), t.claimDeadline(),
     ]);
+    const meta = EVENTS.find((e) => e.address?.toLowerCase() === String(t.target).toLowerCase());
+    const clearance = live.current && meta?.blindSale ? await readClearance(meta.blindSale).catch(() => null) : null;
+    const general = total, blindCount = blindClaimed;
     setScope({ id: scopeId, label: scopeLabel, organizer });
     setData({
       regs: Number(regs), minted: Number(minted), total: Number(total), general: Number(general), blindCount: Number(blindCount),
       genClaimed: Number(genClaimed), blindClaimed: Number(blindClaimed), price: ethers.formatEther(price), blindPrice: ethers.formatEther(blindPrice),
       drawn, revealed, cancelled, deadline: Number(deadline), seed, randomness, balance: ethers.formatEther(balance),
+      genReturned: Number(genReturned), closed, winners: [...winners], claimDeadline: Number(claimDeadline), clearance,
     });
     void owner;
     if (detail.relayer && registry.current) setRelayerStaff(await registry.current.isStaff(t.target, detail.relayer).catch(() => null));
@@ -277,6 +285,40 @@ export function OrganizerConsole({ session, detail, orgs, onSwitch, onReload, on
     }
   }
   const t = () => ticket.current!;
+  const [clr, setClr] = useState({ count: '1', price: '', deadline: '', all: true });
+
+  async function expireAll() {
+    const sg = await ensureSigner();
+    if (!sg || !data) return;
+    try {
+      const todo: string[] = [];
+      for (const w of data.winners) {
+        const r = await t().registrants(w);
+        if (!r.claimed) todo.push(w);
+      }
+      if (!todo.length) { put('expireAll', '沒有逾期未領的中籤者。'); return; }
+      for (let i = 0; i < todo.length; i++) {
+        put('expireAll', `處理逾期 ${i + 1} / ${todo.length}…`);
+        await (await t().expireClaim(todo[i])).wait();
+      }
+      put('expireAll', `已處理 ${todo.length} 位逾期者，名額已遞補給候補。`, 'ok');
+      note(`處理逾期 ${todo.length} 位`, 'ok');
+      await refresh();
+    } catch (e) { put('expireAll', `處理失敗：${errText(e)}`, 'bad'); }
+  }
+
+  async function openClearance(left: number) {
+    const sg = await ensureSigner();
+    if (!sg || !data || !evMeta?.blindSale) return;
+    const count = Number(clr.count);
+    let price: bigint;
+    try { price = ethers.parseEther(clr.price || '0'); } catch { put('clear', '價格格式不正確。', 'bad'); return; }
+    const dl = clr.deadline ? Math.floor(new Date(clr.deadline).getTime() / 1000) : 0;
+    if (!(count >= 1 && count <= left)) { put('clear', `張數要在 1 到 ${left} 之間。`, 'bad'); return; }
+    if (price <= 0n || price >= ethers.parseEther(data.price)) { put('clear', `價格要大於 0 且低於一般票 ${data.price} MEC。`, 'bad'); return; }
+    if (dl * 1000 <= Date.now()) { put('clear', '截止時間要在未來。', 'bad'); return; }
+    await send('clear', '開放清倉', () => blindSaleContract(evMeta.blindSale!, sg).open(count, price, dl, clr.all));
+  }
   const evMeta = EVENTS.find((e) => e.address?.toLowerCase() === addr.toLowerCase());
   // Door: everything keys on the ME ID. Staff scan the fan's ME Pass code
   // (or type the DID); the backend resolves it through KYC, then we find
@@ -483,7 +525,7 @@ export function OrganizerConsole({ session, detail, orgs, onSwitch, onReload, on
                   <Panel title="票種">
                     <dl className="grid gap-3 text-[.92rem]">
                       <div className="flex justify-between border-b border-rule pb-3"><dt>一般票</dt><dd className="font-bold">{d.price} MEC・{d.general} 張</dd></div>
-                      <div className="flex justify-between border-b border-rule pb-3"><dt>盲盒票</dt><dd className="font-bold">{d.blindPrice} MEC・{d.blindCount} 張</dd></div>
+                      <div className="flex justify-between border-b border-rule pb-3"><dt>盲盒清倉</dt><dd className="font-bold">{d.clearance?.opened ? `${d.clearance.price} MEC・已賣 ${d.clearance.sold} / ${d.clearance.count} 張` : '未開放'}</dd></div>
                       <div className="flex justify-between"><dt>盲盒揭曉</dt><dd className="font-bold">{d.revealed ? '已揭曉' : '未揭曉'}</dd></div>
                     </dl>
                   </Panel>
@@ -513,9 +555,35 @@ export function OrganizerConsole({ session, detail, orgs, onSwitch, onReload, on
 
             {d && section === 'sale' && (
               <Panel title="售票" desc="中籤者 24 小時內選位付款，逾期由候補遞補。">
-                <Op title="揭曉盲盒票面" res={res.reveal ?? null} action={<button type="button" className="btn btn-ghost" disabled={!role.owner || d.revealed || !d.drawn || d.cancelled || d.genClaimed < d.general}
+                <Op title="處理所有逾期未領" res={res.expireAll ?? null} action={<button type="button" className="btn btn-ghost"
+                  disabled={!d.drawn || d.closed || d.cancelled || Date.now() / 1000 <= d.claimDeadline} onClick={() => void expireAll()}>一次處理</button>}>
+                  付款期限（{d.claimDeadline ? new Date(d.claimDeadline * 1000).toLocaleString('zh-TW') : '—'}）過後，把還沒付款的中籤者全部標為逾期，名額依序遞補給候補。開放清倉前要先處理完。
+                </Op>
+                <Op title="開放盲盒清倉" res={res.clear ?? null} action={null}>
+                  {(() => {
+                    const live = d.genClaimed - d.genReturned + d.blindClaimed;
+                    const left = Math.max(0, d.total - live);
+                    const pending = d.winners.length - (d.genClaimed - d.genReturned);
+                    if (!evMeta?.blindSale) return <p>這場活動沒有部署清倉合約。</p>;
+                    if (d.clearance?.opened) return <p>清倉已開放：{d.clearance.price} MEC，已賣 {d.clearance.sold} / {d.clearance.count} 張，{new Date(d.clearance.deadline * 1000).toLocaleString('zh-TW')} 截止，{d.clearance.openToAll ? '開放所有實名用戶' : '限本場登記者'}。</p>;
+                    return (
+                      <div className="grid gap-3">
+                        <p>一般票結束後，把沒人持有的座位用較低價格賣掉。目前空位 <strong className="text-ink">{left}</strong> 張{pending > 0 ? `，還有 ${pending} 位中籤者沒付款（先等付款或處理逾期）` : ''}。開放後一般票就正式結束，不再遞補。</p>
+                        <div className="flex flex-wrap items-end gap-3 text-ink">
+                          <label className="field">張數<input className="input w-24" inputMode="numeric" value={clr.count} onChange={(e) => setClr({ ...clr, count: e.target.value })} /></label>
+                          <label className="field">價格（MEC）<small>要低於 {d.price}</small><input className="input w-28" inputMode="decimal" value={clr.price} onChange={(e) => setClr({ ...clr, price: e.target.value })} /></label>
+                          <label className="field">截止<input className="input" type="datetime-local" value={clr.deadline} onChange={(e) => setClr({ ...clr, deadline: e.target.value })} /></label>
+                          <label className="flex items-center gap-2 pb-2 text-[.9rem]"><input type="checkbox" checked={clr.all} onChange={(e) => setClr({ ...clr, all: e.target.checked })} />開放給所有實名用戶（不只本場登記者）</label>
+                        </div>
+                        <div><button type="button" className="btn" disabled={!role.owner || !d.drawn || d.cancelled || pending > 0 || left === 0}
+                          onClick={() => void openClearance(left)}>開放清倉</button></div>
+                      </div>
+                    );
+                  })()}
+                </Op>
+                <Op title="揭曉盲盒票面" res={res.reveal ?? null} action={<button type="button" className="btn btn-ghost" disabled={!role.owner || d.revealed || !d.closed || d.cancelled}
                   onClick={() => send('reveal', '揭曉盲盒', () => t().revealBlindBox())}>揭曉盲盒</button>}>
-                  一般票售完後才能揭曉，盲盒票會換成正式票面。{!d.revealed && d.genClaimed < d.general && <><br /><span className="text-muted">目前一般票已領 {d.genClaimed} / {d.general} 張，還不能揭曉。座位可以先到「座位圖」用「盲盒隨機配位」分配。</span></>}
+                  清倉開放後可以揭曉，盲盒票換成正式票面（之後賣出的盲盒直接用正式票面）。座位由「座位圖」的盲盒隨機配位分配。
                 </Op>
                 <Op title="處理逾期未領" res={res.expire ?? null} action={<button type="button" className="btn btn-ghost"
                   onClick={() => { if (!f.expireId.trim()) return put('expire', '請輸入 ME ID。', 'bad'); void send('expire', '遞補', () => t().expireClaim(meIdOf(f.expireId))); }}>遞補</button>}>

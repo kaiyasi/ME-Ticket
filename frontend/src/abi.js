@@ -575,19 +575,6 @@ export const TICKET_ABI = [
   },
   {
     "inputs": [],
-    "name": "BLIND_BOX_BPS",
-    "outputs": [
-      {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [],
     "name": "BUNDLE_FULL",
     "outputs": [
       {
@@ -838,19 +825,6 @@ export const TICKET_ABI = [
   },
   {
     "inputs": [],
-    "name": "blindBoxCount",
-    "outputs": [
-      {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [],
     "name": "blindBoxPrice",
     "outputs": [
       {
@@ -870,6 +844,19 @@ export const TICKET_ABI = [
         "internalType": "bool",
         "name": "",
         "type": "bool"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "blindSeller",
+    "outputs": [
+      {
+        "internalType": "address",
+        "name": "",
+        "type": "address"
       }
     ],
     "stateMutability": "view",
@@ -978,6 +965,13 @@ export const TICKET_ABI = [
     "type": "function"
   },
   {
+    "inputs": [],
+    "name": "closeGeneral",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
     "inputs": [
       {
         "internalType": "bytes32",
@@ -1044,6 +1038,19 @@ export const TICKET_ABI = [
   },
   {
     "inputs": [],
+    "name": "drawnAt",
+    "outputs": [
+      {
+        "internalType": "uint64",
+        "name": "",
+        "type": "uint64"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
     "name": "droppedCount",
     "outputs": [
       {
@@ -1083,7 +1090,20 @@ export const TICKET_ABI = [
   },
   {
     "inputs": [],
-    "name": "generalTickets",
+    "name": "generalClosed",
+    "outputs": [
+      {
+        "internalType": "bool",
+        "name": "",
+        "type": "bool"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "generalReturned",
     "outputs": [
       {
         "internalType": "uint256",
@@ -1121,19 +1141,6 @@ export const TICKET_ABI = [
         "internalType": "uint32[]",
         "name": "",
         "type": "uint32[]"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "getWaitlist",
-    "outputs": [
-      {
-        "internalType": "bytes32[]",
-        "name": "",
-        "type": "bytes32[]"
       }
     ],
     "stateMutability": "view",
@@ -1198,17 +1205,12 @@ export const TICKET_ABI = [
   {
     "inputs": [
       {
-        "internalType": "address",
-        "name": "owner",
-        "type": "address"
-      },
-      {
-        "internalType": "address",
-        "name": "operator",
-        "type": "address"
+        "internalType": "bytes32",
+        "name": "",
+        "type": "bytes32"
       }
     ],
-    "name": "isApprovedForAll",
+    "name": "holdsTicket",
     "outputs": [
       {
         "internalType": "bool",
@@ -1222,12 +1224,17 @@ export const TICKET_ABI = [
   {
     "inputs": [
       {
-        "internalType": "bytes32",
-        "name": "meId",
-        "type": "bytes32"
+        "internalType": "address",
+        "name": "owner",
+        "type": "address"
+      },
+      {
+        "internalType": "address",
+        "name": "operator",
+        "type": "address"
       }
     ],
-    "name": "isBlindBoxWinner",
+    "name": "isApprovedForAll",
     "outputs": [
       {
         "internalType": "bool",
@@ -1274,6 +1281,24 @@ export const TICKET_ABI = [
       }
     ],
     "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "address",
+        "name": "to",
+        "type": "address"
+      },
+      {
+        "internalType": "bytes32",
+        "name": "meId",
+        "type": "bytes32"
+      }
+    ],
+    "name": "mintBlind",
+    "outputs": [],
+    "stateMutability": "payable",
     "type": "function"
   },
   {
@@ -1450,6 +1475,25 @@ export const TICKET_ABI = [
     "inputs": [
       {
         "internalType": "bytes32",
+        "name": "",
+        "type": "bytes32"
+      }
+    ],
+    "name": "rankOf",
+    "outputs": [
+      {
+        "internalType": "uint32",
+        "name": "",
+        "type": "uint32"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "bytes32",
         "name": "meId",
         "type": "bytes32"
       }
@@ -1486,47 +1530,6 @@ export const TICKET_ABI = [
       }
     ],
     "name": "registerGroupWithBundle",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "bytes32[]",
-        "name": "meIds",
-        "type": "bytes32[]"
-      },
-      {
-        "internalType": "bytes32",
-        "name": "",
-        "type": "bytes32"
-      }
-    ],
-    "name": "registerGroupWithCommitment",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "bytes32[]",
-        "name": "meIds",
-        "type": "bytes32[]"
-      },
-      {
-        "internalType": "bytes32",
-        "name": "",
-        "type": "bytes32"
-      },
-      {
-        "internalType": "uint8",
-        "name": "bundle",
-        "type": "uint8"
-      }
-    ],
-    "name": "registerGroupWithCommitmentAndBundle",
     "outputs": [],
     "stateMutability": "nonpayable",
     "type": "function"
@@ -1842,6 +1845,19 @@ export const TICKET_ABI = [
   {
     "inputs": [
       {
+        "internalType": "address",
+        "name": "s",
+        "type": "address"
+      }
+    ],
+    "name": "setBlindSeller",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
         "internalType": "bytes32",
         "name": "next",
         "type": "bytes32"
@@ -2122,25 +2138,6 @@ export const TICKET_ABI = [
         "internalType": "address",
         "name": "",
         "type": "address"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "bytes32",
-        "name": "meId",
-        "type": "bytes32"
-      }
-    ],
-    "name": "waitlistPositionOf",
-    "outputs": [
-      {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
       }
     ],
     "stateMutability": "view",
