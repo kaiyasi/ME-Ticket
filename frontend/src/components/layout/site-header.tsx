@@ -46,7 +46,7 @@ export function SiteHeader() {
           {organizer
             ? <Link href="/" className="btn btn-quiet btn-sm">回到售票首頁</Link>
             : <>
-                <Link href="/organizer/" className="btn btn-quiet btn-sm hidden lg:inline-flex">我要辦活動</Link>
+                <Link href="/organizer/" className="btn btn-quiet btn-sm hidden lg:inline-flex">我的活動</Link>
                 <Link href="/profile/#tickets" className="btn btn-quiet btn-sm hidden sm:inline-flex" aria-current={path.startsWith('/profile') ? 'page' : undefined}>我的票券</Link>
               </>}
           <ThemeToggle />
