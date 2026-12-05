@@ -15,6 +15,8 @@ import { StepCard, Result } from './step-card';
 import { DrawReel } from './draw-reel';
 import { QrPass } from './qr-pass';
 import { VerifyPanel } from './verify-panel';
+import { SeatPicker } from './seat-picker';
+import { seatLabel, useSeatMap } from '@/lib/seats';
 import { saleState, useEventInfo, useNow } from './use-event-info';
 import { bundleById, bundleTotalMec, flowSteps, useFanFlow } from './use-fan-flow';
 
@@ -45,6 +47,9 @@ export function EventView({ ev }: { ev: EventItem }) {
   const [transferTo, setTransferTo] = useState('');
   const [copied, setCopied] = useState(false);
   const live = useLive();
+  const seatMap = useSeatMap(ev.seatMap);
+  const seated = !!ev.seatMap && !s.blindBox;
+  const needsSeat = seated && live && s.winner && (!s.claimed ? true : !s.mySeat && !s.returned && !s.transferred);
   const reduce = useReducedMotion();
   const tabsRef = useRef<HTMLDivElement>(null);
   useEffect(() => { if (/#(tickets|verify)$/.test(location.hash)) setTab(location.hash.slice(1) as Tab); }, []);
@@ -65,7 +70,7 @@ export function EventView({ ev }: { ev: EventItem }) {
       <span className="absolute top-4 right-[10%] left-[10%] h-[3px] bg-[repeating-linear-gradient(90deg,var(--rule)_0_8px,transparent_8px_14px)]" aria-hidden="true" />
       <motion.span className="absolute top-4 left-[10%] h-[3px] w-[80%] origin-left bg-blue" aria-hidden="true"
         initial={false} animate={{ scaleX: steps.progress }} transition={{ type: 'spring', stiffness: 120, damping: 22 }} />
-      {['登入', '登記', '開獎', '領票', '入場'].map((name, i) => {
+      {['登入', '登記', '開獎', ev.seatMap ? '選位付款' : '領票', '入場'].map((name, i) => {
         const st = steps.status(i + 1);
         return (
           <li key={name} className="relative z-[1] grid justify-items-center gap-1 text-center">
@@ -226,8 +231,19 @@ export function EventView({ ev }: { ev: EventItem }) {
     <div>
       {stepper}
       <div className="grid gap-3">
-        <StepCard n={4} title="領票" status={steps.status(4)} summary={steps.summaries[4]}
+        <StepCard n={4} title={ev.seatMap ? '選位與付款' : '領票'} status={steps.status(4)} summary={steps.summaries[4]}
           lockNote={s.drawn && !s.winner ? `候補中：第 ${s.waitlistPosition} 位，遞補後才能領票。` : '先完成上一步：開獎並抽中。'}>
+          {needsSeat && seatMap.zones && (
+            <div className="mb-6">
+              <h4 className="mb-3 text-[1.02rem]">{s.claimed ? '重新選位' : '第一步：選座位'}</h4>
+              <SeatPicker zones={seatMap.zones} seatMap={ev.seatMap!} basePriceMec={String(Number(info.price) + Number(bundle.addonMec))}
+                value={s.seat} onChange={flow.setSeat} disabled={s.depositChecking || s.seatBusy} />
+              {s.claimed && <button type="button" className="btn mt-3" onClick={flow.pickSeat} disabled={!s.seat || s.seatBusy}>{s.seatBusy ? '選位中…' : '確認這個座位'}</button>}
+            </div>
+          )}
+          {needsSeat && !seatMap.zones && <p className="mb-4 text-[.9rem] text-muted">{seatMap.error ? `座位圖讀取失敗：${seatMap.error}` : '座位圖讀取中…'}</p>}
+          {seated && s.claimed && s.mySeat && <p className="mb-4 rounded-[var(--radius-ctl)] bg-blue-soft px-4 py-3 font-bold text-blue-text">你的座位：{seatLabel(seatMap.zones, s.mySeat)}</p>}
+          {ev.seatMap && s.blindBox && s.winner && <p className="mb-4 text-[.9rem] text-muted">盲盒票不用選位，開演前由系統從剩餘座位隨機配位，結果可用公開亂數驗證。</p>}
           <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
             <div className="flex justify-center">
               {s.claimed
@@ -264,7 +280,7 @@ export function EventView({ ev }: { ev: EventItem }) {
                       <Result msg={s.msg.claim} />
                     </div>
                   ) : (
-                    <p className="mt-4 text-[.85rem] text-muted">正在取得付款地址…</p>
+                    <p className="mt-4 text-[.85rem] text-muted">{seated && !s.seat ? '選好座位後，這裡會顯示付款地址與金額。' : '正在取得付款地址…'}</p>
                   )
                 ) : null
               ) : (

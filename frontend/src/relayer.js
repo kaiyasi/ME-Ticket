@@ -16,6 +16,7 @@ const ERRORS = {
   key_mismatch: '簽署地址和 ME ID 不符。',
   payment_used: '這筆付款已經用過。',
   underpaid: '付款金額不足。',
+  seat_taken: '這個座位剛被選走了，請換一個座位。',
   bad_payment: '找不到這筆付款，請確認交易已完成。',
   deposit_unavailable: '付款地址尚未設定，請稍後再試。',
   unknown_event: '不是 ME Ticket 的活動。',
@@ -110,15 +111,16 @@ export function createRelayerClient({ signer, signArbitrary, baseUrl = CONFIG.te
       return post('/api/logout', {}, baseUrl).catch(() => ({}));
     },
     whoami: async () => post('/api/whoami', await signed('whoami'), baseUrl),
-    deposit: async () => session
-      ? post('/api/deposit', { contract, action: 'deposit', args: {} }, baseUrl)
-      : post('/api/deposit', await signed('deposit'), baseUrl),
-    checkDeposit: async () => session
-      ? post('/api/deposit/check', { contract, action: 'checkDeposit', args: {} }, baseUrl)
-      : post('/api/deposit/check', await signed('checkDeposit'), baseUrl),
+    deposit: async (args = {}) => session
+      ? post('/api/deposit', { contract, action: 'deposit', args }, baseUrl)
+      : post('/api/deposit', await signed('deposit', args), baseUrl),
+    checkDeposit: async (args = {}) => session
+      ? post('/api/deposit/check', { contract, action: 'checkDeposit', args }, baseUrl)
+      : post('/api/deposit/check', await signed('checkDeposit', args), baseUrl),
     register: async (bundle = 0) => call('register', { bundle }),
     registerGroup: async (members, bundle = 0) => call('registerGroup', { members, bundle }),
-    claim: async (paymentTx) => call('claim', paymentTx ? { paymentTx } : {}),
+    claim: async (paymentTx, seat) => call('claim', { ...(paymentTx ? { paymentTx } : {}), ...(seat ? { seat } : {}) }),
+    pickSeat: async (tokenId, seat) => call('seat', { tokenId: String(tokenId), seat }),
     transfer: async (tokenId, paymentTx) => call('transfer', { tokenId: String(tokenId), paymentTx }),
     returnTicket: async (tokenId) => call('return', { tokenId: String(tokenId) }),
   };

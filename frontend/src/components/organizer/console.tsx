@@ -12,6 +12,7 @@ import { Roll } from '@/components/ui/roll';
 import { Stamp } from '@/components/ui/stamp';
 import { askConfirm, askSecret } from '@/components/ui/secret-dialog';
 import { EVENTS } from '@/lib/events';
+import { SeatAdmin } from './seat-admin';
 
 const REGISTRY_ABI = [
   'function setStaff(address eventContract, address staff, bool allowed)',
@@ -34,6 +35,7 @@ function meIdOf(text: string) {
 const when = (sec: number) => (sec ? new Date(sec * 1000).toLocaleString('zh-TW', { hour12: false }) : '—');
 
 const PHASES = [
+  { id: 'ph-seat', label: '座位圖', dot: 'bg-blue' },
   { id: 'ph-draw', label: '開獎', dot: 'bg-pink' },
   { id: 'ph-sale', label: '售票', dot: 'bg-yellow' },
   { id: 'ph-door', label: '入場', dot: 'bg-blue' },
@@ -437,6 +439,14 @@ export function OrganizerConsole() {
           </nav>
 
           <div className="grid min-w-0 gap-12">
+            <section id="ph-seat" aria-labelledby="ph-seat-h" className="scroll-mt-[calc(var(--head)+1rem)]">
+              <h2 id="ph-seat-h" className="mb-4 flex flex-wrap items-baseline gap-x-3 pb-1 text-[1.3rem]">座位圖 <small className="text-[.88rem] font-normal text-muted">開獎前設定票區與座位，開獎後鎖定</small></h2>
+              <div className="card p-6">
+                <SeatAdmin seatMap={EVENTS.find((e) => e.address?.toLowerCase() === addr.toLowerCase())?.seatMap} ticket={addr}
+                  signer={signer.current} owner={role.owner} drawn={!!d?.drawn} onLog={note} />
+              </div>
+            </section>
+
             <section id="ph-draw" aria-labelledby="ph-draw-h" className="scroll-mt-[calc(var(--head)+1rem)]">
               <h2 id="ph-draw-h" className="mb-4 flex flex-wrap items-baseline gap-x-3 pb-1 text-[1.3rem]">開獎 <small className="text-[.88rem] font-normal text-muted">登記截止後由主辦方執行，只能一次</small></h2>
               <dl className="tfield mb-5 grid gap-3 sm:grid-cols-3">

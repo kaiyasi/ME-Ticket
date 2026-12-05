@@ -16,6 +16,7 @@ import { addHistory, setAccount } from '@/lib/account';
 import { errText, isLiveHost, localProvider, testnetProvider } from '@/lib/live';
 import { askConfirm, askSecret, askText } from '@/components/ui/secret-dialog';
 import type { EventItem } from '@/lib/types';
+import { seatOfToken, type Seat } from '@/lib/seats';
 
 export type Msg = { text: string; tone?: 'ok' | 'bad' } | null;
 export type FlowState = {
@@ -25,6 +26,7 @@ export type FlowState = {
   claimed: boolean; checkedIn: boolean; checkedInAt: string | null; transferred: boolean; returned: boolean; cancelled: boolean;
   claimDeadlineMs: number | null; tokenId: number | null; buyMode: boolean;
   deposit: { address: string; me1: string; priceMec: string } | null; depositChecking: boolean;
+  seat: Seat | null; mySeat: { zone: number; row: number; col: number } | null; seatBusy: boolean;
   msg: Record<'login' | 'register' | 'draw' | 'recompute' | 'claim' | 'transfer' | 'checkin' | 'cancel', Msg>;
   verifyPrefill: { seed: string; blockHash: string; tickets: string; onchain: string; note: string } | null;
 };
@@ -34,7 +36,7 @@ const initial: FlowState = {
   drawn: false, drawing: null, winner: false, blindBox: false, waitlistPosition: 0, waitlistAhead: 0,
   claimed: false, checkedIn: false, checkedInAt: null, transferred: false, returned: false, cancelled: false,
   claimDeadlineMs: null, tokenId: null, buyMode: false,
-  deposit: null, depositChecking: false,
+  deposit: null, depositChecking: false, seat: null, mySeat: null, seatBusy: false,
   msg: { login: null, register: null, draw: null, recompute: null, claim: null, transfer: null, checkin: null, cancel: null },
   verifyPrefill: null,
 };
@@ -122,12 +124,14 @@ export function useFanFlow(ev: EventItem) {
     if (!live.current || !state.meId || !state.winner || state.claimed) return;
     const client = chain.current.client;
     if (!client) return;
+    // Seated events: the amount depends on the zone, so wait for a seat.
+    if (ev.seatMap && !state.blindBox && !state.seat) { patch({ deposit: null }); return; }
     let gone = false;
-    client.deposit()
+    client.deposit(state.seat ? { seat: state.seat } : {})
       .then((d) => { if (!gone) patch({ deposit: { address: d.address, me1: d.me1, priceMec: d.priceMec } }); })
       .catch(() => { /* the check button will report the error */ });
     return () => { gone = true; };
-  }, [state.meId, state.winner, state.claimed, patch]);
+  }, [state.meId, state.winner, state.claimed, state.seat, state.blindBox, ev.seatMap, patch]);
 
   // Applies a verified identity (from a fresh signature or an existing
   // session cookie) and restores this fan's state for the event.
@@ -146,6 +150,7 @@ export function useFanFlow(ev: EventItem) {
       if (tokenId !== null) {
         patch({ claimed: true, tokenId });
         say('claim', `你持有票券 #${tokenId}。`, 'ok');
+        if (ev.seatMap) patch({ mySeat: await seatOfToken(ev.seatMap, tokenId).catch(() => null) });
       }
     }
     if (!ref.current.claimed) patch({ buyMode: true });
@@ -326,17 +331,21 @@ export function useFanFlow(ev: EventItem) {
         if (!client) return say('claim', '請先登入。', 'bad');
         patch({ depositChecking: true });
         try {
-          const info = await client.checkDeposit();
+          if (ev.seatMap && !s.blindBox && !s.seat) { say('claim', '請先在座位圖上選一個座位。', 'bad'); return; }
+          const seatArgs = s.seat && !s.blindBox ? { seat: s.seat } : {};
+          const info = await client.checkDeposit(seatArgs);
           if (!info.paid) {
             say('claim', `尚未收到付款（目前 ${Number(info.balanceMec).toFixed(4)} / ${info.priceMec} MEC）。轉帳後約 15–30 秒再按一次。`);
             return;
           }
           say('claim', '已收到付款，領票中…');
-          const r = await client.claim();
+          const r = await client.claim(undefined, seatArgs.seat);
           addHistory({ event: ev.slug, action: '付款領票', tx: r.txHash });
           const tokenId = await findMyToken();
-          patch({ claimed: true, claimPriceMec: info.priceMec, tokenId, depositChecking: false });
-          say('claim', `領票成功（ME 測試網）：票券 #${tokenId}，已付 ${info.priceMec} MEC，交易 ${r.txHash}。`, 'ok');
+          const mySeat = ev.seatMap && tokenId !== null ? await seatOfToken(ev.seatMap, tokenId).catch(() => null) : null;
+          patch({ claimed: true, claimPriceMec: info.priceMec, tokenId, mySeat, seat: null, depositChecking: false });
+          if (r.seatError) say('claim', `已領到票券 #${tokenId}，但你選的座位剛被別人選走，座位加價已退回付款地址。請在下方重新選位。`, 'bad');
+          else say('claim', `領票成功（ME 測試網）：票券 #${tokenId}，已付 ${info.priceMec} MEC，交易 ${r.txHash}。`, 'ok');
         } finally {
           patch({ depositChecking: false });
         }
@@ -416,7 +425,26 @@ export function useFanFlow(ev: EventItem) {
 
   const setBundle = useCallback((bundle: number) => patch({ bundle }), [patch]);
 
-  return { state, live, login, register, draw, recompute, claim, transfer, returnTicket, cancelSim, checkIn, setBundle };
+  const setSeat = useCallback((seat: Seat | null) => patch({ seat }), [patch]);
+
+  // Holder without a seat (e.g. their pick was taken at the last second).
+  const pickSeat = useCallback(async () => {
+    const s = ref.current;
+    const client = chain.current.client;
+    if (!client || !s.seat || s.tokenId == null || !ev.seatMap) return;
+    patch({ seatBusy: true });
+    try {
+      const info = await client.checkDeposit({ seat: s.seat });
+      if (!info.paid) { say('claim', `座位加價 ${info.priceMec} MEC 尚未收到（付款地址 ${info.address}）。`); return; }
+      const r = await client.pickSeat(s.tokenId, s.seat);
+      addHistory({ event: ev.slug, action: '選位', tx: r.txHash });
+      patch({ mySeat: await seatOfToken(ev.seatMap, s.tokenId), seat: null });
+      say('claim', `選位完成，交易 ${r.txHash}。`, 'ok');
+    } catch (err) { say('claim', `選位失敗：${errText(err)}`, 'bad'); }
+    finally { patch({ seatBusy: false }); }
+  }, [ev, patch, say]);
+
+  return { state, live, login, register, draw, recompute, claim, transfer, returnTicket, cancelSim, checkIn, setBundle, setSeat, pickSeat };
 }
 
 /** Which of the five steps are done, and which one is current. */
