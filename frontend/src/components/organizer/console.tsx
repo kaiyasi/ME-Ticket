@@ -13,12 +13,15 @@ import { Stamp } from '@/components/ui/stamp';
 import { askConfirm, askSecret } from '@/components/ui/secret-dialog';
 import { EVENTS } from '@/lib/events';
 import { SeatAdmin } from './seat-admin';
+import { QrScanner } from './qr-scanner';
+import { parseEntryPayload } from '@/components/event/qr-pass';
+import { seatLabel, seatOfToken } from '@/lib/seats';
 
 const REGISTRY_ABI = [
   'function setStaff(address eventContract, address staff, bool allowed)',
   'function isStaff(address eventContract, address account) view returns (bool)',
 ];
-type Res = { text: string; tone?: 'ok' | 'bad' } | null;
+type Res = { text: string; tone?: 'ok' | 'bad'; tx?: string } | null;
 type Data = {
   regs: number; minted: number; total: number; general: number; blindCount: number; genClaimed: number; blindClaimed: number;
   price: string; blindPrice: string; drawn: boolean; revealed: boolean; cancelled: boolean; deadline: number; seed: string; randomness: string; balance: string;
@@ -63,7 +66,8 @@ function ResLine({ res, className = '' }: { res: Res | undefined; className?: st
   return (
     <AnimatePresence initial={false}>
       {res && <motion.p key={res.text} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
-        className={`result ${className} ${res.tone === 'ok' ? 'result-ok' : res.tone === 'bad' ? 'result-bad' : ''}`} aria-live="polite">{res.text}</motion.p>}
+        className={`result ${className} ${res.tone === 'ok' ? 'result-ok' : res.tone === 'bad' ? 'result-bad' : ''}`} aria-live="polite">{res.text}
+        {res.tx && <a className="link ml-2 text-[.85rem]" href={`${CONFIG.testnet.explorerUrl}/zh-TW/tx/${res.tx}`} target="_blank" rel="noopener">查看交易紀錄 ↗</a>}</motion.p>}
     </AnimatePresence>
   );
 }
@@ -106,6 +110,8 @@ export function OrganizerConsole() {
   const [netLine, setNetLine] = useState('');
   const [f, setF] = useState({ expireId: '', ciToken: '', ciMeId: '', staff: '' });
   const [section, setSection] = useState<Section>('overview');
+  const [scanning, setScanning] = useState(false);
+  const [door, setDoor] = useState<{ ok: boolean; text: string; tokenId?: string; meId?: string } | null>(null);
   const [scope, setScope] = useState<{ id: string; label: string; organizer: string } | null>(null);
   const [seriesName, setSeriesName] = useState('');
   const [owned, setOwned] = useState<{ slug: string; title: string; date: string; address: string }[]>([]);
@@ -119,7 +125,7 @@ export function OrganizerConsole() {
     setLog((l) => [...l, { id: ++seq.current, t: new Date().toLocaleTimeString('zh-TW', { hour12: false }), text, tone }]);
   }, []);
   useEffect(() => { logBox.current?.scrollTo({ top: logBox.current.scrollHeight, behavior: 'smooth' }); }, [log]);
-  const put = (k: string, text: string, tone?: 'ok' | 'bad') => setRes((r) => ({ ...r, [k]: { text, tone } }));
+  const put = (k: string, text: string, tone?: 'ok' | 'bad', tx?: string) => setRes((r) => ({ ...r, [k]: { text, tone, tx } }));
 
   const refresh = useCallback(async () => {
     const t = ticket.current;
@@ -286,9 +292,9 @@ export function OrganizerConsole() {
     try {
       put(key, `${label}：送出中…`);
       const tx = await fn();
-      put(key, `${label}：等待上鏈 ${tx.hash}`);
+      put(key, `${label}：處理中，約需 15 秒…`);
       const r = await tx.wait();
-      put(key, `${label}完成：區塊 ${r!.blockNumber}，交易 ${r!.hash}`, 'ok');
+      put(key, `${label}完成。`, 'ok', r!.hash);
       note(`${label} 完成 ${r!.hash}`, 'ok');
       await refresh();
     } catch (err) {
@@ -297,13 +303,42 @@ export function OrganizerConsole() {
     }
   }
   const t = () => ticket.current!;
+  const evMeta = EVENTS.find((e) => e.address?.toLowerCase() === addr.toLowerCase());
+  // Door: look a ticket up on-chain and say plainly whether it can enter.
+  async function lookupTicket(raw: string, slot?: number) {
+    const id = raw.trim().replace(/^#/, '');
+    if (!/^\d+$/.test(id)) return setDoor({ ok: false, text: '票券編號格式不正確。' });
+    if (slot != null && Math.abs(Math.floor(Date.now() / 1000 / CONFIG.qrRefreshSeconds) - slot) > 2) return setDoor({ ok: false, text: 'QR 碼已過期（可能是截圖），請持票人重新打開票券頁面。' });
+    try {
+      const c = t();
+      if (await c.tokenRefunded(id)) return setDoor({ ok: false, text: `票券 #${id} 已退票。` });
+      await c.ownerOf(id);
+      const meId = await c.tokenMeId(id);
+      const reg = await c.registrants(meId);
+      if (reg.checkedIn) return setDoor({ ok: false, text: `票券 #${id} 已經入場過了。` });
+      let seat = '';
+      if (evMeta?.seatMap) {
+        const st = await seatOfToken(evMeta.seatMap, Number(id)).catch(() => null);
+        if (st) seat = `・座位 ${seatLabel(null, st)}`;
+      }
+      setDoor({ ok: true, text: `票券 #${id}${await c.tokenIsBlindBox(id) ? '・盲盒票' : '・一般票'}${seat}`, tokenId: id, meId });
+    } catch { setDoor({ ok: false, text: `找不到票券 #${id}。` }); }
+  }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const onScanCb = useCallback((text: string) => onScan(text), [addr, evMeta?.seatMap]);
+  const onScan = (text: string) => {
+    setScanning(false);
+    const p = parseEntryPayload(text);
+    if (!p) return setDoor({ ok: false, text: '這不是 ME Ticket 的入場 QR 碼。' });
+    if (p.contract.toLowerCase() !== addr.toLowerCase()) return setDoor({ ok: false, text: '這張票不是這場活動的票。' });
+    void lookupTicket(p.tokenId, p.slot);
+  };
   const signedIn = !!me;
   const d = data;
   const roleText = !me ? '尚未登入，只能檢視' : !data ? '已登入' : role.owner ? '主辦方' : role.staff ? '驗票人員' : '不是這場活動的主辦方或驗票人員';
   const now = Date.now() / 1000;
   const staffAddr = () => { if (!ethers.isAddress(f.staff.trim())) { put('staff', '請輸入有效的 0x 地址。', 'bad'); return null; } return f.staff.trim(); };
 
-  const evMeta = EVENTS.find((e) => e.address?.toLowerCase() === addr.toLowerCase());
   const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
   const inputCls = 'input';
 
@@ -537,16 +572,25 @@ export function OrganizerConsole() {
 
             {d && section === 'door' && (
               <div className="grid gap-6 xl:grid-cols-2">
-                <Panel title="驗票" desc="持票人出示 ME Pass，核對票券編號與 ME ID。通過後票券升級為收藏版，下一場權重 +1%。">
-                  <div className="grid gap-3 sm:grid-cols-[8rem_1fr]">
-                    <label className="field">票券編號<input className={inputCls} inputMode="numeric" value={f.ciToken} onChange={(e) => setF({ ...f, ciToken: e.target.value })} /></label>
-                    <label className="field">持票人 ME ID<input className={inputCls} value={f.ciMeId} onChange={(e) => setF({ ...f, ciMeId: e.target.value })} spellCheck={false} /></label>
-                  </div>
-                  <button type="button" className="btn btn-lg mt-4 w-full sm:w-auto" disabled={!role.staff} onClick={() => {
-                    const id = f.ciToken.trim().replace(/^#/, '');
-                    if (!/^\d+$/.test(id) || !f.ciMeId.trim()) return put('checkin', '請輸入票券編號和持票人的 ME ID。', 'bad');
-                    void send('checkin', `票券 #${id} 入場`, () => t().checkIn(id, meIdOf(f.ciMeId)));
-                  }}>確認入場</button>
+                <Panel title="驗票" desc="掃描持票人手機上的入場 QR 碼，確認票券有效後放行。入場後票券升級為收藏版，下一場權重 +1%。">
+                  <button type="button" className="btn btn-dark btn-lg btn-block" disabled={!role.staff} onClick={() => setScanning(true)}>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10" /></svg>
+                    掃描入場 QR 碼
+                  </button>
+                  {!role.staff && <p className="mt-2 text-[.82rem] text-muted">只有主辦方或驗票人員可以驗票。</p>}
+                  <form className="mt-4 flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); void lookupTicket(f.ciToken); }}>
+                    <label className="field flex-1">或手動輸入票券編號<input className={inputCls} inputMode="numeric" placeholder="例如 12" value={f.ciToken} onChange={(e) => setF({ ...f, ciToken: e.target.value })} /></label>
+                    <button type="submit" className="btn btn-ghost">查詢</button>
+                  </form>
+                  {door && (
+                    <div className={`mt-4 rounded-[var(--radius-card)] border-2 p-4 ${door.ok ? 'border-ok bg-[color-mix(in_srgb,var(--ok)_8%,transparent)]' : 'border-bad bg-[color-mix(in_srgb,var(--bad)_8%,transparent)]'}`}>
+                      <p className={`text-[1.15rem] font-bold ${door.ok ? 'text-ok' : 'text-bad'}`}>{door.ok ? '✓ 有效票券' : '✕ 無法入場'}</p>
+                      <p className="mt-1 text-[.92rem]">{door.text}</p>
+                      {door.ok && door.tokenId && (
+                        <button type="button" className="btn btn-lg btn-block mt-3" onClick={() => void send('checkin', `票券 #${door.tokenId} 入場`, () => t().checkIn(door.tokenId!, door.meId!)).then(() => setDoor(null))}>確認放行</button>
+                      )}
+                    </div>
+                  )}
                   <ResLine res={res.checkin} className="mt-3" />
                 </Panel>
                 <Panel title="驗票人員" desc="指派或取消驗票人員的錢包地址，只有主辦方可以設定。">
@@ -611,6 +655,7 @@ export function OrganizerConsole() {
           </div>
         )}
       </div>
+      {scanning && <QrScanner onResult={onScanCb} onClose={() => setScanning(false)} />}
     </div>
   );
 }

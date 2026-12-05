@@ -30,7 +30,7 @@ export function BuyBox({ ev, info, sale, now, onBuy, onTickets }:
       </ul>
       {ev.open && (
         <dl className="tfield grid grid-cols-3 text-center">
-          <div><dt>已登記</dt><dd><Roll value={info.registrants == null ? '—' : `${info.registrants.toLocaleString()}`} />{info.demo && info.registrants != null && <small className="block text-[.7rem] font-normal text-muted">示範</small>}</dd></div>
+          <div><dt>已登記</dt><dd><Roll value={info.registrants == null || info.demo ? '—' : `${info.registrants.toLocaleString()}`} /></dd></div>
           <div><dt>總票數</dt><dd>{info.total}</dd></div>
           <div><dt>已領票</dt><dd><Roll value={info.minted ?? '—'} /></dd></div>
         </dl>

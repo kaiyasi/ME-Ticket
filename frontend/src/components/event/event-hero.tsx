@@ -6,6 +6,7 @@ import { dateLabel } from '@/lib/events';
 import { Stamp } from '@/components/ui/stamp';
 import { ArrowLeft } from '@/components/ui/icons';
 import type { EventInfo, SaleState } from './use-event-info';
+import { EventActions } from './event-actions';
 
 export function EventHero({ ev, info, sale, onBuy }: { ev: EventItem; info: EventInfo; sale: SaleState; onBuy: () => void }) {
   const deadline = info.deadline ? new Date(info.deadline * 1000) : null;
@@ -31,6 +32,7 @@ export function EventHero({ ev, info, sale, onBuy }: { ev: EventItem; info: Even
             {ev.open && <div className="flex gap-3"><dt className="w-16 shrink-0 text-white/60">登記截止</dt><dd className="font-bold">{deadline ? deadline.toLocaleString('zh-TW', { hour12: false, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '讀取中'}</dd></div>}
           </dl>
           {ev.open && <button type="button" className="btn btn-lg mt-6 w-full sm:w-auto sm:min-w-[12rem]" onClick={onBuy}>立即購票</button>}
+          <EventActions ev={ev} />
         </div>
       </div>
     </section>
