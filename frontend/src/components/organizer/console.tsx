@@ -45,7 +45,7 @@ const SECTION_ICON: Record<Section, (p: { size?: number }) => React.ReactNode> =
 const SECTIONS: { id: Section; label: string; hint: string }[] = [
   { id: 'overview', label: '概況', hint: '銷售與登記數據' },
   { id: 'seats', label: '座位圖', hint: '票區、加價、盲盒配位' },
-  { id: 'draw', label: '開獎', hint: '登記截止後執行一次' },
+  { id: 'draw', label: '抽籤', hint: '登記截止後執行一次' },
   { id: 'sale', label: '售票', hint: '盲盒揭曉、逾期遞補' },
   { id: 'door', label: '入場驗票', hint: '驗票與驗票人員' },
   { id: 'reward', label: '獎勵範圍', hint: '出席加成累計在哪裡' },
@@ -449,7 +449,7 @@ export function OrganizerConsole({ session, detail, orgs, onSwitch, onReload, on
               {d && (
                 <ul aria-label="活動狀態" className="flex flex-wrap gap-2">
                   <li>{roleBadge}</li>
-                  <li><Stamp tone={d.cancelled ? 'pink' : now < d.deadline ? 'pink' : d.drawn ? 'blue' : 'muted'}>{d.cancelled ? '已取消' : now < d.deadline ? '登記中' : d.drawn ? '已開獎' : '待開獎'}</Stamp></li>
+                  <li><Stamp tone={d.cancelled ? 'pink' : now < d.deadline ? 'pink' : d.drawn ? 'blue' : 'muted'}>{d.cancelled ? '已取消' : now < d.deadline ? '登記中' : d.drawn ? '已公布結果' : '待抽籤'}</Stamp></li>
                 </ul>
               )}
             </div>
@@ -469,7 +469,7 @@ export function OrganizerConsole({ session, detail, orgs, onSwitch, onReload, on
                       {[
                         { t: '設定座位圖', done: true, note: evMeta?.seatMap ? '到「座位圖」調整票區' : '本場不劃位' },
                         { t: '登記抽籤', done: now >= d.deadline, note: `截止 ${when(d.deadline)}` },
-                        { t: '開獎', done: d.drawn, note: d.drawn ? `亂數 ${d.randomness.slice(0, 12)}…` : '登記截止後執行' },
+                        { t: '抽籤', done: d.drawn, note: d.drawn ? `亂數 ${d.randomness.slice(0, 12)}…` : '登記截止後執行' },
                         { t: '選位與付款', done: d.drawn && d.genClaimed >= d.general, note: `一般票 ${d.genClaimed}/${d.general}、盲盒 ${d.blindClaimed}/${d.blindCount}` },
                         { t: '入場與結算', done: false, note: '演出當天驗票，結束後結算' },
                       ].map((x, i) => (
@@ -492,21 +492,21 @@ export function OrganizerConsole({ session, detail, orgs, onSwitch, onReload, on
             )}
 
             {d && section === 'seats' && (
-              <Panel title="座位圖" desc="開獎前設定票區、加價與座位數，開獎後鎖定。盲盒票在開獎後由系統隨機配位。">
+              <Panel title="座位圖" desc="抽籤前設定票區、加價與座位數，結果公布後鎖定。盲盒票在結果公布後由系統隨機配位。">
                 <SeatAdmin seatMap={evMeta?.seatMap} ticket={addr} getSigner={ensureSigner} owner={role.owner} drawn={d.drawn} onLog={note} />
               </Panel>
             )}
 
             {d && section === 'draw' && (
-              <Panel title="開獎" desc="登記截止後由主辦方執行，只能一次。">
+              <Panel title="抽籤" desc="登記截止後由主辦方執行，只能一次。">
                 <dl className="tfield mb-6 grid gap-4 sm:grid-cols-3">
                   <div><dt>登記截止</dt><dd>{when(d.deadline)}</dd></div>
                   <div><dt>公開種子（雜湊）</dt><dd><code>{`${d.seed.slice(0, 14)}…`}</code></dd></div>
-                  <div><dt>抽籤亂數</dt><dd><code>{d.drawn ? `${d.randomness.slice(0, 14)}…` : '尚未開獎'}</code></dd></div>
+                  <div><dt>抽籤亂數</dt><dd><code>{d.drawn ? `${d.randomness.slice(0, 14)}…` : '尚未公布結果'}</code></dd></div>
                 </dl>
-                <Op title="執行開獎" res={res.draw ?? null} action={<button type="button" className="btn" disabled={!role.owner || d.drawn || d.cancelled}
-                  onClick={async () => { if (await askConfirm({ title: '現在開獎？', description: `共 ${d.regs} 人登記。開獎只能執行一次，結果寫上鏈後無法更改。`, confirmLabel: '開獎' })) void send('draw', '開獎', async () => { const est = await t().drawWinners.estimateGas(); return t().drawWinners({ gasLimit: (est * 3n) / 2n }); }); }}>開獎</button>}>
-                  依共用權重做單次加權抽籤，任何人都能用公開種子與開獎區塊重算結果。
+                <Op title="執行抽籤" res={res.draw ?? null} action={<button type="button" className="btn" disabled={!role.owner || d.drawn || d.cancelled}
+                  onClick={async () => { if (await askConfirm({ title: '現在抽籤？', description: `共 ${d.regs} 人登記。抽籤只能執行一次，結果寫上鏈後無法更改。`, confirmLabel: '抽籤' })) void send('draw', '抽籤', async () => { const est = await t().drawWinners.estimateGas(); return t().drawWinners({ gasLimit: (est * 3n) / 2n }); }); }}>抽籤</button>}>
+                  依共用權重做單次加權抽籤，任何人都能用公開種子與抽籤區塊重算結果。
                 </Op>
               </Panel>
             )}

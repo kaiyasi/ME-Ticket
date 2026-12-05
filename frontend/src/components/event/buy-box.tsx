@@ -17,10 +17,10 @@ export function BuyBox({ ev, info, sale, now, onBuy, onTickets }:
       </div>
       {ev.open && !info.cancelled && (
         <div>
-          <p className="mb-1.5 text-[.8rem] text-muted">{info.drawn ? '已開獎' : left > 0 ? '距離登記截止' : '登記已截止'}</p>
+          <p className="mb-1.5 text-[.8rem] text-muted">{info.drawn ? '已公布結果' : left > 0 ? '距離登記截止' : '登記已截止'}</p>
           {info.drawn ? <p className="font-bold">中獎者請在 24 小時內領票</p>
             : left > 0 ? <Countdown seconds={left} />
-            : <p className="font-bold">{info.loaded ? '等待主辦方開獎' : '讀取中'}</p>}
+            : <p className="font-bold">{info.loaded ? '等待主辦方抽籤' : '讀取中'}</p>}
         </div>
       )}
       {!ev.open && <p className="font-bold">活動已結束，感謝參與。</p>}

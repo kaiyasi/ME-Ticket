@@ -241,7 +241,7 @@ export function useFanFlow(ev: EventItem) {
           ? await c.registerGroup([s.meIdHash!, ...others.map((d) => ethers.keccak256(ethers.toUtf8Bytes(`me-did:${d}`)))], bundle)
           : await c.register(bundle);
         addHistory({ event: ev.slug, action: '報名抽籤', tx: r.txHash });
-        say('register', `登記完成（${name}）。開獎後結果會顯示在這裡，抽中會請你在 24 小時內選位付款。`, 'ok', r.txHash);
+        say('register', `登記完成（${name}）。結果公布後結果會顯示在這裡，抽中會請你在 24 小時內選位付款。`, 'ok', r.txHash);
       } else if (chain.current.contract) {
         const c = chain.current.contract;
         const tx = bundle > 0
@@ -279,7 +279,7 @@ export function useFanFlow(ev: EventItem) {
         patch({
           drawn: true, drawing: null, winner, blindBox, waitlistPosition: pos, waitlistAhead: Math.max(0, pos - 1),
           claimDeadlineMs: Date.now() + CONFIG.claimWindowHours * 3600e3,
-          verifyPrefill: { seed: CONFIG.publishedSeed, blockHash: prev!.hash!, tickets: String(CONFIG.totalTickets), onchain: (await c.getWinners()).join('\n'), note: '已帶入本次開獎的種子、blockhash 與鏈上中獎名單。貼上登記名單後按「執行驗證」即可對照。' },
+          verifyPrefill: { seed: CONFIG.publishedSeed, blockHash: prev!.hash!, tickets: String(CONFIG.totalTickets), onchain: (await c.getWinners()).join('\n'), note: '已帶入本次抽籤的種子、blockhash 與鏈上中獎名單。貼上登記名單後按「執行驗證」即可對照。' },
         });
       } else {
         // Deterministic demo draw from the published seed and group size.
@@ -293,17 +293,17 @@ export function useFanFlow(ev: EventItem) {
       }
       const s = ref.current;
       say('draw', s.winner
-        ? `開獎完成：你抽中了${s.blindBox ? '（盲盒票，票價較便宜，座位待揭曉）' : ''}！請在 24 小時內完成選位與付款。`
-        : '開獎完成：這次沒抽中，已自動成為候補，不用重新登記。', s.winner ? 'ok' : undefined);
+        ? `抽籤完成：你抽中了${s.blindBox ? '（盲盒票，票價較便宜，座位待揭曉）' : ''}！請在 24 小時內完成選位與付款。`
+        : '抽籤完成：這次沒抽中，已自動成為候補，不用重新登記。', s.winner ? 'ok' : undefined);
     } catch (err) {
       patch({ drawing: null });
-      say('draw', `開獎失敗：${errText(err)}`, 'bad');
+      say('draw', `抽籤失敗：${errText(err)}`, 'bad');
     }
   }, [patch, say]);
 
   const draw = useCallback(async () => {
     const s = ref.current;
-    if (!s.registered) return say('draw', '請先登記，再開獎。', 'bad');
+    if (!s.registered) return say('draw', '請先登記，再抽籤。', 'bad');
     if (s.drawn) return say('draw', '單次抽籤：已經開過獎了，不會重抽。');
     if (s.drawing !== null) return;
     if (live.current) {
@@ -311,8 +311,8 @@ export function useFanFlow(ev: EventItem) {
         if (await chain.current.read!.drawn()) {
           await loadLiveDraw();
           const w = ref.current.winner;
-          say('draw', w ? '開獎完成：你抽中了！請在 24 小時內領票。' : '開獎完成：這次沒抽中，已自動成為候補。', w ? 'ok' : undefined);
-        } else say('draw', '還沒開獎。開獎由主辦方在鏈上執行，開獎後再按一次查看結果。');
+          say('draw', w ? '抽籤完成：你抽中了！請在 24 小時內領票。' : '抽籤完成：這次沒抽中，已自動成為候補。', w ? 'ok' : undefined);
+        } else say('draw', '還沒抽籤。抽籤由主辦方在鏈上執行，結果公布後再按一次查看結果。');
       } catch (err) { say('draw', `讀取鏈上狀態失敗：${errText(err)}`, 'bad'); }
       return;
     }
@@ -332,10 +332,10 @@ export function useFanFlow(ev: EventItem) {
       const c = chain.current.read ?? chain.current.contract;
       if (!c) return say('recompute', '尚未連上合約，無法讀取抽籤亂數。', 'bad');
       if (!(await c.drawn())) {
-        return say('recompute', '尚未開獎：抽籤亂數要等開獎交易上鏈、產生開獎區塊後才能驗證。');
+        return say('recompute', '尚未公布結果：抽籤亂數要等抽籤交易上鏈、產生抽籤區塊後才能驗證。');
       }
       const r = await c.drawRandomness();
-      say('recompute', `鏈上抽籤亂數：${shortHash(r)}（開獎時以公開種子 + 前一區塊雜湊計算；任何人都能用驗證工具獨立重算）`);
+      say('recompute', `鏈上抽籤亂數：${shortHash(r)}（抽籤時以公開種子 + 前一區塊雜湊計算；任何人都能用驗證工具獨立重算）`);
     } catch (err) { say('recompute', `讀取失敗：${errText(err)}`, 'bad'); }
   }, [say]);
 
