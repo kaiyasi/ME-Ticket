@@ -3,6 +3,7 @@
 // zone, taken seats greyed out. Tap a seat to select it.
 import { useMemo, useState } from 'react';
 import type { Seat, Zone } from '@/lib/seats';
+import { addMec } from '@/lib/money';
 import { rowLabel, seatLabel } from '@/lib/seats';
 
 const ZONE_COLORS = ['#e0115f', '#2f4bd6', '#d99a00', '#12784a', '#8a3ffc', '#0e8a99', '#c2410c', '#64748b'];
@@ -11,7 +12,7 @@ export function SeatPicker({ zones, seatMap, basePriceMec, value, onChange, disa
   { zones: Zone[]; seatMap: string; basePriceMec: string; value: Seat | null; onChange: (s: Seat | null) => void; disabled?: boolean }) {
   const [focusZone, setFocusZone] = useState<number | 'all'>('all');
   const free = useMemo(() => zones.map((z) => z.taken.filter((t) => !t).length), [zones]);
-  const total = (z: Zone) => (Number(basePriceMec) + Number(z.surchargeMec)).toString();
+  const total = (z: Zone) => addMec(basePriceMec, z.surcharge);
   const shown = focusZone === 'all' ? zones : zones.filter((z) => z.index === focusZone);
 
   return (
