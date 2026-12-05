@@ -67,6 +67,7 @@ export function SecretDialogHost() {
   const panel = useRef<HTMLDivElement>(null);
   const firstField = useRef<HTMLInputElement>(null);
   const [mode, setMode] = useState<SecretKind>('phrase');
+  const [advanced, setAdvanced] = useState(false);
   const [words, setWords] = useState<string[]>(() => Array(12).fill(''));
   const [key, setKey] = useState('');
   const [text, setText] = useState('');
@@ -78,7 +79,7 @@ export function SecretDialogHost() {
     if (!req) return;
     setMode(req.secretKinds[0]);
     setWords(Array(12).fill(''));
-    setKey(''); setText(''); setReveal(false); setError(null);
+    setKey(''); setText(''); setReveal(false); setError(null); setAdvanced(false);
     const prev = document.activeElement as HTMLElement | null;
     const t = setTimeout(() => firstField.current?.focus(), 20);
     const onKey = (e: KeyboardEvent) => {
@@ -159,10 +160,15 @@ export function SecretDialogHost() {
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="4" /><path d="M2 21v-1a6 6 0 0 1 9.5-4.9" /><circle cx="18" cy="15" r="2.5" /><path d="M18 17.5V22M18 20h2" /></svg>
               用 Passkey 登入（Face ID／指紋）
             </button>
-            <p className="flex items-center gap-3 text-[.8rem] text-muted before:flex-1 before:border-t before:border-rule after:flex-1 after:border-t after:border-rule">或用助記詞／私鑰</p>
+            <p className="text-center text-[.8rem] text-muted">第一次使用？先用 ME 帳號登入一次，再到「個人資料」綁定 Passkey，之後不必再輸入助記詞。</p>
+            {!advanced ? (
+              <button type="button" className="link cursor-pointer justify-self-center text-[.85rem]" onClick={() => setAdvanced(true)}>用助記詞或私鑰登入（進階）</button>
+            ) : (
+              <p className="rounded-[var(--radius-ctl)] bg-sunk px-3 py-2 text-[.8rem] text-muted">助記詞只在你的瀏覽器裡用來簽一次登入訊息，不會送出或儲存。請只在自己的裝置輸入；任何人私訊要你提供助記詞都是詐騙。</p>
+            )}
           </div>
         )}
-        {req.mode === 'secret' && req.secretKinds.length > 1 && (
+        {!(req.mode === 'secret' && req.passkey && !advanced) && req.mode === 'secret' && req.secretKinds.length > 1 && (
           <div role="tablist" aria-label="登入方式" className="mt-4 flex gap-1 border-b border-rule">
             {([['phrase', '助記詞'], ['key', '私鑰']] as const).filter(([k]) => req.secretKinds.includes(k)).map(([k, label]) => (
               <button key={k} type="button" role="tab" aria-selected={mode === k} tabIndex={mode === k ? 0 : -1}
@@ -172,6 +178,9 @@ export function SecretDialogHost() {
           </div>
         )}
 
+        {req.mode === 'secret' && req.passkey && !advanced ? (
+          <div className="mt-4 flex justify-end"><button type="button" className="btn btn-ghost btn-sm" onClick={() => close(null)}>取消</button></div>
+        ) : (
         <form className="mt-4 grid gap-3" onSubmit={submit}>
           {req.mode === 'confirm' ? null : phrase ? (
             <>
@@ -227,6 +236,7 @@ export function SecretDialogHost() {
               className={`btn btn-sm${req.danger ? ' btn-danger' : ''}`}>{req.confirmLabel ?? (req.mode === 'secret' ? '登入' : '確定')}</button>
           </div>
         </form>
+        )}
       </div>
     </div>
   );

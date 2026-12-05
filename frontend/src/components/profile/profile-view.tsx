@@ -86,7 +86,7 @@ function Login() {
   async function keyLogin() {
     const secret = await askSecret({
       title: '登入 ME Pass',
-      description: '用 ME Pass 帳號的助記詞或私鑰簽名，驗證 ME ID。',
+      description: '驗證你的 ME ID（實名），一人一票。',
       validate: (s) => {
         try { if (s.split(/\s+/).length >= 12) walletFromPhrase(s); else walletFromKey(s.startsWith('0x') ? s : `0x${s}`); return null; }
         catch { return '助記詞或私鑰不正確，請確認單字與順序。'; }
