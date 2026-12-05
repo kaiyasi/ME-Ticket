@@ -4,7 +4,7 @@ export type Role = 'owner' | 'admin' | 'staff' | 'viewer';
 export const ROLE_LABEL: Record<Role, string> = { owner: '擁有者', admin: '管理者', staff: '驗票人員', viewer: '檢視者' };
 export const ROLE_DESC: Record<Role, string> = {
   owner: '全部權限，含成員管理、組織資料與收款錢包',
-  admin: '活動營運：開獎、售票、座位、獎勵、結算；可邀請驗票人員與檢視者',
+  admin: '活動營運：抽籤、售票、座位、獎勵、結算；可邀請驗票人員與檢視者',
   staff: '只能使用入場驗票',
   viewer: '只能查看活動數據與紀錄',
 };

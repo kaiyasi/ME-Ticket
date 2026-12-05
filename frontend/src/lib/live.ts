@@ -17,7 +17,7 @@ export function testnetProvider() {
 }
 // Contract revert reasons and network errors -> plain Chinese.
 const FRIENDLY: [RegExp, string][] = [
-  [/draw already run|single draw only/i, '這場已經開過獎了。'], [/draw not run/i, '還沒開獎。'],
+  [/draw already run|single draw only/i, '這場已經開過獎了。'], [/draw not run/i, '還沒抽籤。'],
   [/registration closed/i, '登記已經截止。'], [/no registrants/i, '還沒有人登記。'],
   [/general tickets not sold out/i, '一般票還沒售完，暫時不能揭曉盲盒。'], [/staff only/i, '你不是這場活動的驗票人員。'],
   [/already checked in/i, '這張票已經入場過了。'], [/already claimed|already holds a ticket|one person one ticket/i, '你已經持有這場的票了。'],

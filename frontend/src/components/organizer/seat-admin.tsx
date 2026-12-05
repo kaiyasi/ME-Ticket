@@ -97,7 +97,7 @@ export function SeatAdmin({ seatMap, ticket, getSigner, owner, drawn, onLog }:
         {!drawn && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setRows([...rows, { name: `${String.fromCharCode(65 + rows.length)} 區`, surcharge: '0', rows: '3', cols: '10' }])} disabled={rows.length >= 16}>新增票區</button>}
         <span className="text-[.88rem] text-muted">共 {seats} 席{zones ? `・鏈上目前 ${zones.length} 區` : ''}</span>
         <span className="flex-1" />
-        <button type="button" className="btn" disabled={!owner || drawn || busy} onClick={save}>{drawn ? '已開獎，座位圖已鎖定' : '儲存座位圖'}</button>
+        <button type="button" className="btn" disabled={!owner || drawn || busy} onClick={save}>{drawn ? '已公布結果，座位圖已鎖定' : '儲存座位圖'}</button>
         <button type="button" className="btn btn-ghost" disabled={!owner || !drawn || busy} onClick={assignBlind}>盲盒隨機配位</button>
       </div>
       {msg && <p className={`result ${msg.tone === 'ok' ? 'result-ok' : msg.tone === 'bad' ? 'result-bad' : ''}`} aria-live="polite">{msg.text}</p>}

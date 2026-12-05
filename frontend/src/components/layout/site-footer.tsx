@@ -12,7 +12,7 @@ export function SiteFooter() {
       <div className="mx-auto grid w-[min(var(--container-page),100%-2.5rem)] gap-10 py-12 md:grid-cols-[1.4fr_repeat(3,1fr)]">
         <div>
           <p className="wide text-[1.5rem] leading-none">ME Ticket</p>
-          <p className="mt-3 max-w-[22rem] text-[.88rem] leading-relaxed opacity-75">實名抽籤售票平台。一人一籤、票面價轉讓、開獎結果任何人都能驗證。票券發行於 ME Network。</p>
+          <p className="mt-3 max-w-[22rem] text-[.88rem] leading-relaxed opacity-75">實名抽籤售票平台。一人一籤、票面價轉讓、抽籤結果任何人都能驗證。票券發行於 ME Network。</p>
         </div>
         {COLS.map((c) => (
           <nav key={c.title} aria-label={c.title}>
