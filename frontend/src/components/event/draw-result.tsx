@@ -65,7 +65,7 @@ export function DrawResult({ info, s, onBuy, onLogin }: { info: EventInfo; s: Fl
         </details>
       </aside>
       <details className="lg:col-span-2 rounded-[var(--radius-card)] border border-rule p-5">
-        <summary className="cursor-pointer font-bold">自己重算驗證（進階）</summary>
+        <summary className="cursor-pointer font-bold">驗證器</summary>
         <div className="mt-5"><VerifyPanel prefill={s.verifyPrefill} /></div>
       </details>
     </div>
