@@ -3,7 +3,7 @@ import Link from 'next/link';
 const COLS = [
   { title: '購票', links: [['全部活動', '/'], ['演唱會', '/?c=concert'], ['校園活動', '/?c=campus']] },
   { title: '會員', links: [['我的票券', '/profile/#tickets'], ['會員資料', '/profile/']] },
-  { title: '主辦方', links: [['主辦方專區', '/organizer/'], ['建立活動', '/organizer/']] },
+  { title: '辦活動', links: [['我要辦活動', '/organizer/'], ['主辦後台', '/organizer/']] },
 ] as const;
 
 export function SiteFooter() {
