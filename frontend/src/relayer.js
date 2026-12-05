@@ -26,6 +26,11 @@ const ERRORS = {
   session_expired: '登入已過期，請重新登入。',
   csrf_header: '請求來源不明，請重新整理後再試。',
   cross_origin: '請求來源不明，請重新整理後再試。',
+  rate_limited: '操作太頻繁了，請等一分鐘再試。',
+  relay_quota: '今天的操作次數已達上限，請明天再試。如有急需請聯絡客服。',
+  relayer_paused: '服務暫時維護中，你的款項不受影響，請稍後再試。',
+  upstream: 'ME Network 服務暫時連不上，請稍後再試。',
+  chain_error: '鏈上交易沒有成功，款項不會被扣。請稍後再試，持續失敗請聯絡客服。',
 };
 
 function randomNonce() {

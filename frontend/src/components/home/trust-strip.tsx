@@ -1,3 +1,4 @@
+import { BRAND } from '@/brand';
 // Why buy here: the three promises of the platform, KKTIX-style info band.
 const ITEMS = [
   { k: '01', t: '實名抽籤，一人一籤', d: '以 ME ID 實名登記，同一人只能抽一次，黃牛無法用人頭帳號洗籤。' },
@@ -8,7 +9,7 @@ const ITEMS = [
 export function TrustStrip() {
   return (
     <section aria-labelledby="trustTitle" className="mx-auto mt-16 w-[min(var(--container-page),100%-2.5rem)]">
-      <h2 id="trustTitle" className="text-[1.5rem]">為什麼在 ME Ticket 買票</h2>
+      <h2 id="trustTitle" className="text-[1.5rem]">為什麼在 {BRAND.name} 買票</h2>
       <ul className="mt-5 grid gap-4 md:grid-cols-3">
         {ITEMS.map((i) => (
           <li key={i.k} className="card p-5">

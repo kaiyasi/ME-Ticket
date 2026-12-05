@@ -1,4 +1,5 @@
 'use client';
+import { BRAND } from '@/brand';
 // The NFT ticket, in every state: pass and blind are a paper ticket with a
 // tear-off stub; after check-in it becomes a holographic collectible card;
 // void (transferred / returned) is the paper ticket greyed out.
@@ -40,7 +41,7 @@ function Ticket(o: NftProps) {
         </div>
         <div className={`relative grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)] content-between gap-1 py-3 pr-4 pl-3 ${dead ? 'opacity-60' : ''}`}>
           <div className="grid gap-0.5">
-            <span className={`text-[.68rem] font-black italic ${gold ? 'text-[#f3d27a]' : blind ? 'text-white/80' : 'text-pink-text'}`}>ME Ticket</span>
+            <span className={`text-[.68rem] font-black italic ${gold ? 'text-[#f3d27a]' : blind ? 'text-white/80' : 'text-pink-text'}`}>{BRAND.name}</span>
             <h4 className="truncate text-[1.1rem] leading-tight font-black" title={o.title}>{o.title}</h4>
             <p className="text-[.8rem] font-bold">{o.date}</p>
             <p className={`truncate text-[.76rem] ${dark ? 'text-white/70' : 'text-muted'}`}>{o.venue}</p>

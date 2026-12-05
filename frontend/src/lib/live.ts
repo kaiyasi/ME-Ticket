@@ -32,7 +32,15 @@ const FRIENDLY: [RegExp, string][] = [
 export const errText = (err: unknown) => {
   const e = err as { reason?: string; shortMessage?: string; message?: string };
   const raw = e?.reason || e?.shortMessage || e?.message || String(err);
-  return FRIENDLY.find(([re]) => re.test(raw))?.[1] ?? raw;
+  const hit = FRIENDLY.find(([re]) => re.test(raw))?.[1];
+  if (hit) return hit;
+  // Unknown engineering text (revert data, RPC dumps): say what to do and
+  // keep a short reference for support instead of the raw message.
+  if (/0x[0-9a-f]{8,}|revert|CALL_EXCEPTION|UNKNOWN_ERROR|could not|code=|\{/i.test(raw) || raw.length > 80) {
+    const ref = raw.replace(/\s+/g, ' ').slice(0, 40);
+    return `操作沒有成功，請稍後再試。持續失敗請聯絡客服並附上：${ref}`;
+  }
+  return raw;
 };
 /** Local Hardhat node (chainId 31337). Static network: no retry loop when it is not running. */
 export function localProvider() {
