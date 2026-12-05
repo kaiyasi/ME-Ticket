@@ -65,7 +65,7 @@ export function EventView({ ev }: { ev: EventItem }) {
   const toBuy = () => { setTab('buy'); requestAnimationFrame(() => document.getElementById('ev-register')?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })); };
   const toTickets = () => { setTab('tickets'); requestAnimationFrame(() => tabsRef.current?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })); };
 
-  const ticketState: NftState = s.returned || s.transferred ? 'void' : s.checkedIn ? 'collectible' : s.blindBox ? 'blind' : 'pass';
+  const ticketState: NftState = s.returned || s.transferred ? 'void' : s.checkedIn ? 'collectible' : s.blindBox && !s.mySeat ? 'blind' : 'pass';
   const bundle = bundleById(s.bundle);
   const facePrice = s.blindBox ? info.blindPrice : info.price;
   const total = bundleTotalMec(s.bundle, facePrice);
