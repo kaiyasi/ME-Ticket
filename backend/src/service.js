@@ -99,8 +99,23 @@ export function createService(config, { signer, fetchMeIdImpl, fetchImpl, now } 
     };
   }
 
+  const relayCount = new Map(); // `${day}:${meId}` -> relayed calls today
+  async function gasGuard(meId) {
+    const day = Math.floor(Date.now() / 86_400_000);
+    const key = `${day}:${meId}`;
+    const n = (relayCount.get(key) ?? 0) + 1;
+    if (n > (config.relayDailyCap ?? Infinity)) throw new AuthError("relay_quota", "今天的操作次數已達上限，請明天再試");
+    if (provider && config.relayerFloorWei && (await provider.getBalance(await signer.getAddress())) < config.relayerFloorWei) {
+      console.error("relayer balance below floor: relaying paused");
+      throw new AuthError("relayer_paused", "服務暫時維護中，請稍後再試");
+    }
+    if (relayCount.size > 50_000) for (const k of relayCount.keys()) if (!k.startsWith(`${day}:`)) relayCount.delete(k);
+    relayCount.set(key, n);
+  }
+
   async function handle(req, session) {
     const id = await identify(req, session);
+    await gasGuard(id.meId);
     const { relay, ticket } = await eventOf(id);
     const plan = await planCall(id, ticket, seatDeps({ config, payments, knownMeIds, fetchImpl, provider }));
     // Deposit path: move the fan's payment to the relayer first, so the

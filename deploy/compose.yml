@@ -1,0 +1,17 @@
+name: me-ticket-preview
+services:
+  relayer:
+    image: node:22-alpine
+    working_dir: /app
+    command: sh -c "npm ci --omit=dev && node src/server.js"
+    env_file: .env
+    environment: { ME_DATA_DIR: /data/ }
+    volumes: [ "./backend:/app", "relayer-data:/data" ]
+    restart: unless-stopped
+  web:
+    image: nginx:alpine
+    ports: [ "12030:80" ]
+    volumes: [ "./web:/usr/share/nginx/html:ro", "./nginx.conf:/etc/nginx/conf.d/default.conf:ro", "./security-headers.conf:/etc/nginx/snippets/security-headers.conf:ro" ]
+    depends_on: [ relayer ]
+    restart: unless-stopped
+volumes: { relayer-data: {} }
