@@ -14,6 +14,48 @@ const hash = (t) => createHash("sha256").update(t).digest("hex");
 
 export const walletMessage = (name, did, ts) => `ME Ticket organization wallet\n${name}\nDID ${did}\n${ts}`;
 
+const IMG = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
+const URLRE = /^https:\/\/[^\s]{3,300}$/;
+const PUBLIC_KEYS = ["logo", "cover", "website", "facebook", "instagram", "youtube", "threads", "publicEmail", "supportEmail", "supportPhone", "supportHours", "faqUrl"];
+const PRIVATE_KEYS = ["entityType", "legalName", "taxId", "address", "representative", "invoiceMode", "refundPolicy", "buyNotice"];
+
+/** Validate and trim the organization profile (spec organizations-v2 §2). */
+export function cleanProfile(p = {}, prev = {}) {
+  const out = { ...prev };
+  const s = (v, n) => String(v ?? "").trim().slice(0, n);
+  const bad = (m) => { throw new AuthError("bad_request", m); };
+  for (const [k, max] of [["logo", 300], ["cover", 600]]) {
+    if (!(k in p)) continue;
+    const v = p[k] ?? "";
+    if (v && (!IMG.test(v) || v.length * 0.75 > max * 1024)) bad(`${k} must be PNG/JPEG/WebP under ${max} KB`);
+    out[k] = v;
+  }
+  for (const k of ["website", "facebook", "instagram", "youtube", "threads", "faqUrl"]) {
+    if (!(k in p)) continue;
+    const v = s(p[k], 300);
+    if (v && !URLRE.test(v)) bad(`${k} must be an https:// link`);
+    out[k] = v;
+  }
+  for (const k of ["publicEmail", "supportEmail"]) {
+    if (!(k in p)) continue;
+    const v = s(p[k], 120);
+    if (v && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) bad(`${k} is not an email`);
+    out[k] = v;
+  }
+  if ("supportPhone" in p) out.supportPhone = s(p.supportPhone, 40);
+  if ("supportHours" in p) out.supportHours = s(p.supportHours, 80);
+  if ("entityType" in p) { const v = s(p.entityType, 20); if (v && !["person", "company", "group"].includes(v)) bad("bad entityType"); out.entityType = v; }
+  if ("legalName" in p) out.legalName = s(p.legalName, 120);
+  if ("taxId" in p) { const v = s(p.taxId, 8); if (v && !/^\d{8}$/.test(v)) bad("taxId must be 8 digits"); out.taxId = v; }
+  if ("address" in p) out.address = s(p.address, 200);
+  if ("representative" in p) out.representative = s(p.representative, 60);
+  if ("invoiceMode" in p) { const v = s(p.invoiceMode, 20); if (v && !["self", "none"].includes(v)) bad("bad invoiceMode"); out.invoiceMode = v; }
+  if ("refundPolicy" in p) out.refundPolicy = s(p.refundPolicy, 2000);
+  if ("buyNotice" in p) out.buyNotice = s(p.buyNotice, 2000);
+  return out;
+}
+const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o[k]).map((k) => [k, o[k]]));
+
 function clean(o) {
   const s = (v, n) => String(v ?? "").trim().slice(0, n);
   const out = { name: s(o.name, 60), intro: s(o.intro, 400), email: s(o.email, 120) };
@@ -27,7 +69,12 @@ export function createOrgs({ dir, now = () => Date.now(), checkIn, ownerOf, rela
   db.exec(`CREATE TABLE IF NOT EXISTS orgs (id TEXT PRIMARY KEY, name TEXT NOT NULL, intro TEXT, email TEXT, wallet TEXT NOT NULL UNIQUE, created_by TEXT NOT NULL, created INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS org_members (org_id TEXT NOT NULL, did TEXT NOT NULL, me_id TEXT NOT NULL, role TEXT NOT NULL, joined INTEGER NOT NULL, PRIMARY KEY (org_id, did));
     CREATE TABLE IF NOT EXISTS org_invites (id TEXT PRIMARY KEY, org_id TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE, role TEXT NOT NULL, uses INTEGER NOT NULL, created_by TEXT NOT NULL, expires INTEGER NOT NULL)`);
+  if (!db.prepare("PRAGMA table_info(orgs)").all().some((c) => c.name === "profile")) db.exec("ALTER TABLE orgs ADD COLUMN profile TEXT");
   const q = {
+    updProfile: db.prepare("UPDATE orgs SET profile = ? WHERE id = ?"),
+    delOrg: db.prepare("DELETE FROM orgs WHERE id = ?"),
+    delMembers: db.prepare("DELETE FROM org_members WHERE org_id = ?"),
+    delInvites: db.prepare("DELETE FROM org_invites WHERE org_id = ?"),
     org: db.prepare("SELECT * FROM orgs WHERE id = ?"),
     byWallet: db.prepare("SELECT id FROM orgs WHERE wallet = ?"),
     insOrg: db.prepare("INSERT INTO orgs (id, name, intro, email, wallet, created_by, created) VALUES (?, ?, ?, ?, ?, ?, ?)"),
@@ -45,7 +92,9 @@ export function createOrgs({ dir, now = () => Date.now(), checkIn, ownerOf, rela
     useInvite: db.prepare("UPDATE org_invites SET uses = uses - 1 WHERE id = ? AND uses > 0"),
     delInvite: db.prepare("DELETE FROM org_invites WHERE id = ? AND org_id = ?"),
   };
-  const view = (o) => ({ id: o.id, name: o.name, intro: o.intro, email: o.email, wallet: o.wallet, created: o.created });
+  const prof = (o) => { try { return JSON.parse(o.profile || "{}"); } catch { return {}; } };
+  const view = (o) => ({ id: o.id, name: o.name, intro: o.intro, email: o.email, wallet: o.wallet, created: o.created, profile: prof(o) });
+  const publicView = (o) => ({ id: o.id, name: o.name, intro: o.intro, wallet: o.wallet, profile: pick(prof(o), PUBLIC_KEYS) });
 
   function need(orgId, s, min) {
     const org = q.org.get(orgId);
@@ -66,7 +115,24 @@ export function createOrgs({ dir, now = () => Date.now(), checkIn, ownerOf, rela
 
   return {
     walletMessage,
-    list(s) { return q.mine.all(s.did).map((o) => ({ ...view(o), role: o.role })); },
+    list(s) { return q.mine.all(s.did).map((o) => { const v = view(o); delete v.profile.cover; return { ...v, role: o.role }; }); },
+    publicById(id) {
+      const o = q.org.get(id);
+      if (!o) throw new AuthError("not_found", "organization not found");
+      return publicView(o);
+    },
+    publicByWallet(wallet) {
+      const r = ethers.isAddress(wallet) ? q.byWallet.get(wallet.toLowerCase()) : null;
+      if (!r) throw new AuthError("not_found", "organization not found");
+      return publicView(q.org.get(r.id));
+    },
+    destroy(orgId, { confirm }, s) {
+      const { org } = need(orgId, s, "owner");
+      if (String(confirm ?? "").trim() !== org.name) throw new AuthError("bad_request", "type the organization name to confirm");
+      db.exec("BEGIN");
+      try { q.delInvites.run(orgId); q.delMembers.run(orgId); q.delOrg.run(orgId); db.exec("COMMIT"); } catch (e) { db.exec("ROLLBACK"); throw e; }
+      return { ok: true };
+    },
     create(body, s) {
       const c = clean(body);
       if (proveWallet({ ...body, name: c.name }, s)) throw new AuthError("wallet_taken", "wallet already belongs to an organization");
@@ -98,6 +164,7 @@ export function createOrgs({ dir, now = () => Date.now(), checkIn, ownerOf, rela
         wallet = body.wallet.toLowerCase();
       }
       q.updOrg.run(c.name, c.intro, c.email, wallet, orgId);
+      if (body.profile && typeof body.profile === "object") q.updProfile.run(JSON.stringify(cleanProfile(body.profile, prof(org))), orgId);
       return view(q.org.get(orgId));
     },
     invite(orgId, { role, uses = 1 }, s) {

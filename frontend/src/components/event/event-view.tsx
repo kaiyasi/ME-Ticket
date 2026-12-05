@@ -14,6 +14,7 @@ import { BuyBox } from './buy-box';
 import { StepCard, Result } from './step-card';
 import { DrawReel } from './draw-reel';
 import { DrawResult } from './draw-result';
+import { OrganizerCard } from '@/components/org/org-public';
 import { SeatPicker } from './seat-picker';
 import { PayBox } from './pay-box';
 import { seatLabel, useSeatMap } from '@/lib/seats';
@@ -215,6 +216,7 @@ export function EventView({ ev }: { ev: EventItem }) {
           </Section>
         )}
 
+        <OrganizerCard contract={ev.address} />
         <Section id="ev-notice" title="購票須知">
           <ol className="grid gap-2">
             {['實名制，一個 ME ID 限購一筆。', ev.seatMap ? '中籤後 24 小時內選位並付款，逾期由候補遞補。' : '中籤後 24 小時內付款，逾期由候補遞補。', '只能以票面價轉讓一次；可退票，按票面價退款。', '實名入場：出示 ME Pass 個人 QR 碼，以 ME ID 驗票，票券無法冒用。'].map((t, i) => (

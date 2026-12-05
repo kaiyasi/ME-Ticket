@@ -18,6 +18,7 @@ import { seatLabel, seatOfToken } from '@/lib/seats';
 import { RANK, ROLE_LABEL, api, type Org, type OrgDetail } from '@/lib/orgs';
 import type { Session } from '@/lib/me-login';
 import { OrgMembers, OrgSettings } from './org-admin';
+import { Award, Calendar, Chart, Gear, List, Scan, Seat, Shuffle, Ticket, Users, Wallet } from '@/components/ui/icons';
 
 const REGISTRY_ABI = [
   'function setStaff(address eventContract, address staff, bool allowed)',
@@ -40,6 +41,7 @@ function meIdOf(text: string) {
 const when = (sec: number) => (sec ? new Date(sec * 1000).toLocaleString('zh-TW', { hour12: false }) : '—');
 
 type Section = 'overview' | 'seats' | 'draw' | 'sale' | 'door' | 'reward' | 'close' | 'log';
+const SECTION_ICON: Record<Section, (p: { size?: number }) => React.ReactNode> = { overview: Chart, seats: Seat, draw: Shuffle, sale: Ticket, door: Scan, reward: Award, close: Wallet, log: List };
 const SECTIONS: { id: Section; label: string; hint: string }[] = [
   { id: 'overview', label: '概況', hint: '銷售與登記數據' },
   { id: 'seats', label: '座位圖', hint: '票區、加價、盲盒配位' },
@@ -351,17 +353,17 @@ export function OrganizerConsole({ session, detail, orgs, onSwitch, onReload, on
           </div>
           <nav aria-label="主辦方選單" className="mt-4 flex gap-1 overflow-x-auto lg:grid">
             <button type="button" className={navBtn(view === 'events')} onClick={() => { setView('events'); setData(null); }}>
-              <span aria-hidden="true">▦</span>活動<span className="ml-auto rounded-full bg-sunk px-2 text-[.75rem] text-muted">{owned.length}</span>
+              <Calendar size={18} />活動<span className="ml-auto rounded-full bg-sunk px-2 text-[.75rem] text-muted">{owned.length}</span>
             </button>
-            {rank >= RANK.admin && <button type="button" className={navBtn(view === 'members')} onClick={() => { setView('members'); setData(null); }}><span aria-hidden="true">👥</span>成員</button>}
-            {rank === RANK.owner && <button type="button" className={navBtn(view === 'settings')} onClick={() => { setView('settings'); setData(null); }}><span aria-hidden="true">⚙</span>組織設定</button>}
+            {rank >= RANK.admin && <button type="button" className={navBtn(view === 'members')} onClick={() => { setView('members'); setData(null); }}><Users size={18} />成員</button>}
+            {rank >= RANK.admin && <button type="button" className={navBtn(view === 'settings')} onClick={() => { setView('settings'); setData(null); }}><Gear size={18} />組織設定</button>}
           </nav>
           {view === 'event' && (
             <>
               <p className="mt-5 mb-1.5 truncate px-3 text-[.75rem] font-bold tracking-wide text-muted">{evMeta?.title ?? '活動'}</p>
               <nav aria-label="活動管理" className="flex gap-1 overflow-x-auto lg:grid">
                 {sections.map((x) => (
-                  <button key={x.id} type="button" className={navBtn(section === x.id)} aria-current={section === x.id ? 'page' : undefined} onClick={() => setSection(x.id)}>{x.label}</button>
+                  <button key={x.id} type="button" className={navBtn(section === x.id)} aria-current={section === x.id ? 'page' : undefined} onClick={() => setSection(x.id)}>{(() => { const I = SECTION_ICON[x.id]; return <I size={18} />; })()}{x.label}</button>
                 ))}
               </nav>
             </>
@@ -419,7 +421,7 @@ export function OrganizerConsole({ session, detail, orgs, onSwitch, onReload, on
         {view === 'members' && <OrgMembers detail={detail} session={session} onReload={onReload} onLeft={onLeft} />}
 
         {view === 'settings' && (
-          <OrgSettings detail={detail} session={session} onReload={onReload}>
+          <OrgSettings detail={detail} session={session} onReload={onReload} onDeleted={onLeft}>
             <Panel title="預設獎勵範圍" desc={`一次套用到你名下全部 ${owned.length} 場活動，活動內仍可個別調整。`}>
               <div className="flex flex-wrap gap-2">
                 <button type="button" className="btn btn-ghost btn-sm" disabled={!owned.length} onClick={() => void applyScopeAll(organizerScope, '主辦方全部活動')}>主辦方全部活動</button>
