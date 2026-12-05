@@ -35,7 +35,7 @@ export function ProfileSettings({ addr, did }: { addr: string; did: string }) {
 
   return (
     <form onSubmit={submit} className="grid items-start gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
-      <section className="card grid justify-items-center gap-4 p-6 text-center">
+      <section className="card grid justify-items-center gap-4 p-6 text-center lg:sticky lg:top-[calc(var(--head)+1.5rem)]">
         <Avatar addr={addr} size={112} src={p.avatar || undefined} />
         <div>
           <p className="text-[1.1rem] font-bold">{p.name || '尚未設定名稱'}</p>
@@ -47,23 +47,25 @@ export function ProfileSettings({ addr, did }: { addr: string; did: string }) {
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => file.current?.click()}>{p.avatar ? '更換頭像' : '上傳頭像'}</button>
           {p.avatar && <button type="button" className="btn btn-quiet btn-sm" onClick={() => set('avatar', '')}>移除</button>}
         </div>
-        <p className="text-[.78rem] text-muted">會裁成正方形並縮小。沒有頭像時用帳號產生的雙色圖示。</p>
+        <p className="text-[.78rem] text-muted">JPG、PNG 或 WebP，會自動裁成正方形。</p>
       </section>
 
       <section className="card p-5 sm:p-6">
         <div className="mb-5"><h2 className="text-[1.15rem]">個人資料</h2><p className="mt-0.5 text-[.88rem] text-muted">顯示在頁首與你的票券上。實名資料以 ME ID 為準，這裡的名稱只是暱稱。</p></div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="field">顯示名稱
-            <input className="input" maxLength={24} value={p.name} placeholder="例如：小明" onChange={(e) => set('name', e.target.value)} />
-            <small>{p.name.length}/24</small></label>
-          <label className="field">所在城市
+        <div className="grid items-start gap-x-4 gap-y-5 sm:grid-cols-2">
+          <label className="field content-start">
+            <span className="flex justify-between">顯示名稱<small className="font-normal text-muted">{p.name.length}/24</small></span>
+            <input className="input" maxLength={24} value={p.name} placeholder="例如：小明" onChange={(e) => set('name', e.target.value)} /></label>
+          <label className="field content-start">
+            <span className="flex justify-between">所在城市<small className="font-normal text-muted">{p.city.length}/16</small></span>
             <input className="input" maxLength={16} value={p.city} placeholder="例如：臺北" onChange={(e) => set('city', e.target.value)} /></label>
-          <label className="field sm:col-span-2">自我介紹
-            <textarea className="input min-h-[5.5rem] py-2" maxLength={160} value={p.bio} placeholder="喜歡的歌手、常去的場地…" onChange={(e) => set('bio', e.target.value)} />
-            <small>{p.bio.length}/160</small></label>
-          <label className="field sm:col-span-2">通知 Email
+          <label className="field content-start sm:col-span-2">
+            <span className="flex justify-between">自我介紹<small className="font-normal text-muted">{p.bio.length}/160</small></span>
+            <textarea className="input min-h-[5.5rem] resize-none py-2" maxLength={160} value={p.bio} placeholder="喜歡的歌手、常去的場地…" onChange={(e) => set('bio', e.target.value)} /></label>
+          <label className="field content-start sm:col-span-2">
+            <span className="flex justify-between">通知 Email<small className="font-normal text-muted">不會公開</small></span>
             <input className="input" type="email" maxLength={80} value={p.email} placeholder="name@example.com" onChange={(e) => set('email', e.target.value)} />
-            <small>只用來寄抽籤結果與入場提醒，不會公開。</small></label>
+            <small>只用來寄抽籤結果與入場提醒。</small></label>
         </div>
 
         <fieldset className="mt-5">
