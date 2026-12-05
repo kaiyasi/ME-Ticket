@@ -7,8 +7,8 @@ type Tone = 'pink' | 'blue' | 'ok' | 'muted' | 'solid';
 export function Stamp({ children, tone = 'muted', slam = false, size = 'md', tilt = 0, className = '' }:
   { children: React.ReactNode; tone?: Tone; slam?: boolean; size?: 'md' | 'lg'; tilt?: number; className?: string }) {
   const reduce = useReducedMotion();
-  const cls = `stamp ${tone === 'muted' ? '' : `stamp-${tone}`} ${size === 'lg' ? 'stamp-lg stamp-ink' : ''} ${className}`;
-  if (!slam || reduce) return <span className={cls} style={tilt ? { rotate: `${tilt}deg` } : undefined}>{children}</span>;
+  const cls = `stamp ${tone === 'muted' ? '' : `stamp-${tone}`} ${size === 'lg' ? 'stamp-lg' : ''} ${className}`;
+  if (!slam || reduce) return <span className={cls}>{children}</span>;
   return (
     <motion.span
       key={String(children)}

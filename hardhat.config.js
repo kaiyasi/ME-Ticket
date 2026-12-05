@@ -25,7 +25,7 @@ export default {
     version: "0.8.28",
     settings: {
       evmVersion: "paris",
-      optimizer: { enabled: true, runs: 50 },
+      optimizer: { enabled: true, runs: 10 },
       viaIR: true,
     },
   },

@@ -9,7 +9,7 @@ import { walletFromKey } from "../frontend/src/browserWallet.js";
 import { buildPayload } from "../frontend/src/relayer.js";
 
 const BASE = process.env.RELAYER_URL ?? "https://ticket.serelix.xyz";
-const REGISTRY = "0xDBaA9ec3764F40304497a5F2b0309Fbcd0E29abD";
+const REGISTRY = "0x3D658BA01c168e896832b7b0785D14a43FCf1250";
 const { ethers } = await network.connect();
 const [org] = await ethers.getSigners();
 const fanKey = readFileSync(`${process.env.HOME}/.config/me-ticket/deployer.key`, "utf8").trim();

@@ -14,7 +14,10 @@ import { createRelayerClient } from '@/relayer.js';
 import { walletFromKey, walletFromPhrase, type BrowserWallet } from '@/browserWallet.js';
 import { addHistory, setAccount } from '@/lib/account';
 import { errText, isLiveHost, localProvider, testnetProvider } from '@/lib/live';
+import { askConfirm, askSecret, askText, PASSKEY } from '@/components/ui/secret-dialog';
+import { offerPasskey, passkeyLogin, passkeySupported } from '@/lib/passkey';
 import type { EventItem } from '@/lib/types';
+import { seatOfToken, type Seat } from '@/lib/seats';
 
 export type Msg = { text: string; tone?: 'ok' | 'bad' } | null;
 export type FlowState = {
@@ -23,6 +26,8 @@ export type FlowState = {
   drawn: boolean; drawing: number | null; winner: boolean; blindBox: boolean; waitlistPosition: number; waitlistAhead: number;
   claimed: boolean; checkedIn: boolean; checkedInAt: string | null; transferred: boolean; returned: boolean; cancelled: boolean;
   claimDeadlineMs: number | null; tokenId: number | null; buyMode: boolean;
+  deposit: { address: string; me1: string; priceMec: string } | null; depositChecking: boolean;
+  seat: Seat | null; mySeat: { zone: number; row: number; col: number } | null; seatBusy: boolean;
   msg: Record<'login' | 'register' | 'draw' | 'recompute' | 'claim' | 'transfer' | 'checkin' | 'cancel', Msg>;
   verifyPrefill: { seed: string; blockHash: string; tickets: string; onchain: string; note: string } | null;
 };
@@ -32,6 +37,7 @@ const initial: FlowState = {
   drawn: false, drawing: null, winner: false, blindBox: false, waitlistPosition: 0, waitlistAhead: 0,
   claimed: false, checkedIn: false, checkedInAt: null, transferred: false, returned: false, cancelled: false,
   claimDeadlineMs: null, tokenId: null, buyMode: false,
+  deposit: null, depositChecking: false, seat: null, mySeat: null, seatBusy: false,
   msg: { login: null, register: null, draw: null, recompute: null, claim: null, transfer: null, checkin: null, cancel: null },
   verifyPrefill: null,
 };
@@ -114,6 +120,58 @@ export function useFanFlow(ev: EventItem) {
     patch({ drawn: true, winner, blindBox, waitlistPosition, waitlistAhead: Math.max(0, waitlistPosition - 1) });
   }, [patch]);
 
+  // ---- deposit address (live): one address per fan, shown before paying ----
+  useEffect(() => {
+    if (!live.current || !state.meId || !state.winner || state.claimed) return;
+    const client = chain.current.client;
+    if (!client) return;
+    // Seated events: the amount depends on the zone, so wait for a seat.
+    if (ev.seatMap && !state.blindBox && !state.seat) { patch({ deposit: null }); return; }
+    let gone = false;
+    client.deposit(state.seat ? { seat: state.seat } : {})
+      .then((d) => { if (!gone) patch({ deposit: { address: d.address, me1: d.me1, priceMec: d.priceMec } }); })
+      .catch(() => { /* the check button will report the error */ });
+    return () => { gone = true; };
+  }, [state.meId, state.winner, state.claimed, state.seat, state.blindBox, ev.seatMap, patch]);
+
+  // Applies a verified identity (from a fresh signature or an existing
+  // session cookie) and restores this fan's state for the event.
+  const applyIdentity = useCallback(async (client: ReturnType<typeof createRelayerClient>, wallet: BrowserWallet, me: { did: string; meId: string; kycLevel: string }) => {
+    chain.current.client = client;
+    chain.current.wallet = wallet;
+    patch({ meId: `DID ${me.did}`, meIdHash: me.meId });
+    setAccount({ address: wallet.address, evm: wallet.evmAddress, did: me.did, kyc: me.kycLevel });
+    say('login', `已登入：${wallet.address}（ME ID ${me.did}，${me.kycLevel} 已驗證）`, 'ok');
+    const reg = await chain.current.read!.registrants(me.meId);
+    if (reg.wallet !== ethers.ZeroAddress) {
+      patch({ registered: true, bundle: Number(reg.bundle) });
+      say('register', '這個 ME ID 已經登記過這場活動。');
+      if (await chain.current.read!.drawn()) await loadLiveDraw();
+      const tokenId = await findMyToken();
+      if (tokenId !== null) {
+        patch({ claimed: true, tokenId });
+        say('claim', `你持有票券 #${tokenId}。`, 'ok');
+        if (ev.seatMap) patch({ mySeat: await seatOfToken(ev.seatMap, tokenId).catch(() => null) });
+      }
+    }
+    if (!ref.current.claimed) patch({ buyMode: true });
+  }, [patch, say, loadLiveDraw, findMyToken]);
+
+  // A browser session (HttpOnly cookie) survives reloads: no key needed.
+  useEffect(() => {
+    if (!live.current || !ev.open || state.meId) return;
+    let gone = false;
+    (async () => {
+      try {
+        const client = createRelayerClient({ signer: '', signArbitrary: async () => { throw new Error('session only'); }, contract: ev.address });
+        const me = await client.session();
+        if (!me || gone) return;
+        await applyIdentity(client, { address: me.signer || me.wallet, evmAddress: me.wallet, signArbitrary: async () => { throw new Error('session only'); } } as BrowserWallet, me);
+      } catch { /* not logged in */ }
+    })();
+    return () => { gone = true; };
+  }, [ev, state.meId, applyIdentity]);
+
   // ---- 1. login ----
   const login = useCallback(async () => {
     if (!live.current) {
@@ -122,35 +180,41 @@ export function useFanFlow(ev: EventItem) {
       say('login', `已登入：${id}（ME ID 已驗證）。`, 'ok');
       return;
     }
-    const secret = window.prompt('貼上 ME Pass 帳號的助記詞或私鑰。\n只存在這個分頁的記憶體，重新整理就登出。僅限測試網帳號。');
+    const secret = await askSecret({
+      title: '登入 ME Pass',
+      description: '用 ME Pass 帳號的助記詞或私鑰簽名，驗證 ME ID。',
+      passkey: passkeySupported(),
+      validate: (s) => {
+        try { if (/^(0x)?[0-9a-fA-F]{64}$/.test(s)) walletFromKey(s.startsWith('0x') ? s : `0x${s}`); else walletFromPhrase(s); return null; }
+        catch { return '助記詞或私鑰不正確，請確認單字與順序。'; }
+      },
+    });
     if (!secret) return;
+    if (secret === PASSKEY) {
+      try {
+        say('login', '等待 Passkey 驗證…');
+        const me = await passkeyLogin();
+        const client = createRelayerClient({ signer: '', signArbitrary: async () => { throw new Error('session only'); }, contract: ev.address });
+        await client.session();
+        await applyIdentity(client, { address: me.signer || me.wallet, evmAddress: me.wallet, signArbitrary: async () => { throw new Error('session only'); } } as BrowserWallet, me);
+      } catch (err) { say('login', `Passkey 登入失敗：${errText(err)}`, 'bad'); }
+      return;
+    }
+    let derived: { address: string } | null = null;
     try {
       const t = secret.trim();
       const wallet = /^(0x)?[0-9a-fA-F]{64}$/.test(t) ? walletFromKey(t.startsWith('0x') ? t : `0x${t}`) : walletFromPhrase(t);
+      derived = wallet;
       say('login', `驗證 ME ID 中：${wallet.address}…`);
       const client = createRelayerClient({ signer: wallet.address, signArbitrary: wallet.signArbitrary, contract: ev.address });
-      const me = await client.whoami();
-      chain.current.client = client;
-      chain.current.wallet = wallet;
-      patch({ meId: `DID ${me.did}`, meIdHash: me.meId });
-      setAccount({ address: wallet.address, evm: wallet.evmAddress, did: me.did, kyc: me.kycLevel });
-      say('login', `已登入：${wallet.address}（ME ID ${me.did}，${me.kycLevel} 已驗證）`, 'ok');
-      const reg = await chain.current.read!.registrants(me.meId);
-      if (reg.wallet !== ethers.ZeroAddress) {
-        patch({ registered: true, bundle: Number(reg.bundle) });
-        say('register', '這個 ME ID 已經登記過這場活動。');
-        if (await chain.current.read!.drawn()) await loadLiveDraw();
-        const tokenId = await findMyToken();
-        if (tokenId !== null) {
-          patch({ claimed: true, tokenId });
-          say('claim', `你持有票券 #${tokenId}。`, 'ok');
-        }
-      }
-      if (!ref.current.claimed) patch({ buyMode: true });
+      const me = await client.login();
+      await applyIdentity(client, wallet, me);
+      const note = await offerPasskey();
+      if (note) say('login', note, note.includes('失敗') ? 'bad' : 'ok');
     } catch (err) {
-      say('login', `登入失敗：${errText(err)}`, 'bad');
+      say('login', `登入失敗：${errText(err)}${derived ? `（這組助記詞／私鑰的地址是 ${derived.address}）` : ''}`, 'bad');
     }
-  }, [ev, patch, say, loadLiveDraw, findMyToken]);
+  }, [ev, patch, say, applyIdentity]);
 
   // ---- 2. register ----
   const register = useCallback(async (mode: 'single' | 'group', groupText: string) => {
@@ -262,16 +326,14 @@ export function useFanFlow(ev: EventItem) {
 
   const recompute = useCallback(async () => {
     try {
-      const c = chain.current.contract;
-      if (c) {
-        const block = await (c.runner!.provider as ethers.Provider).getBlock('latest');
-        const r = await c.computeRandomness(block!.hash);
-        say('recompute', `重算結果：${shortHash(r)}（公開種子 + 區塊雜湊，任何人都能重算）`);
-      } else {
-        const r = ethers.keccak256(ethers.toUtf8Bytes(`${CONFIG.publishedSeed}:demo-block`));
-        say('recompute', `重算結果（本地模擬）：${shortHash(r)}（公開種子 + 區塊雜湊，任何人都能重算）`);
+      const c = chain.current.read ?? chain.current.contract;
+      if (!c) return say('recompute', '尚未連上合約，無法讀取抽籤亂數。', 'bad');
+      if (!(await c.drawn())) {
+        return say('recompute', '尚未開獎：抽籤亂數要等開獎交易上鏈、產生開獎區塊後才能驗證。');
       }
-    } catch (err) { say('recompute', `重算失敗：${errText(err)}`, 'bad'); }
+      const r = await c.drawRandomness();
+      say('recompute', `鏈上抽籤亂數：${shortHash(r)}（開獎時以公開種子 + 前一區塊雜湊計算；任何人都能用驗證工具獨立重算）`);
+    } catch (err) { say('recompute', `讀取失敗：${errText(err)}`, 'bad'); }
   }, [say]);
 
   // ---- 4. claim ----
@@ -279,15 +341,28 @@ export function useFanFlow(ev: EventItem) {
     const s = ref.current;
     try {
       if (live.current) {
-        const priceMec = ethers.formatEther(await chain.current.read!.priceFor(s.meIdHash));
-        const paymentTx = window.prompt(`請在 ME Pass 轉 ${priceMec} MEC 到 ${CONFIG.testnet.treasuryAddress}，完成後貼上交易雜湊。`);
-        if (!paymentTx) return;
-        say('claim', '確認付款並領票中…');
-        const r = await chain.current.client!.claim(paymentTx.trim());
-        addHistory({ event: ev.slug, action: '付款領票', tx: r.txHash });
-        const tokenId = await findMyToken();
-        patch({ claimed: true, claimPriceMec: priceMec, tokenId });
-        say('claim', `領票成功（ME 測試網）：票券 #${tokenId}，已付 ${priceMec} MEC，交易 ${r.txHash}。`, 'ok');
+        const client = chain.current.client;
+        if (!client) return say('claim', '請先登入。', 'bad');
+        patch({ depositChecking: true });
+        try {
+          if (ev.seatMap && !s.blindBox && !s.seat) { say('claim', '請先在座位圖上選一個座位。', 'bad'); return; }
+          const seatArgs = s.seat && !s.blindBox ? { seat: s.seat } : {};
+          const info = await client.checkDeposit(seatArgs);
+          if (!info.paid) {
+            say('claim', `尚未收到付款（目前 ${Number(info.balanceMec).toFixed(4)} / ${info.priceMec} MEC）。轉帳後約 15–30 秒再按一次。`);
+            return;
+          }
+          say('claim', '已收到付款，領票中…');
+          const r = await client.claim(undefined, seatArgs.seat);
+          addHistory({ event: ev.slug, action: '付款領票', tx: r.txHash });
+          const tokenId = await findMyToken();
+          const mySeat = ev.seatMap && tokenId !== null ? await seatOfToken(ev.seatMap, tokenId).catch(() => null) : null;
+          patch({ claimed: true, claimPriceMec: info.priceMec, tokenId, mySeat, seat: null, depositChecking: false });
+          if (r.seatError) say('claim', `已領到票券 #${tokenId}，但你選的座位剛被別人選走，座位加價已退回付款地址。請在下方重新選位。`, 'bad');
+          else say('claim', `領票成功（ME 測試網）：票券 #${tokenId}，已付 ${info.priceMec} MEC，交易 ${r.txHash}。`, 'ok');
+        } finally {
+          patch({ depositChecking: false });
+        }
         return;
       }
       const c = chain.current.contract;
@@ -314,7 +389,11 @@ export function useFanFlow(ev: EventItem) {
       if (!/^\d+$/.test(tokenId)) return say('transfer', '請輸入要購買的票券編號（由賣方提供）。', 'bad');
       try {
         const priceMec = ethers.formatEther(await chain.current.read!.tokenPricePaid(tokenId));
-        const paymentTx = window.prompt(`以票面價 ${priceMec} MEC 購買票券 #${tokenId}：請在 ME Pass 轉 ${priceMec} MEC 到 ${CONFIG.testnet.treasuryAddress}，完成後貼上交易雜湊。`);
+        const paymentTx = await askText({
+          title: '付款交易雜湊',
+          description: `以票面價 ${priceMec} MEC 購買票券 #${tokenId}：請在 ME Pass 轉 ${priceMec} MEC 到 ${CONFIG.testnet.treasuryAddress}，完成後貼上交易雜湊。`,
+          placeholder: '0x… 交易雜湊',
+        });
         if (!paymentTx) return;
         say('transfer', '確認付款並轉讓中…');
         const r = await chain.current.client!.transfer(tokenId, paymentTx.trim());
@@ -333,7 +412,7 @@ export function useFanFlow(ev: EventItem) {
   const returnTicket = useCallback(async () => {
     const s = ref.current;
     if (live.current) {
-      if (!window.confirm(`確定退回票券 #${s.tokenId}？會按票面價退款，候補第一名自動遞補。`)) return;
+      if (!(await askConfirm({ title: `退回票券 #${s.tokenId}？`, description: '會按票面價退款，候補第一名自動遞補。', confirmLabel: '確定退票', danger: true }))) return;
       try {
         say('transfer', '退票中…');
         const r = await chain.current.client!.returnTicket(s.tokenId!);
@@ -360,7 +439,26 @@ export function useFanFlow(ev: EventItem) {
 
   const setBundle = useCallback((bundle: number) => patch({ bundle }), [patch]);
 
-  return { state, live, login, register, draw, recompute, claim, transfer, returnTicket, cancelSim, checkIn, setBundle };
+  const setSeat = useCallback((seat: Seat | null) => patch({ seat }), [patch]);
+
+  // Holder without a seat (e.g. their pick was taken at the last second).
+  const pickSeat = useCallback(async () => {
+    const s = ref.current;
+    const client = chain.current.client;
+    if (!client || !s.seat || s.tokenId == null || !ev.seatMap) return;
+    patch({ seatBusy: true });
+    try {
+      const info = await client.checkDeposit({ seat: s.seat });
+      if (!info.paid) { say('claim', `座位加價 ${info.priceMec} MEC 尚未收到（付款地址 ${info.address}）。`); return; }
+      const r = await client.pickSeat(s.tokenId, s.seat);
+      addHistory({ event: ev.slug, action: '選位', tx: r.txHash });
+      patch({ mySeat: await seatOfToken(ev.seatMap, s.tokenId), seat: null });
+      say('claim', `選位完成，交易 ${r.txHash}。`, 'ok');
+    } catch (err) { say('claim', `選位失敗：${errText(err)}`, 'bad'); }
+    finally { patch({ seatBusy: false }); }
+  }, [ev, patch, say]);
+
+  return { state, live, login, register, draw, recompute, claim, transfer, returnTicket, cancelSim, checkIn, setBundle, setSeat, pickSeat };
 }
 
 /** Which of the five steps are done, and which one is current. */

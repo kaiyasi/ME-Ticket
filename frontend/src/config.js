@@ -39,9 +39,9 @@ export const CONFIG = {
   testnet: {
     rpcUrl: 'https://beta-hub-8545.explorer-testnet.me',
     chainId: 400,
-    contractAddress: '0x9b12C806bC57ba640d5052Dd569F8c31595C65e3', // ME Live 2026 demo event (default; event.html?e=0x… overrides)
-    registryAddress: '0xDBaA9ec3764F40304497a5F2b0309Fbcd0E29abD', // shared weights + door staff
-    relayAddress: '0x7cdb23E58B6EAF7Bc03bA1D92035D6Fc93f9565a', // MeRelay (ERC-2771)
+    contractAddress: '0xa135F0Ba8AD3188FB658dB50A8fB5D163Cb39f4B', // ME Live 2026 demo event (default; event.html?e=0x… overrides)
+    registryAddress: '0x3D658BA01c168e896832b7b0785D14a43FCf1250', // shared weights + door staff
+    relayAddress: '0xeCE74E9b73d6AC9D0Eb6f4128Da8099718106135', // MeRelay (ERC-2771)
     relayerUrl: globalThis.location?.origin ?? '', // same-origin: the host (or next dev) proxies /api to backend/
     treasuryAddress: 'me1z66jr3jr53k74umptd8ywfcqyrqrm48nn8ltcv', // relayer's account: fans pay MEC here
     kycApi: 'https://beta-hub-1317.explorer-testnet.me/metaearth/kyc/DID',
