@@ -6,8 +6,10 @@ import { Countdown } from './countdown';
 import type { EventInfo, SaleState } from './use-event-info';
 
 // The stub you keep: state, countdown, prices, and the way in.
-export function BuyBox({ ev, info, sale, now, onBuy, onTickets }:
-  { ev: EventItem; info: EventInfo; sale: SaleState; now: number | null; onBuy: () => void; onTickets: () => void }) {
+export type Cta = { label: string; onClick: () => void; disabled: boolean } | null;
+
+export function BuyBox({ ev, info, sale, now, onBuy, onTickets, cta }:
+  { ev: EventItem; info: EventInfo; sale: SaleState; now: number | null; onBuy: () => void; onTickets: () => void; cta?: Cta }) {
   const left = info.deadline && now ? info.deadline - now : 0;
   return (
     <aside aria-labelledby="buyTitle" className="card sticky top-[calc(var(--head)+3.5rem)] grid gap-5 p-6">
@@ -18,7 +20,7 @@ export function BuyBox({ ev, info, sale, now, onBuy, onTickets }:
       {ev.open && !info.cancelled && (
         <div>
           <p className="mb-1.5 text-[.8rem] text-muted">{info.drawn ? '已公布結果' : left > 0 ? '距離登記截止' : '登記已截止'}</p>
-          {info.drawn ? <p className="font-bold">中獎者請在 24 小時內領票</p>
+          {info.drawn ? <p className="font-bold">中籤者請在 24 小時內領票</p>
             : left > 0 ? <Countdown seconds={left} />
             : <p className="font-bold">{info.loaded ? '等待主辦方抽籤' : '讀取中'}</p>}
         </div>
@@ -36,8 +38,10 @@ export function BuyBox({ ev, info, sale, now, onBuy, onTickets }:
         </dl>
       )}
       <div className="grid gap-2">
-        <button type="button" className="btn btn-lg btn-block" onClick={onBuy} disabled={!ev.open || info.cancelled}>{ev.open ? '立即購票' : '活動已結束'}</button>
-        <button type="button" className="btn btn-ghost btn-block" onClick={onTickets}>我的票券</button>
+        {cta
+          ? <button type="button" className="btn btn-lg btn-block" onClick={cta.onClick} disabled={cta.disabled || info.cancelled}>{cta.label}</button>
+          : <button type="button" className="btn btn-lg btn-block" onClick={onBuy} disabled={!ev.open || info.cancelled}>{ev.open ? '立即購票' : '活動已結束'}</button>}
+        {cta?.label !== '查看我的票券' && <button type="button" className="btn btn-ghost btn-block" onClick={onTickets}>我的票券</button>}
       </div>
     </aside>
   );
