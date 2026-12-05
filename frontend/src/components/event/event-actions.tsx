@@ -1,5 +1,6 @@
 'use client';
 // Share the event and add it to a calendar (.ics, works with Apple/Google/Outlook).
+import { BRAND } from '@/brand';
 import { useState } from 'react';
 import type { EventItem } from '@/lib/types';
 
@@ -7,7 +8,7 @@ function ics(ev: EventItem) {
   const start = new Date(ev.date);
   const end = new Date(start.getTime() + 3 * 3600e3);
   const z = (d: Date) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//ME Ticket//TW', 'BEGIN:VEVENT',
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', `PRODID:-//${BRAND.name}//TW`, 'BEGIN:VEVENT',
     `UID:${ev.slug}@ticket.serelix.xyz`, `DTSTAMP:${z(new Date())}`, `DTSTART:${z(start)}`, `DTEND:${z(end)}`,
     `SUMMARY:${ev.title}`, `LOCATION:${ev.city} ${ev.venue}`, `URL:${location.origin}/events/${ev.slug}/`,
     'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
@@ -18,7 +19,7 @@ export function EventActions({ ev }: { ev: EventItem }) {
   const flash = (t: string) => { setMsg(t); setTimeout(() => setMsg(null), 1800); };
   async function share() {
     const url = `${location.origin}/events/${ev.slug}/`;
-    if (navigator.share) { try { await navigator.share({ title: ev.title, text: `${ev.title}｜ME Ticket`, url }); } catch { /* cancelled */ } return; }
+    if (navigator.share) { try { await navigator.share({ title: ev.title, text: `${ev.title}｜${BRAND.name}`, url }); } catch { /* cancelled */ } return; }
     await navigator.clipboard?.writeText(url); flash('已複製活動連結');
   }
   function calendar() {

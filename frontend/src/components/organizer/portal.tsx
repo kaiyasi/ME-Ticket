@@ -1,6 +1,7 @@
 'use client';
 // Organizer entry: a personal ME ID account, then the organizations it
 // belongs to. Create one, or join by invite with a role.
+import { BRAND } from '@/brand';
 import { useCallback, useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { ethers } from 'ethers';
@@ -90,7 +91,7 @@ export function OrganizerPortal() {
         <div className="absolute inset-0 bg-gradient-to-br from-[#0b0d18] via-[#0b0d18]/85 to-transparent" aria-hidden="true" />
         <div className="relative mx-auto grid w-[min(var(--container-page),100%-2.5rem)] gap-10 py-16 lg:grid-cols-[1.1fr_1fr] lg:items-center lg:py-24">
           <div>
-            <h1 className="font-display text-[clamp(2.4rem,1.6rem+3vw,4rem)] leading-[1.05] font-semibold">ME Ticket 主辦方中心</h1>
+            <h1 className="font-display text-[clamp(2.4rem,1.6rem+3vw,4rem)] leading-[1.05] font-semibold">{BRAND.name} 主辦方中心</h1>
             <p className="mt-4 max-w-[34rem] text-[1.02rem] text-white/80">用你的 ME ID 登入，建立自己的主辦單位，或加入團隊擔任管理者、驗票人員。</p>
             <ul className="mt-8 grid gap-3 text-[.95rem] text-white/85 sm:grid-cols-2">
               {['建立組織，邀請團隊成員', '依角色分工：管理、驗票、檢視', '公開可驗證的抽籤', '手機掃 ME Pass 驗票'].map((x) => (

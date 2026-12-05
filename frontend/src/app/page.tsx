@@ -1,3 +1,4 @@
+import { BRAND } from '@/brand';
 import { EVENTS } from '@/lib/events';
 import { HeroCarousel } from '@/components/home/hero-carousel';
 import { TrustStrip } from '@/components/home/trust-strip';
@@ -9,7 +10,7 @@ export default function Home() {
   return (
     <PageTransition>
       <MorphProvider>
-        <h1 className="sr-only">ME Ticket 活動</h1>
+        <h1 className="sr-only">{BRAND.name} 活動</h1>
         <HeroCarousel events={EVENTS.filter((e) => e.featured)} />
         <EventBrowser />
         <TrustStrip />
