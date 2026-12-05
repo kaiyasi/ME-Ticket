@@ -14,6 +14,7 @@ type Request = {
   placeholder?: string;
   secretKinds: SecretKind[];
   validate?: (value: string) => string | null;
+  passkey?: boolean;
   resolve: (value: string | null) => void;
 };
 
@@ -24,7 +25,11 @@ type Options = {
   secretKinds?: SecretKind[];
   /** Return an error message to keep the dialog open. */
   validate?: (value: string) => string | null;
+  /** Offer "sign in with a passkey"; resolves to PASSKEY when chosen. */
+  passkey?: boolean;
 };
+
+export const PASSKEY = '__passkey__';
 
 let current: Request | null = null;
 let seq = 0;
@@ -33,7 +38,7 @@ const emit = () => { subs.forEach((f) => f()); };
 
 function open(mode: Request['mode'], o: Options & { placeholder?: string; confirmLabel?: string; danger?: boolean }) {
   return new Promise<string | null>((resolve) => {
-    current = { id: ++seq, mode, title: o.title, description: o.description, placeholder: o.placeholder, secretKinds: o.secretKinds ?? ['phrase', 'key'], validate: o.validate, confirmLabel: o.confirmLabel, danger: o.danger, resolve };
+    current = { id: ++seq, mode, title: o.title, description: o.description, placeholder: o.placeholder, secretKinds: o.secretKinds ?? ['phrase', 'key'], validate: o.validate, passkey: o.passkey, confirmLabel: o.confirmLabel, danger: o.danger, resolve };
     emit();
   });
 }
@@ -148,6 +153,15 @@ export function SecretDialogHost() {
         </div>
         {req.description && <p id="secretDesc" className="mt-2 text-[.9rem] text-muted">{req.description}</p>}
 
+        {req.mode === 'secret' && req.passkey && (
+          <div className="mt-4 grid gap-3">
+            <button type="button" className="btn btn-dark btn-lg btn-block" onClick={() => close(PASSKEY)}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="4" /><path d="M2 21v-1a6 6 0 0 1 9.5-4.9" /><circle cx="18" cy="15" r="2.5" /><path d="M18 17.5V22M18 20h2" /></svg>
+              用 Passkey 登入（Face ID／指紋）
+            </button>
+            <p className="flex items-center gap-3 text-[.8rem] text-muted before:flex-1 before:border-t before:border-rule after:flex-1 after:border-t after:border-rule">或用助記詞／私鑰</p>
+          </div>
+        )}
         {req.mode === 'secret' && req.secretKinds.length > 1 && (
           <div role="tablist" aria-label="登入方式" className="mt-4 flex gap-1 border-b border-rule">
             {([['phrase', '助記詞'], ['key', '私鑰']] as const).filter(([k]) => req.secretKinds.includes(k)).map(([k, label]) => (
