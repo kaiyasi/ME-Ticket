@@ -19,6 +19,7 @@ import { Tabs } from '@/components/ui/tabs';
 import { Swap } from '@/components/ui/icon-swap';
 import { Check, Copy } from '@/components/ui/icons';
 import { askSecret, PASSKEY } from '@/components/ui/secret-dialog';
+import { EntryPass } from './entry-pass';
 import { PasskeyPanel } from './passkey-panel';
 import { ProfileSettings } from './profile-settings';
 import { clearProfileCache, loadProfile, useProfile } from '@/lib/profile';
@@ -241,7 +242,7 @@ function Profile({ acc }: { acc: Account }) {
             {tab !== 'orders' && (() => {
               const list = tab === 'tickets' ? active : collected;
               return list.length
-                ? <div className={`grid gap-6 ${'grid-cols-[repeat(auto-fill,minmax(min(24rem,100%),1fr))]'}`}>{list.map(card)}</div>
+                ? <div className="grid gap-6">{tab === 'tickets' && acc.did && <EntryPass />}<div className={`grid gap-6 ${'grid-cols-[repeat(auto-fill,minmax(min(24rem,100%),1fr))]'}`}>{list.map(card)}</div></div>
                 : <p className="card px-6 py-10 text-muted">{tab === 'tickets' ? '目前沒有持有中的票券。' : '入場後，票券會升級成收藏版出現在這裡。'}</p>;
             })()}
           </motion.div>

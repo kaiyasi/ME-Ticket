@@ -4,6 +4,7 @@ import { ethers } from "ethers";
 import { toBech32 } from "@cosmjs/encoding";
 import { AuthError, meIdOfDid } from "./identity.js";
 import { fetchMeId } from "./kyc.js";
+import { readEntryCode } from "./entry-code.js";
 
 export function parseScan(text) {
   const t = String(text ?? "").trim();
@@ -16,7 +17,10 @@ export function parseScan(text) {
   return null;
 }
 
-export async function identifyAtDoor(text, fetchMeIdImpl = fetchMeId) {
+export async function identifyAtDoor(text, fetchMeIdImpl = fetchMeId, entrySecret = "") {
+  const entry = readEntryCode(entrySecret, text);
+  if (entry?.error) throw new AuthError(entry.error, entry.error === "entry_code_expired" ? "入場碼已過期，請對方重新整理" : "入場碼無效");
+  if (entry) return { did: entry.did, meId: meIdOfDid(entry.did), kycLevel: null, status: null, address: null, dynamic: true };
   const p = parseScan(text);
   if (!p) throw new AuthError("bad_request", "not a ME Pass code");
   if (p.did) return { did: p.did, meId: meIdOfDid(p.did), kycLevel: null, status: null, address: null };

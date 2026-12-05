@@ -17,6 +17,7 @@ import { config } from "./config.js";
 import { createService } from "./service.js";
 import { AuthError } from "./identity.js";
 import { identifyAtDoor } from "./door.js";
+import { issueEntryCode } from "./entry-code.js";
 import { createOrgs } from "./orgs.js";
 import { UpstreamError } from "./net.js";
 import { createLimiter, LIMITS, bucketOf, clientIp } from "./ratelimit.js";
@@ -95,6 +96,12 @@ http.createServer(async (req, res) => {
     const session = service.sessionOf(cookies(req)[COOKIE]);
     if (!session) return send(res, 401, { error: "session_expired" });
     return send(res, 200, { did: session.did, meId: session.meId, wallet: session.wallet, kycLevel: session.kycLevel, signer: session.signer });
+  }
+  if (req.method === "GET" && req.url === "/api/me/entry-code") {
+    const session = service.sessionOf(cookies(req)[COOKIE]);
+    if (!session) return send(res, 401, { error: "session_expired" });
+    if (!config.entrySecret) return send(res, 503, { error: "entry_disabled" });
+    return send(res, 200, issueEntryCode(config.entrySecret, session.did));
   }
   if (req.url === "/api/me/profile") {
     const session = service.sessionOf(cookies(req)[COOKIE]);
@@ -209,7 +216,7 @@ http.createServer(async (req, res) => {
     }
     try {
       const body = JSON.parse(raw || "{}");
-      return send(res, 200, await identifyAtDoor(body.text));
+      return send(res, 200, await identifyAtDoor(body.text, undefined, config.entrySecret));
     } catch (e) {
       if (e instanceof AuthError) return send(res, 400, { error: e.code, message: e.message });
       if (e instanceof SyntaxError) return send(res, 400, { error: "bad_request" });

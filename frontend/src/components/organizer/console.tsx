@@ -331,7 +331,7 @@ export function OrganizerConsole({ session, detail, orgs, onSwitch, onReload, on
     try {
       const r = await fetch(`${CONFIG.testnet.relayerUrl}/api/door/identify`, { method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'include', body: JSON.stringify({ text: raw }) });
       const body = await r.json();
-      if (!r.ok) return setDoor({ ok: false, text: body.error === 'no_me_id' ? '這個 ME Pass 沒有測試網的 ME ID。' : body.error === 'bad_request' ? '讀不到 ME ID，請改掃 ME Pass 的個人 QR 碼或輸入 DID。' : 'ME Network 暫時連不上，請稍後再試。' });
+      if (!r.ok) return setDoor({ ok: false, text: body.error === 'no_me_id' ? '這個 ME Pass 沒有測試網的 ME ID。' : body.error === 'bad_request' ? '讀不到 ME ID，請改掃 ME Pass 的個人 QR 碼或輸入 DID。' : body.error === 'entry_code_expired' ? '入場 QR 已過期（可能是截圖），請對方在「我的票券」重新出示。' : body.error === 'entry_code_invalid' ? '入場 QR 無效，請對方重新出示。' : 'ME Network 暫時連不上，請稍後再試。' });
       who = body;
     } catch { return setDoor({ ok: false, text: '網路連線不穩，請稍後再試。' }); }
     if (who.status && who.status !== 'DID_STATUS_ACTIVE') return setDoor({ ok: false, text: `DID ${who.did} 目前不是有效狀態。` });
