@@ -13,7 +13,7 @@ import { EventHero } from './event-hero';
 import { BuyBox } from './buy-box';
 import { StepCard, Result } from './step-card';
 import { DrawReel } from './draw-reel';
-import { VerifyPanel } from './verify-panel';
+import { DrawResult } from './draw-result';
 import { SeatPicker } from './seat-picker';
 import { PayBox } from './pay-box';
 import { seatLabel, useSeatMap } from '@/lib/seats';
@@ -227,12 +227,51 @@ export function EventView({ ev }: { ev: EventItem }) {
     </div>
   );
 
-  const ticketsPage = (
-    <div>
-      {stepper}
-      <div className="grid gap-3">
-        <StepCard n={4} title={ev.seatMap ? '選位與付款' : '領票'} status={steps.status(4)} summary={steps.summaries[4]}
-          lockNote={s.drawn && !s.winner ? `候補中：第 ${s.waitlistPosition} 位，遞補後才能領票。` : '先完成上一步：開獎並抽中。'}>
+  const banner = s.cancelled ? { tone: 'muted', title: '活動已取消', body: '已付款的票款已自動全額退回你的帳戶。' }
+    : s.returned ? { tone: 'muted', title: '已退票', body: '票款已退回你的帳戶。' }
+    : s.transferred ? { tone: 'muted', title: '票券已轉讓', body: '這張票已轉到對方名下。' }
+    : s.checkedIn ? { tone: 'ok', title: '已入場', body: '票券已升級為收藏版，下一場抽籤權重 +1%。' }
+    : s.claimed ? { tone: 'ok', title: '票券已就緒', body: '入場時打開 ME Pass 出示個人 QR 碼即可，不用另外出示票券。' }
+    : s.winner ? { tone: 'pink', title: '恭喜抽中！請完成付款', body: claimLeft != null && claimLeft > 0 ? `剩 ${Math.floor(claimLeft / 3600e3)} 小時 ${Math.floor((claimLeft % 3600e3) / 60e3)} 分，逾期由候補遞補。` : claimLeft != null ? '付款期限已過。' : '請在 24 小時內完成。' }
+    : s.drawn ? { tone: 'muted', title: '這次沒有抽中', body: s.waitlistPosition ? `你在候補第 ${s.waitlistPosition} 位，有人退票或逾期就會遞補。` : '謝謝參加，下一場見。' }
+    : { tone: 'muted', title: '已登記，等待開獎', body: `套票：${bundle.name}。開獎後結果會出現在這裡。` };
+  const bannerCls = banner.tone === 'ok' ? 'border-l-ok' : banner.tone === 'pink' ? 'border-l-pink' : 'border-l-rule';
+  const empty = (title: string, body: string, action: React.ReactNode) => (
+    <div className="card grid justify-items-center gap-2 px-6 py-14 text-center">
+      <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="text-muted" aria-hidden="true"><path d="M3 9a2 2 0 0 0 0 6v3a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-3a2 2 0 0 1 0-6V6a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1z" /><path d="M14 5v2M14 11v2M14 17v2" /></svg>
+      <h3 className="mt-2 text-[1.2rem]">{title}</h3>
+      <p className="max-w-[26rem] text-muted">{body}</p>
+      <div className="mt-3">{action}</div>
+    </div>
+  );
+
+  const ticketsPage = !s.meId ? empty('登入查看你的票券', '用 ME ID 登入後，這場的登記、抽籤結果與票券都會在這裡。', <button type="button" className="btn" onClick={flow.login}>以 ME ID 登入</button>)
+    : !s.registered && !s.claimed ? (
+      <>
+        {empty('你還沒有這場的票', '登記抽籤後，抽中就能在這裡付款並取得票券。', <button type="button" className="btn" onClick={toBuy}>前往登記</button>)}
+        {s.buyMode && <div className="card mt-6 p-6"><section>
+          <h3 className="mb-1 text-[1.05rem]">{s.buyMode ? '購買轉讓票' : '轉讓與退票'}</h3>
+          <p className="mb-3 text-[.9rem] text-muted">{s.buyMode ? '輸入賣方提供的票券編號，以票面價買下。' : '以票面價轉讓一次，或退票按票面價退款。'}</p>
+          <label className="field">{s.buyMode ? '票券編號' : '對方的 ME ID'}
+            <input className="input" value={transferTo} onChange={(e) => setTransferTo(e.target.value)} placeholder={s.buyMode ? '#12' : ''} />
+          </label>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" className="btn" onClick={() => flow.transfer(transferTo)} disabled={s.buyMode ? !s.registered : !owns}>{s.buyMode ? '以票面價購買' : '轉讓（票面價，限一次）'}</button>
+            <button type="button" className="btn btn-ghost" onClick={flow.returnTicket} disabled={!owns}>退回官方票池</button>
+          </div>
+          <Result msg={s.msg.transfer} />
+        </section></div>}
+      </>
+    ) : (
+    <div className="grid gap-6">
+      <section className={`card border-l-4 ${bannerCls} p-6`}>
+        <h3 className="text-[1.3rem]">{banner.title}</h3>
+        <p className="mt-1 text-muted">{banner.body}</p>
+      </section>
+
+      {s.winner && !s.claimed && !s.returned && (
+        <section className="card p-6">
+          <h3 className="mb-4 text-[1.15rem]">{seated ? '選位與付款' : '付款'}</h3>
           {needsSeat && seatMap.zones && (
             <div className="mb-6">
               <h4 className="mb-3 text-[1.02rem]">{s.claimed ? '重新選位' : '第一步：選座位'}</h4>
@@ -244,17 +283,9 @@ export function EventView({ ev }: { ev: EventItem }) {
           {needsSeat && !seatMap.zones && <p className="mb-4 text-[.9rem] text-muted">{seatMap.error ? `座位圖讀取失敗：${seatMap.error}` : '座位圖讀取中…'}</p>}
           {seated && s.claimed && s.mySeat && <p className="mb-4 rounded-[var(--radius-ctl)] bg-blue-soft px-4 py-3 font-bold text-blue-text">你的座位：{seatLabel(seatMap.zones, s.mySeat)}</p>}
           {ev.seatMap && s.blindBox && s.winner && <p className="mb-4 text-[.9rem] text-muted">盲盒票不用選位，開演前由系統從剩餘座位隨機配位，結果可用公開亂數驗證。</p>}
-          <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-            <div className="flex justify-center">
-              {s.claimed
-                ? <NftTicket print state={ticketState} title={ev.title} image={ev.image} date={dateLabel(ev.date)} venue={`${ev.city} ${ev.venue}`}
-                    holder={s.meId} tokenId={s.tokenId} total={info.total} kind={s.blindBox ? '盲盒票' : '一般票'} bundle={bundle.name}
-                    checkedInAt={s.checkedInAt} voidText={s.returned ? 'RETURNED' : 'TRANSFERRED'} />
-                : <div className="grid h-[19rem] w-full max-w-[20rem] place-items-center rounded-[var(--radius-ticket)] border border-dashed border-rule p-6 text-center text-[.9rem] text-muted">領票後，票券會從這裡印出來。</div>}
-            </div>
+          <div className="max-w-[40rem]">
             <div>
-              <p>{s.winner ? `已抽中，請在 24 小時內領票。` : '抽中後，這裡會出現領票按鈕。'}</p>
-              <p className="mt-1 text-[.9rem] text-muted">套票 {bundle.name}，領票共 {total} MEC（票價 {facePrice} + 加價 {bundle.addonMec}）。退票或活動取消時全額退回。</p>
+                            <p className="mt-1 text-[.9rem] text-muted">套票 {bundle.name}，領票共 {total} MEC（票價 {facePrice} + 加價 {bundle.addonMec}）。退票或活動取消時全額退回。</p>
               <dl className="tfield mt-4 grid grid-cols-1 gap-3">
                 <div><dt>付款期限（剩餘時間）</dt><dd>{claimLeft == null ? '24 小時' : claimLeft <= 0 ? '已逾期' : `${Math.floor(claimLeft / 3600e3)} 時 ${Math.floor((claimLeft % 3600e3) / 60e3)} 分`}</dd></div>
               </dl>
@@ -275,24 +306,51 @@ export function EventView({ ev }: { ev: EventItem }) {
               )}
             </div>
           </div>
-        </StepCard>
+        </section>
+      )}
 
-        <StepCard n={5} title="入場" status={steps.status(5)} summary={steps.summaries[5]} lockNote="先完成上一步：領票。">
-          <div className="grid items-start gap-6 sm:grid-cols-[auto_1fr]">
-            <div className="grid size-[180px] place-items-center rounded-[12px] border border-rule bg-sunk p-4 text-center text-[.85rem] text-muted">打開 ME Pass<br />出示個人 QR 碼</div>
-            <div>
-              <p>入場時打開 <strong>ME Pass</strong> 出示你的個人 QR 碼，現場人員掃描後會用你的 ME ID 找到這場的票券，不用另外出示票券。{owns ? `你的票券：#${s.tokenId}。` : ''}</p>
-              <p className="mt-2 text-[.9rem] text-muted">入場後票券會升級成收藏版，下一場抽籤權重 +1%。</p>
-              {!live && <button type="button" className="btn btn-ghost mt-4" onClick={flow.checkIn} disabled={!owns || s.checkedIn}>本機測試：入場</button>}
-              <Result msg={s.msg.checkin} />
-            </div>
+      {s.claimed && (
+        <section className="card grid gap-8 p-6 md:grid-cols-[auto_minmax(0,1fr)]">
+          <div className="flex justify-center">
+            <NftTicket print state={ticketState} title={ev.title} image={ev.image} date={dateLabel(ev.date)} venue={`${ev.city} ${ev.venue}`}
+              holder={s.meId} tokenId={s.tokenId} total={info.total} kind={s.blindBox ? '盲盒票' : '一般票'} bundle={bundle.name}
+              checkedInAt={s.checkedInAt} voidText={s.returned ? 'RETURNED' : 'TRANSFERRED'} />
           </div>
-        </StepCard>
-      </div>
-
-      <div className="mt-10 grid gap-8 md:grid-cols-2">
-        <section aria-labelledby="xfer-h">
-          <h3 id="xfer-h" className="mb-1 text-[1.15rem]">{s.buyMode ? '購買轉讓票' : '轉讓與退票'}</h3>
+          <div className="min-w-0">
+            <dl className="grid grid-cols-2 gap-x-6 gap-y-4">
+              <div><dt className="text-[.8rem] text-muted">票券編號</dt><dd className="font-bold">#{s.tokenId}</dd></div>
+              <div><dt className="text-[.8rem] text-muted">票種</dt><dd className="font-bold">{s.blindBox ? '盲盒票' : '一般票'}</dd></div>
+              <div><dt className="text-[.8rem] text-muted">座位</dt><dd className="font-bold">{s.mySeat ? seatLabel(seatMap.zones, s.mySeat) : ev.seatMap ? (s.blindBox ? '開演前配位' : '尚未選位') : '自由入場'}</dd></div>
+              <div><dt className="text-[.8rem] text-muted">套票</dt><dd className="font-bold">{bundle.name}</dd></div>
+              <div><dt className="text-[.8rem] text-muted">實付</dt><dd className="font-bold">{s.claimPriceMec ?? total} MEC</dd></div>
+              <div><dt className="text-[.8rem] text-muted">演出</dt><dd className="font-bold">{dateLabel(ev.date)}</dd></div>
+            </dl>
+            {seated && s.claimed && !s.mySeat && owns && seatMap.zones && (
+              <div className="mt-6">{seatMap.zones && (
+            <div className="mb-6">
+              <h4 className="mb-3 text-[1.02rem]">{s.claimed ? '重新選位' : '第一步：選座位'}</h4>
+              <SeatPicker zones={seatMap.zones} seatMap={ev.seatMap!} basePriceMec={addMec(info.price, bundle.addonMec)}
+                value={s.seat} onChange={flow.setSeat} disabled={s.depositChecking || s.seatBusy} />
+              {s.claimed && <button type="button" className="btn mt-3" onClick={flow.pickSeat} disabled={!s.seat || s.seatBusy}>{s.seatBusy ? '選位中…' : '確認這個座位'}</button>}
+            </div>
+          )}
+          {needsSeat && !seatMap.zones && <p className="mb-4 text-[.9rem] text-muted">{seatMap.error ? `座位圖讀取失敗：${seatMap.error}` : '座位圖讀取中…'}</p>}
+          {seated && s.claimed && s.mySeat && <p className="mb-4 rounded-[var(--radius-ctl)] bg-blue-soft px-4 py-3 font-bold text-blue-text">你的座位：{seatLabel(seatMap.zones, s.mySeat)}</p>}
+          {ev.seatMap && s.blindBox && s.winner && <p className="mb-4 text-[.9rem] text-muted">盲盒票不用選位，開演前由系統從剩餘座位隨機配位，結果可用公開亂數驗證。</p>}</div>
+            )}
+            {owns && !s.checkedIn && (
+              <div className="mt-6 rounded-[var(--radius-ctl)] bg-sunk p-4 text-[.92rem]">
+                <p className="font-bold">入場方式</p>
+                <p className="mt-1 text-muted">打開 ME Pass 出示個人 QR 碼，現場人員掃描後以你的 ME ID 驗票。</p>
+                {!live && <button type="button" className="btn btn-ghost btn-sm mt-3" onClick={flow.checkIn}>本機測試：入場</button>}
+                <Result msg={s.msg.checkin} />
+              </div>
+            )}
+            {owns && !s.checkedIn && (
+              <details className="mt-6">
+                <summary className="cursor-pointer text-[.9rem] font-bold text-muted">轉讓或退票</summary>
+                <div className="mt-4"><section>
+          <h3 className="mb-1 text-[1.05rem]">{s.buyMode ? '購買轉讓票' : '轉讓與退票'}</h3>
           <p className="mb-3 text-[.9rem] text-muted">{s.buyMode ? '輸入賣方提供的票券編號，以票面價買下。' : '以票面價轉讓一次，或退票按票面價退款。'}</p>
           <label className="field">{s.buyMode ? '票券編號' : '對方的 ME ID'}
             <input className="input" value={transferTo} onChange={(e) => setTransferTo(e.target.value)} placeholder={s.buyMode ? '#12' : ''} />
@@ -302,15 +360,14 @@ export function EventView({ ev }: { ev: EventItem }) {
             <button type="button" className="btn btn-ghost" onClick={flow.returnTicket} disabled={!owns}>退回官方票池</button>
           </div>
           <Result msg={s.msg.transfer} />
+        </section></div>
+              </details>
+            )}
+          </div>
         </section>
-        <section aria-labelledby="cancel-h">
-          <h3 id="cancel-h" className="mb-1 text-[1.15rem]">活動取消</h3>
-          <p className="mb-3 text-[.9rem] text-muted">{s.cancelled ? '活動已取消，已領的票會自動以 MEC 按票面價退款。' : '活動正常進行中。主辦方取消時，已領的票自動退款。'}</p>
-          {!flow.live.current && <button type="button" className="btn btn-ghost" onClick={flow.cancelSim} disabled={s.cancelled}>模擬取消（本地示範）</button>}
-          <Result msg={s.msg.cancel} />
-        </section>
-      </div>
+      )}
 
+      {(s.checkedIn || scopeStats.attendance > 0) && (
       <section aria-labelledby="wall-h" className="mt-12">
         <h3 id="wall-h" className="mb-1 text-[1.3rem]">收藏</h3>
         <p className="mt-3 text-muted">入場過的票會升級成收藏版；獎勵在同一範圍內累計。</p>
@@ -320,12 +377,13 @@ export function EventView({ ev }: { ev: EventItem }) {
           <li><Stamp tone={bonusPct > 0 ? 'solid' : 'muted'}>抽籤權重 +{bonusPct}%{bonusPct > 0 ? '' : '（未解鎖）'}</Stamp></li>
           <li><Stamp tone={scopeStats.attendance >= 2 ? 'solid' : 'muted'}>參加 {scopeStats.attendance} 場{scopeStats.attendance >= 2 ? '' : `（還差 ${2 - scopeStats.attendance} 場）`}</Stamp></li>
         </ul>
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] justify-items-center gap-6">
+        <div className="hidden">
           {s.claimed ? <NftTicket state={ticketState} title={ev.title} image={ev.image} date={dateLabel(ev.date)} venue={`${ev.city} ${ev.venue}`} holder={s.meId}
             tokenId={s.tokenId} total={info.total} kind={s.blindBox ? '盲盒票' : '一般票'} bundle={bundle.name} checkedInAt={s.checkedInAt} voidText={s.returned ? 'RETURNED' : 'TRANSFERRED'} />
             : <div className="grid h-[16rem] w-full max-w-[20rem] place-items-center rounded-[var(--radius-ticket)] border border-dashed border-rule p-6 text-center text-[.9rem] text-muted">領票並入場後，收藏版票券會出現在這裡。</div>}
         </div>
       </section>
+      )}
     </div>
   );
 
@@ -337,7 +395,7 @@ export function EventView({ ev }: { ev: EventItem }) {
           <>
             <div ref={tabsRef} className="mb-8 flex scroll-mt-[calc(var(--head)+3rem)] flex-wrap items-end justify-between gap-x-4 border-b border-rule">
               <Tabs id="event" label="這場活動" value={tab} onChange={setTab}
-                items={[{ value: 'buy', label: '購票' }, { value: 'tickets', label: '我的票券' }, { value: 'verify', label: '驗證抽籤' }]} />
+                items={[{ value: 'buy', label: '購票' }, { value: 'tickets', label: '我的票券' }, { value: 'verify', label: '抽籤結果' }]} />
               <div className="flex items-center gap-3 pb-2 text-[.88rem] text-muted">
                 <span className="max-w-[20rem] truncate">{s.meId ? `已登入 ${s.meId}` : '尚未登入'}</span>
                 <button type="button" className="btn btn-ghost btn-sm" onClick={flow.login}>{s.meId ? '切換 ME ID' : '以 ME ID 登入'}</button>
@@ -345,7 +403,7 @@ export function EventView({ ev }: { ev: EventItem }) {
             </div>
             <AnimatePresence mode="wait" initial={false}>
               <motion.div key={tab} initial={reduce ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.2 }}>
-                {tab === 'buy' ? buyPage : tab === 'tickets' ? ticketsPage : <VerifyPanel prefill={s.verifyPrefill} />}
+                {tab === 'buy' ? buyPage : tab === 'tickets' ? ticketsPage : <DrawResult info={info} s={s} onBuy={toBuy} onLogin={flow.login} />}
               </motion.div>
             </AnimatePresence>
           </>
