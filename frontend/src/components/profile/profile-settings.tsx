@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Avatar } from '@/components/layout/account-chip';
 import { avatarFromFile, EMPTY_PROFILE, GENRES, loadProfile, saveProfile, type FanProfile } from '@/lib/profile';
 
-export function ProfileSettings({ addr, did }: { addr: string; did: string }) {
+export function ProfileSettings({ addr, did, evm, kyc }: { addr: string; did: string; evm?: string; kyc?: string }) {
   const [p, setP] = useState<FanProfile | null>(null);
   const [saved, setSaved] = useState<FanProfile | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -35,7 +35,8 @@ export function ProfileSettings({ addr, did }: { addr: string; did: string }) {
 
   return (
     <form onSubmit={submit} className="grid items-start gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
-      <section className="card grid justify-items-center gap-4 p-6 text-center lg:sticky lg:top-[calc(var(--head)+1.5rem)]">
+      <aside className="grid gap-6 lg:sticky lg:top-[calc(var(--head)+1.5rem)]">
+      <section className="card grid justify-items-center gap-4 p-6 text-center">
         <Avatar addr={addr} size={112} src={p.avatar || undefined} />
         <div>
           <p className="text-[1.1rem] font-bold">{p.name || '尚未設定名稱'}</p>
@@ -49,6 +50,17 @@ export function ProfileSettings({ addr, did }: { addr: string; did: string }) {
         </div>
         <p className="text-[.78rem] text-muted">JPG、PNG 或 WebP，會自動裁成正方形。</p>
       </section>
+      <section className="card p-5">
+        <h2 className="text-[1rem]">帳號資訊</h2>
+        <dl className="mt-3 grid gap-2.5 text-[.86rem]">
+          <div className="flex justify-between gap-3"><dt className="text-muted">實名認證</dt><dd className="font-bold text-blue-text">{kyc === 'KYC_LEVEL_TWO' ? '二級（已驗證）' : kyc ? kyc.replace('KYC_LEVEL_', '等級 ') : '已驗證'}</dd></div>
+          <div className="flex justify-between gap-3"><dt className="text-muted">DID</dt><dd className="wide">{did}</dd></div>
+          <div className="grid gap-0.5"><dt className="text-muted">ME 地址</dt><dd className="font-mono text-[.78rem] break-all">{addr}</dd></div>
+          {evm && <div className="grid gap-0.5"><dt className="text-muted">EVM 地址</dt><dd className="font-mono text-[.78rem] break-all">{evm}</dd></div>}
+        </dl>
+        <p className="mt-3 text-[.78rem] text-muted">實名資料由 ME Network 提供，這裡無法修改。</p>
+      </section>
+      </aside>
 
       <section className="card p-5 sm:p-6">
         <div className="mb-5"><h2 className="text-[1.15rem]">個人資料</h2><p className="mt-0.5 text-[.88rem] text-muted">顯示在頁首與你的票券上。實名資料以 ME ID 為準，這裡的名稱只是暱稱。</p></div>
@@ -82,12 +94,11 @@ export function ProfileSettings({ addr, did }: { addr: string; did: string }) {
           </div>
         </fieldset>
 
-        <label className="mt-5 flex items-center gap-3 text-[.9rem]">
-          <input type="checkbox" className="size-4 accent-[var(--pink)]" checked={p.notify} onChange={(e) => set('notify', e.target.checked)} />
-          有新活動開放登記時通知我
-        </label>
-
-        <div className="mt-6 flex flex-wrap items-center gap-3">
+        <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-rule pt-5">
+          <label className="flex items-center gap-3 text-[.9rem]">
+            <input type="checkbox" className="size-4 accent-[var(--pink)]" checked={p.notify} onChange={(e) => set('notify', e.target.checked)} />
+            有新活動開放登記時通知我
+          </label>
           {msg && <p className={`result ${msg.ok ? 'result-ok' : 'result-bad'} m-0`} aria-live="polite">{msg.text}</p>}
           <span className="flex-1" />
           {dirty && <button type="button" className="btn btn-quiet" onClick={() => { setP(saved); setMsg(null); }}>還原</button>}
