@@ -9,6 +9,7 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 
 const dbs = new Map();
+export function openDb(dir) { return open(dir); }
 function open(dir) {
   const file = dir ? path.join(dir, "relayer.sqlite") : ":memory:";
   if (dir) mkdirSync(dir, { recursive: true });
