@@ -56,6 +56,12 @@ export function EventView({ ev }: { ev: EventItem }) {
   const tabsRef = useRef<HTMLDivElement>(null);
   useEffect(() => { if (/#(tickets|verify)$/.test(location.hash)) setTab(location.hash.slice(1) as Tab); }, []);
 
+  const cta = !ev.open ? null
+    : s.claimed && !s.returned && !s.transferred ? { label: '查看我的票券', onClick: () => toTickets(), disabled: false }
+    : s.winner && !s.claimed ? { label: '中籤了，前往付款', onClick: () => toTickets(), disabled: false }
+    : s.registered && !s.drawn ? { label: '已登記，等待抽籤', onClick: () => toTickets(), disabled: false }
+    : info.drawn ? { label: '登記已截止', onClick: () => toBuy(), disabled: true }
+    : null;
   const toBuy = () => { setTab('buy'); requestAnimationFrame(() => document.getElementById('ev-register')?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })); };
   const toTickets = () => { setTab('tickets'); requestAnimationFrame(() => tabsRef.current?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })); };
 
@@ -225,7 +231,7 @@ export function EventView({ ev }: { ev: EventItem }) {
           </ol>
         </Section>
       </div>
-      <BuyBox ev={ev} info={info} sale={sale} now={now} onBuy={toBuy} onTickets={toTickets} />
+      <BuyBox ev={ev} info={info} sale={sale} now={now} onBuy={toBuy} onTickets={toTickets} cta={cta} />
     </div>
   );
 
@@ -319,6 +325,21 @@ export function EventView({ ev }: { ev: EventItem }) {
         </section>
       )}
 
+      {s.claimed && needsSeat && (
+        <section className="card border-l-4 border-l-pink p-6">
+          <h3 className="text-[1.15rem]">選擇你的座位</h3>
+          <p className="mt-1 mb-4 text-[.9rem] text-muted">票已經在你名下，挑好座位後按「確認這個座位」。有加價的票區會另外收差額。</p>
+          {seatMap.zones ? (
+            <>
+              <SeatPicker zones={seatMap.zones} seatMap={ev.seatMap!} basePriceMec={addMec(info.price, bundle.addonMec)}
+                value={s.seat} onChange={flow.setSeat} disabled={s.seatBusy} />
+              <button type="button" className="btn mt-4" onClick={flow.pickSeat} disabled={!s.seat || s.seatBusy}>{s.seatBusy ? '選位中…' : '確認這個座位'}</button>
+              <Result msg={s.msg.claim} />
+            </>
+          ) : <p className="text-[.9rem] text-muted">{seatMap.error ? `座位圖讀取失敗：${seatMap.error}` : '座位圖讀取中…'}</p>}
+        </section>
+      )}
+
       {s.claimed && (
         <section className="card grid gap-8 p-6 md:grid-cols-[auto_minmax(0,1fr)]">
           <div className="flex justify-center">
@@ -399,7 +420,7 @@ export function EventView({ ev }: { ev: EventItem }) {
 
   return (
     <>
-      <EventHero ev={ev} info={info} sale={sale} onBuy={toBuy} />
+      <EventHero ev={ev} info={info} sale={sale} onBuy={toBuy} cta={cta} />
       <div className="mx-auto mt-6 w-[min(var(--container-page),100%-2.5rem)]">
         {ev.open ? (
           <>
