@@ -53,24 +53,30 @@ async function readEvent(ev: EventItem, acc: Account, provider: ethers.Provider)
   const t = new ethers.Contract((ev.address ?? ev.ledger)!, TICKET_ABI, provider);
   const minted = Number(await t.mintedCount());
   const ids = await Promise.all([...Array(minted).keys()].map((i) => t.mintedTokenIds(i)));
-  const owners = await Promise.all(ids.map((id) => t.ownerOf(id).catch(() => ethers.ZeroAddress)));
-  const mine = ids.filter((_, i) => String(owners[i]).toLowerCase() === acc.evm.toLowerCase());
+  const myMeId = acc.did ? ethers.keccak256(ethers.toUtf8Bytes(`me-did:${acc.did}`)) : null;
+  // A ticket is mine if it carries my ME ID (signed-in) or sits in my wallet.
+  const [owners, meIds] = await Promise.all([
+    Promise.all(ids.map((id) => t.ownerOf(id).catch(() => ethers.ZeroAddress))),
+    myMeId ? Promise.all(ids.map((id) => t.tokenMeId(id).catch(() => ethers.ZeroHash))) : Promise.resolve([] as string[]),
+  ]);
+  const mine = ids.filter((_, i) => owners[i] !== ethers.ZeroAddress
+    && (String(owners[i]).toLowerCase() === acc.evm.toLowerCase() || (myMeId && meIds[i] === myMeId)));
   const tickets: Held[] = await Promise.all(mine.map(async (id) => {
     const [meId, blind, total] = await Promise.all([t.tokenMeId(id), t.tokenIsBlindBox(id), t.totalTickets()]);
     const reg = await t.registrants(meId);
     return { ev, tokenId: Number(id), blind, checkedIn: reg.checkedIn, total: Number(total) };
   }));
-  let reg: { winner: boolean; dropped: boolean; drawn: boolean } | null = null;
+  let reg: { winner: boolean; claimed: boolean; dropped: boolean; drawn: boolean } | null = null;
   if (acc.did) {
     const r = await t.registrants(ethers.keccak256(ethers.toUtf8Bytes(`me-did:${acc.did}`)));
-    if (r.exists) reg = { winner: r.isWinner, dropped: r.dropped, drawn: await t.drawn() };
+    if (r.exists) reg = { winner: r.isWinner, claimed: r.claimed, dropped: r.dropped, drawn: await t.drawn() };
   }
   let status: Row['status'] | null = null;
   if (tickets.some((x) => x.checkedIn)) status = { text: '已入場', tone: 'solid' };
-  else if (tickets.length) status = { text: '已取票', tone: 'blue' };
+  else if (tickets.length) status = { text: '待入場', tone: 'blue' };
   else if (reg?.dropped) status = { text: '已退票', tone: 'muted' };
-  else if (reg && !reg.drawn) status = { text: '等待抽籤', tone: 'pink' };
-  else if (reg) status = reg.winner ? { text: '中籤，待付款', tone: 'pink' } : { text: '候補中', tone: 'muted' };
+  else if (reg && !reg.drawn) status = { text: '等待抽籤', tone: 'muted' };
+  else if (reg) status = reg.winner && !reg.claimed ? { text: '中籤，待付款', tone: 'pink' } : reg.winner ? { text: '已付款', tone: 'blue' } : { text: '候補中', tone: 'muted' };
   return status ? { ev, tickets, status } : null;
 }
 
@@ -194,7 +200,7 @@ function Profile({ acc }: { acc: Account }) {
 
       {tab === 'settings' && acc.did ? (
         <div className="grid gap-0">
-          <ProfileSettings addr={acc.address} did={acc.did} />
+          <ProfileSettings addr={acc.address} did={acc.did} evm={acc.evm} kyc={acc.kyc} />
           <PasskeyPanel />
         </div>
       ) : !rows ? (
