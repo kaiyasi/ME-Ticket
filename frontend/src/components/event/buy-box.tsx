@@ -10,10 +10,10 @@ export function BuyBox({ ev, info, sale, now, onBuy, onTickets }:
   { ev: EventItem; info: EventInfo; sale: SaleState; now: number | null; onBuy: () => void; onTickets: () => void }) {
   const left = info.deadline && now ? info.deadline - now : 0;
   return (
-    <aside aria-labelledby="buyTitle" className="ticket notch-y sticky top-[calc(var(--head)+1.25rem)] grid gap-5 p-6 [--cut:6.6rem]">
-      <div className="-mx-6 -mt-6 min-h-[6.6rem] border-b-2 border-dashed border-rule px-6 pt-5 pb-4">
-        <Stamp tone={sale.tone} tilt={-3}>{sale.text}</Stamp>
-        <h2 id="buyTitle" className="mt-2 text-[1.35rem] leading-snug">{ev.title}</h2>
+    <aside aria-labelledby="buyTitle" className="card sticky top-[calc(var(--head)+3.5rem)] grid gap-5 p-6">
+      <div className="-mx-6 -mt-6 border-b border-rule px-6 pt-5 pb-4">
+        <Stamp tone={sale.tone}>{sale.text}</Stamp>
+        <h2 id="buyTitle" className="mt-2 text-[1.15rem] leading-snug">{ev.title}</h2>
       </div>
       {ev.open && !info.cancelled && (
         <div>
