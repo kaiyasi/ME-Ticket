@@ -209,7 +209,7 @@ export function useFanFlow(ev: EventItem) {
     }
     const secret = await askSecret({
       title: '登入 ME Pass',
-      description: '用 ME Pass 帳號的助記詞或私鑰簽名，驗證 ME ID。',
+      description: '驗證你的 ME ID（實名），一人一票。',
       passkey: passkeySupported(),
       validate: (s) => {
         try { if (/^(0x)?[0-9a-fA-F]{64}$/.test(s)) walletFromKey(s.startsWith('0x') ? s : `0x${s}`); else walletFromPhrase(s); return null; }
