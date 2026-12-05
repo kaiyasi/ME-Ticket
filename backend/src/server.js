@@ -19,6 +19,9 @@ import { AuthError } from "./identity.js";
 import { identifyAtDoor } from "./door.js";
 import { createOrgs } from "./orgs.js";
 import { UpstreamError } from "./net.js";
+import { createLimiter, LIMITS, bucketOf, clientIp } from "./ratelimit.js";
+
+const limiter = createLimiter();
 
 for (const k of ["relayerKey", "relayAddress", "registryAddress", "treasuryAddress"]) {
   if (!config[k]) { console.error(`missing config: ${k}`); process.exit(1); }
@@ -72,6 +75,8 @@ let queue = Promise.resolve(); // one relayed tx at a time: nonces stay ordered
 http.createServer(async (req, res) => {
   if (req.method === "OPTIONS") return send(res, 204, {});
   if (req.method === "GET" && req.url === "/health") return send(res, 200, { ok: true, chainId: config.chainId });
+  { const b = bucketOf(req.method, req.url); const wait = limiter(`${b}:${clientIp(req)}`, LIMITS[b]);
+    if (wait) return send(res, 429, { error: "rate_limited", retryAfter: wait }, { "retry-after": String(wait) }); }
   if (req.method === "GET" && req.url === "/api/session") {
     const session = service.sessionOf(cookies(req)[COOKIE]);
     if (!session) return send(res, 401, { error: "session_expired" });

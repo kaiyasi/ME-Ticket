@@ -1,7 +1,12 @@
+import { ethers } from "ethers";
 // Runtime configuration. Every value comes from the environment; the
 // defaults are the ME Network testnet endpoints confirmed by the ME tech
 // team (2026-12-03). No secret has a default.
 export const config = {
+  // Gas guard: relayed calls per ME ID per UTC day, and the relayer floor
+  // below which relaying pauses (keeps fees for check-in and refunds).
+  relayDailyCap: Number(process.env.ME_RELAY_DAILY_CAP ?? 30),
+  relayerFloorWei: ethers.parseEther(process.env.ME_RELAYER_FLOOR ?? "0.02"),
   port: Number(process.env.PORT ?? 8787),
   evmRpc: process.env.ME_EVM_RPC ?? "https://beta-hub-8545.explorer-testnet.me",
   chainId: Number(process.env.ME_CHAIN_ID ?? 400),
