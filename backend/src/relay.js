@@ -96,7 +96,7 @@ export async function planCall(id, ticket, deps) {
       const dep = depositAddress(deps.config.depositSeed, id.request.contract, id.meId);
       const balance = deps.provider ? await deps.provider.getBalance(dep.address) : 0n;
       if (balance < total) {
-        if (deps.config.assumePaid) return { fn: "claimTicket", params: [id.meId], value: price, seat, depositKey: null };
+        if (skipsPayment(deps.config, id)) return { fn: "claimTicket", params: [id.meId], value: price, seat, depositKey: null };
         throw new AuthError("underpaid", `deposit has ${ethers.formatEther(balance)} MEC, ${ethers.formatEther(total)} needed`);
       }
       return { fn: "claimTicket", params: [id.meId], value: price, sweep: total, seat, depositKey: dep.address };
@@ -109,7 +109,7 @@ export async function planCall(id, ticket, deps) {
       const dep = depositAddress(deps.config.depositSeed, id.request.contract, id.meId);
       const balance = deps.provider ? await deps.provider.getBalance(dep.address) : 0n;
       if (balance < seat.surcharge) {
-        if (deps.config.assumePaid) return { target: seat.seatMap, iface: seatIface, fn: "pickSeat", params: [tokenId, seat.zone, seat.row, seat.col], value: seat.surcharge, depositKey: null };
+        if (skipsPayment(deps.config, id)) return { target: seat.seatMap, iface: seatIface, fn: "pickSeat", params: [tokenId, seat.zone, seat.row, seat.col], value: seat.surcharge, depositKey: null };
         throw new AuthError("underpaid", `deposit has ${ethers.formatEther(balance)} MEC, ${ethers.formatEther(seat.surcharge)} needed`);
       }
       return { target: seat.seatMap, iface: seatIface, fn: "pickSeat", params: [tokenId, seat.zone, seat.row, seat.col], value: seat.surcharge,
@@ -165,4 +165,9 @@ export function contracts(config, signer, target) {
     relay: new ethers.Contract(config.relayAddress, RELAY_ABI, signer),
     ticket: new ethers.Contract(target, TICKET_ABI, signer),
   };
+}
+
+/** Test accounts listed in ME_ASSUME_PAID_FOR skip payment. */
+export function skipsPayment(config, id) {
+  return Boolean(id.signer) && (config.assumePaidFor ?? []).includes(String(id.signer).toLowerCase());
 }
