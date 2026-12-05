@@ -32,6 +32,11 @@ const EVENTS = ONLY.length ? ALL.filter((e) => ONLY.includes(e.slug)) : ALL;
 const PRICE = ethers.parseEther("0.01");
 const fake = (slug, i) => ethers.keccak256(ethers.toUtf8Bytes(`demo-fake:${slug}:${i}`));
 const send = async (p) => (await p).wait();
+// Each fake fan has its own wallet (derived from the deployer key, so no new
+// secret to keep), so the organizer's wallet never holds the fakes' tickets.
+const fakeWallet = (slug, i) => new ethers.Wallet(
+  ethers.keccak256(ethers.concat([process.env.ME_DEPLOYER_KEY.trim(), ethers.toUtf8Bytes(`demo-fake-wallet:${slug}:${i}`)])), ethers.provider);
+const GAS_FUND = ethers.parseEther(process.env.GAS_FUND ?? "0.0002");
 
 const registry = await ethers.getContractAt("MeTicketRegistry", REGISTRY);
 const out = {};
@@ -53,11 +58,18 @@ for (const e of EVENTS) {
   await send(m.setSeatMap(zones.map((z) => z[0]), zones.map((z) => ethers.parseEther(z[1])), zones.map((z) => z[2]), zones.map((z) => z[3])));
   const seatDeadline = now + (e.seatHours ?? 7 * 24) * 3600;
   await send(m.setSeatMode(e.mode, e.batchSize ?? 0, e.batchSeconds ?? 0, seatDeadline));
-  for (let i = 0; i < e.fakes; i++) await send(t.register(fake(e.slug, i)));
+  for (let i = 0; i < e.fakes; i++) {
+    const w = fakeWallet(e.slug, i);
+    await send(org.sendTransaction({ to: w.address, value: e.clearance ? GAS_FUND + PRICE : GAS_FUND }));
+    await send(t.connect(w).register(fake(e.slug, i)));
+  }
   out[e.slug] = { address, seatMap, blindSale };
   if (e.clearance) {
     await send(t.drawWinners({ gasLimit: (await t.drawWinners.estimateGas()) * 3n }));
-    for (const w of await t.getWinners()) await send(t.claimTicket(w, { value: PRICE }));
+    for (const w of await t.getWinners()) {
+      const i = [...Array(e.fakes).keys()].find((k) => fake(e.slug, k) === w);
+      await send(t.connect(fakeWallet(e.slug, i)).claimTicket(w, { value: PRICE }));
+    }
     await send(t.withdrawOrganizer());
     const left = await s.remaining();
     await send(s.open(left, ethers.parseEther(e.clearance.price), now + e.clearance.hours * 3600, true));
