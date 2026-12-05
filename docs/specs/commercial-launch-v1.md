@@ -68,19 +68,20 @@
 | U3 | 登入 | passkey 為主、ME Pass 擴充套件簽章為輔；助記詞輸入降為進階選項 |
 | U4 | 活動時間軸與通知 | 登記、抽籤、付款截止、選位批次、清倉的狀態列，並以 Email 提醒（Email 欄位已有） |
 | U5 | 入場 | 動態 QR（短效簽章），場館離線時可驗 |
-| U6 | 錯誤訊息 | 統一成「發生什麼事、你可以怎麼做」 |
+| U6 | 錯誤訊息 | ✅ 2026-12-06：新增限流、每日上限、維護、上游、鏈上失敗的友善訊息；未知技術錯誤改為通用說明＋短參考碼 |
 | U7 | 客服與說明 | ✅ 2026-12-06：/help、/refund，頁尾「說明」欄 |
 | U8 | 主辦後台與個人頁 | 登入狀態的完整驗收截圖 |
 
 ### G4 平臺方導入能力（白牌）
 
 - 品牌設定：名稱、Logo、主色、網域、條款連結集中在一個設定檔或環境變數。
-  - 🟡 2026-12-06 起步：`frontend/src/brand.ts`（NEXT_PUBLIC_BRAND_NAME、_OPERATOR、_SUPPORT_EMAIL、_NETWORK_LABEL），頁尾與說明頁已改讀此處；Logo、主色、頁首待接。
+  - 🟡 2026-12-06 起步：`frontend/src/brand.ts`（NEXT_PUBLIC_BRAND_NAME、_OPERATOR、_SUPPORT_EMAIL、_NETWORK_LABEL），頁尾與說明頁已改讀此處。
+  - ✅ 2026-12-06：Wordmark（NEXT_PUBLIC_BRAND_MARK，例 `Stage|Go`）、主色（NEXT_PUBLIC_BRAND_ACCENT，淺深色皆換）、頁面標題、票面、分享文字皆可換；以 StageGo／#0E9F6E 建置截圖驗證。
 - 主辦方帳號體系：多主辦單位、成員權限（已有 organizations v2，需補邀請與角色審核）。
 - 開活動不需要工程師：後台一鍵部署合約，由 relayer 或工廠合約代部署。
 - 導入文件：
   - 部署手冊（`deploy/`）；
-  - API 文件（OpenAPI）；
+  - API 文件：✅ `docs/api.md`（api-v1）；
   - 合約地址與事件格式；
   - 平臺方檢查清單。
 - 銷售素材：一頁式介紹、示範站、示範影片、安全白皮書（抽籤可驗算、資料保護）。
