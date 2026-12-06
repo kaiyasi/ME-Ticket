@@ -29,7 +29,13 @@ export function EntryPass() {
   }, [open]);
 
   if (!open) return (
-    <button type="button" className="btn btn-lg btn-block sm:w-auto" onClick={() => setOpen(true)}>出示入場 QR</button>
+    <div className="card flex flex-wrap items-center gap-4 px-5 py-4">
+      <div className="min-w-0 flex-1">
+        <p className="font-bold">入場時出示 ME Pass</p>
+        <p className="mt-0.5 text-[.85rem] text-muted">打開 ME Pass 的「收款」QR 給工作人員掃描，或報出 ME ID 卡上的號碼。工作人員會對照你的 ME ID 卡放行。</p>
+      </div>
+      <button type="button" className="btn btn-ghost btn-sm" onClick={() => setOpen(true)}>主辦方要求時：出示動態入場 QR</button>
+    </div>
   );
   return (
     <div className="card grid justify-items-center gap-3 px-6 py-6 text-center">

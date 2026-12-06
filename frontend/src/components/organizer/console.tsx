@@ -120,7 +120,12 @@ export function OrganizerConsole({ session, detail, orgs, onSwitch, onReload, on
   const [f, setF] = useState({ expireId: '', ciToken: '', ciMeId: '', staff: '' });
   const [section, setSection] = useState<Section>('overview');
   const [scanning, setScanning] = useState(false);
-  const [door, setDoor] = useState<{ ok: boolean; text: string; tokenId?: string; meId?: string; ready?: boolean } | null>(null);
+  const [door, setDoor] = useState<{ ok: boolean; text: string; tokenId?: string; meId?: string; ready?: boolean; who?: DoorWho } | null>(null);
+  // Door policy is set per event on the staff device: ME Pass (default),
+  // ME Pass plus a photo-ID check, or ME Ticket's rotating code only.
+  const [doorMode, setDoorModeState] = useState<DoorMode>('mepass');
+  useEffect(() => { try { const v = localStorage.getItem(`door-mode:${addr.toLowerCase()}`); if (v === 'mepass' || v === 'id' || v === 'code') setDoorModeState(v); else setDoorModeState('mepass'); } catch { /* private mode */ } }, [addr]);
+  const setDoorMode = (m: DoorMode) => { setDoorModeState(m); try { localStorage.setItem(`door-mode:${addr.toLowerCase()}`, m); } catch { /* private mode */ } };
   const [scope, setScope] = useState<{ id: string; label: string; organizer: string } | null>(null);
   const [seriesName, setSeriesName] = useState('');
   const [owned, setOwned] = useState<{ slug: string; title: string; date: string; address: string }[]>([]);
@@ -160,6 +165,10 @@ export function OrganizerConsole({ session, detail, orgs, onSwitch, onReload, on
 
   const loadEvent = useCallback(async (address: string) => {
     if (!ethers.isAddress(address)) { note('活動合約地址格式不對。', 'bad'); return; }
+    // Keep addr in step with the loaded contract: title, seat map, door mode
+    // and check-in all key on it.
+    setAddr(address);
+    setDoor(null);
     const runner = signer.current ?? provider.current!;
     ticket.current = new ethers.Contract(address, TICKET_ABI, runner);
     try {
@@ -327,13 +336,14 @@ export function OrganizerConsole({ session, detail, orgs, onSwitch, onReload, on
     const raw = text.trim();
     if (!raw) return setDoor({ ok: false, text: '請掃描 ME Pass 或輸入 DID。' });
     setDoor({ ok: true, text: '查詢中…' });
-    let who: { did: string; meId: string; kycLevel: string | null; status: string | null };
+    let who: DoorWho;
     try {
       const r = await fetch(`${CONFIG.testnet.relayerUrl}/api/door/identify`, { method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'include', body: JSON.stringify({ text: raw }) });
       const body = await r.json();
-      if (!r.ok) return setDoor({ ok: false, text: body.error === 'no_me_id' ? '這個 ME Pass 沒有測試網的 ME ID。' : body.error === 'bad_request' ? '讀不到 ME ID，請改掃 ME Pass 的個人 QR 碼或輸入 DID。' : body.error === 'entry_code_expired' ? '入場 QR 已過期（可能是截圖），請對方在「我的票券」重新出示。' : body.error === 'entry_code_invalid' ? '入場 QR 無效，請對方重新出示。' : 'ME Network 暫時連不上，請稍後再試。' });
+      if (!r.ok) return setDoor({ ok: false, text: body.error === 'no_me_id' ? '這個 ME Pass 沒有測試網的 ME ID。' : body.error === 'not_me_id' ? '這組號碼不是 ME ID。ME ID 卡上的條碼是另一組號碼，請改掃 ME Pass「收款」QR，或輸入卡片上印的 ME ID。' : body.error === 'bad_request' ? '讀不到 ME ID，請改掃 ME Pass 的個人 QR 碼或輸入 DID。' : body.error === 'entry_code_expired' ? '入場 QR 已過期（可能是截圖），請對方在「我的票券」重新出示。' : body.error === 'entry_code_invalid' ? '入場 QR 無效，請對方重新出示。' : 'ME Network 暫時連不上，請稍後再試。' });
       who = body;
     } catch { return setDoor({ ok: false, text: '網路連線不穩，請稍後再試。' }); }
+    if (doorMode === 'code' && !who.dynamic) return setDoor({ ok: false, text: '本場只接受 ME Ticket 動態入場碼，請對方在「我的票券」按「出示入場 QR」。', who });
     if (who.status && who.status !== 'DID_STATUS_ACTIVE') return setDoor({ ok: false, text: `DID ${who.did} 目前不是有效狀態。` });
     try {
       const c = t();
@@ -351,7 +361,7 @@ export function OrganizerConsole({ session, detail, orgs, onSwitch, onReload, on
         const st = await seatOfToken(evMeta.seatMap, Number(tokenId)).catch(() => null);
         if (st) seat = `・座位 ${seatLabel(null, st)}`;
       }
-      setDoor({ ok: true, text: `DID ${who.did}・票券 #${tokenId}${await c.tokenIsBlindBox(tokenId) ? '・盲盒票' : '・一般票'}${seat}`, tokenId, meId: who.meId, ready: true });
+      setDoor({ ok: true, text: `DID ${who.did}・票券 #${tokenId}${await c.tokenIsBlindBox(tokenId) ? '・盲盒票' : '・一般票'}${seat}`, tokenId, meId: who.meId, ready: true, who });
     } catch (e) { setDoor({ ok: false, text: errText(e) }); }
   }
   async function checkinViaOrg(tokenId: string, meId: string) {
@@ -369,7 +379,7 @@ export function OrganizerConsole({ session, detail, orgs, onSwitch, onReload, on
   }
   const onScanCb = useCallback((text: string) => { setScanning(false); void admit(text); },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [addr, evMeta?.seatMap]);
+    [addr, evMeta?.seatMap, doorMode]);
   const d = data;
   const now = Date.now() / 1000;
   const staffAddr = () => { if (!ethers.isAddress(f.staff.trim())) { put('staff', '請輸入有效的 0x 地址。', 'bad'); return null; } return f.staff.trim(); };
@@ -602,19 +612,36 @@ export function OrganizerConsole({ session, detail, orgs, onSwitch, onReload, on
                   </button>
                   {!role.staff && <p className="mt-2 text-[.82rem] text-muted">只有主辦方或驗票人員可以驗票。</p>}
                   <form className="mt-4 flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); void admit(f.ciToken); }}>
-                    <label className="field flex-1">或手動輸入 DID／ME 地址<input className={inputCls} placeholder="例如 2612035956159" value={f.ciToken} onChange={(e) => setF({ ...f, ciToken: e.target.value })} /></label>
+                    <label className="field flex-1">或輸入 ME ID／ME 地址<input className={inputCls} placeholder="ME ID 卡上的號碼" value={f.ciToken} onChange={(e) => setF({ ...f, ciToken: e.target.value })} /></label>
                     <button type="submit" className="btn btn-ghost">查詢</button>
                   </form>
                   {door && (
                     <div className={`mt-4 rounded-[var(--radius-card)] border-2 p-4 ${door.ok ? 'border-ok bg-[color-mix(in_srgb,var(--ok)_8%,transparent)]' : 'border-bad bg-[color-mix(in_srgb,var(--bad)_8%,transparent)]'}`}>
                       <p className={`text-[1.15rem] font-bold ${door.ok ? 'text-ok' : 'text-bad'}`}>{door.ok ? (door.ready ? '✓ 可以入場' : '查詢中') : '✕ 無法入場'}</p>
                       <p className="mt-1 text-[.92rem]">{door.text}</p>
+                      {door.who && <MeIdCard who={door.who} idCheck={doorMode === 'id'} />}
                       {door.ready && door.tokenId && (
                         <button type="button" className="btn btn-lg btn-block mt-3" onClick={() => void checkinViaOrg(door.tokenId!, door.meId!)}>確認放行</button>
                       )}
                     </div>
                   )}
                   <ResLine res={res.checkin} className="mt-3" />
+                  <fieldset className="mt-5 border-t border-rule pt-4">
+                    <legend className="text-[.9rem] font-bold">本場入場方式</legend>
+                    <div className="mt-2 grid gap-2">
+                      {([
+                        ['mepass', '出示 ME Pass（預設）', '掃 ME Pass 收款 QR，或輸入 ME ID 卡上的號碼，對照卡片放行。'],
+                        ['id', 'ME Pass＋核對證件', '大型或高價場次：放行前再核對身分證件。'],
+                        ['code', '只收動態入場碼', '只接受 ME Ticket「我的票券」裡每 15 秒更新的入場 QR，截圖無效。'],
+                      ] as const).map(([v, label, d]) => (
+                        <label key={v} className={`flex cursor-pointer gap-3 rounded-[var(--radius-ctl)] border p-3 ${doorMode === v ? 'border-pink bg-pink-soft' : 'border-rule'}`}>
+                          <input type="radio" name="door-mode" className="mt-1" checked={doorMode === v} onChange={() => setDoorMode(v)} />
+                          <span><span className="font-bold">{label}</span><span className="block text-[.8rem] text-muted">{d}</span></span>
+                        </label>
+                      ))}
+                    </div>
+                    <p className="mt-2 text-[.78rem] text-muted">設定存在這台驗票裝置上，每台各自設定。</p>
+                  </fieldset>
                 </Panel>
                 <Panel title="掃碼驗票設定" desc="驗票人員用自己的 ME ID 登入就能驗票，不需要私鑰；入場由平台代為送出。每場活動需要先啟用一次。">
                   <p className="text-[.95rem]">狀態：{relayerStaff == null ? '讀取中…' : relayerStaff ? <strong className="text-ok">已啟用</strong> : <strong className="text-bad">尚未啟用</strong>}</p>
@@ -680,6 +707,30 @@ export function OrganizerConsole({ session, detail, orgs, onSwitch, onReload, on
         )}
       </div>
       {scanning && <QrScanner onResult={onScanCb} onClose={() => setScanning(false)} />}
+    </div>
+  );
+}
+
+type DoorWho = { did: string; meId: string; kycLevel: string | null; status: string | null; address: string | null; region: string | null; dynamic?: boolean; byNumber?: boolean };
+type DoorMode = 'mepass' | 'id' | 'code';
+
+/** Laid out like the ME ID card in ME Pass, so staff can compare side by side. */
+function MeIdCard({ who, idCheck }: { who: DoorWho; idCheck: boolean }) {
+  const addr = who.address ? `${who.address.slice(0, 6)}...${who.address.slice(-6)}`.toUpperCase() : '—';
+  const level = who.kycLevel === 'KYC_LEVEL_TWO' ? '進階實名' : who.kycLevel === 'KYC_LEVEL_ONE' ? '實名' : '—';
+  return (
+    <div className="mt-3 overflow-hidden rounded-[14px] bg-[linear-gradient(135deg,#0b2a6b,#123f9c_55%,#0a1a44)] p-4 text-white">
+      <p className="text-center text-[.8rem] font-bold tracking-[.2em] text-[#f6b54a]">ME ID CARD</p>
+      <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-[.78rem]">
+        <div><p className="font-bold text-[#f6b54a]">ME ID</p><p className="text-[1.05rem] font-bold tabular-nums">{who.did}</p></div>
+        <div className="text-right"><p className="font-bold text-[#f6b54a]">META ZONE</p><p className="text-[1.05rem] font-bold">{who.region ?? '—'}</p></div>
+        <div><p className="font-bold text-[#f6b54a]">ADDRESS</p><p className="font-bold">{addr}</p></div>
+        <div className="text-right"><p className="font-bold text-[#f6b54a]">KYC</p><p className="font-bold">{level}</p></div>
+      </div>
+      <p className="mt-3 rounded-[8px] bg-white/12 px-3 py-2 text-[.8rem]">
+        {who.dynamic ? '動態入場碼已驗證（60 秒內簽發）。' : who.byNumber ? '手動輸入號碼：請務必對照對方 ME Pass 裡的 ME ID 卡，號碼與地址末碼一致才放行。' : '請對照對方 ME Pass 裡的 ME ID 卡：ME ID 與地址末碼一致才放行。'}
+        {idCheck && ' 本場另需核對身分證件。'}
+      </p>
     </div>
   );
 }

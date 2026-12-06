@@ -66,7 +66,7 @@ ME ID 的算法：`meId = keccak256("me-did:" + DID)`。鏈上只存這個雜湊
 | POST | `/api/invites/:token/accept` | 接受邀請 |
 | PATCH／DELETE | `/api/orgs/:id/members/:memberId` | 改角色／移除成員 |
 | POST | `/api/orgs/:id/checkin` | 驗票入場：`{ event, tokenId, meId }`，由 relayer 代送 `checkIn` |
-| POST | `/api/door/identify` | 掃 ME Pass QR 內容取得 ME ID（現場驗票用） |
+| POST | `/api/door/identify` | 現場驗票：傳入掃到的內容（ME Pass 收款 QR 的 me1／0x 地址、ME ID 卡上的號碼，或動態入場碼），回傳 `{did, meId, kycLevel, status, address, region}`，版面對應 ME ID 卡，供工作人員對照。純數字必須在 KYC 名冊上，否則回 `not_me_id`（ME ID 卡上的條碼不是 ME ID） |
 | GET | `/api/public/orgs/:id`、`/api/public/orgs?wallet=` | 主辦單位公開資料 |
 | GET／PUT | `/api/me/profile` | 粉絲個人資料 |
 

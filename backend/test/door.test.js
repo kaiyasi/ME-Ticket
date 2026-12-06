@@ -21,6 +21,16 @@ test("identifyAtDoor resolves the ME ID through KYC", async () => {
   await assert.rejects(identifyAtDoor("nope"), { code: "bad_request" });
 });
 
+test("a bare number must be a DID on the KYC roster", async () => {
+  const roster = { "2612035956159": { did: "2612035956159", address: ME1, status: "DID_STATUS_ACTIVE", kycLevel: "KYC_LEVEL_TWO", regionId: "twn" } };
+  const find = async (d) => roster[d] ?? null;
+  const out = await identifyAtDoor("2612035956159", undefined, "", find);
+  assert.equal(out.meId, meIdOfDid("2612035956159"));
+  assert.equal(out.region, "TWN");
+  assert.equal(out.byNumber, true);
+  await assert.rejects(identifyAtDoor("6594820888787", undefined, "", find), { code: "not_me_id" });
+});
+
 import { skipsPayment } from "../src/relay.js";
 test("only listed me1 accounts skip payment", () => {
   const config = { assumePaidFor: ["me1pvry2dg0khn38jkfxscxuus2q2eq6g6989xzxm"] };
