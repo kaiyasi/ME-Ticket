@@ -246,3 +246,33 @@ check-in → no-show → cancellation refunds. The contract balance ends at
   (`node:sqlite`, built in) with an atomic insert. Several relayer
   processes on one host can share the file. Running across several hosts
   needs a network database behind the same `PersistentSet` interface.
+
+## Before production use / 正式使用前注意
+
+This repository runs on the ME testnet (chainId 400) and is provided as-is.
+Before handling real money, review the transaction side carefully:
+
+- **Payments and custody:** ticket payments, per-fan deposit addresses,
+  refunds and organizer withdrawals move real assets once on mainnet. Use
+  separate keys for the contract owner, the relayer and the deposit seed,
+  keep them in a vault, and sweep deposits to cold storage.
+- **Smart contracts:** the contracts have not had a third-party audit.
+  Audit them before mainnet deployment.
+- **Regulation:** accepting virtual assets, issuing refunds and running a
+  weighted lottery may need licences or legal review where you operate
+  (for example, virtual asset service provider registration and consumer
+  protection rules for ticket sales).
+- **Relayer gas:** the relayer pays gas for fans. Set
+  `ME_RELAY_DAILY_CAP` and `ME_RELAYER_FLOOR`, and monitor `/health/deep`.
+
+正式上線前，請先確認交易相關事項：金鑰分離與保管、入金歸集、合約第三方稽核、
+虛擬資產與消費者保護等法規。本專案按現狀提供，不對實際交易損失負責。
+
+See `deploy/README.md` and `docs/specs/commercial-launch-v1.md` for the full checklist.
+
+## License
+
+Licensed under the [Apache License 2.0](LICENSE). Copyright 2026 Kaiyasi.
+You may use, modify and redistribute this project, including commercially,
+as long as you keep the copyright notice, the license and the
+[NOTICE](NOTICE) file (source attribution), and mark files you changed.
