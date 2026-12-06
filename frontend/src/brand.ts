@@ -5,6 +5,8 @@ export const BRAND = {
   operator: process.env.NEXT_PUBLIC_BRAND_OPERATOR ?? 'ME Ticket 營運團隊',
   supportEmail: process.env.NEXT_PUBLIC_SUPPORT_EMAIL ?? 'support@serelix.xyz',
   network: process.env.NEXT_PUBLIC_NETWORK_LABEL ?? 'ME Network 測試網',
+  /** Source repository shown in the footer (Apache-2.0 attribution). Empty to hide. */
+  repo: process.env.NEXT_PUBLIC_BRAND_REPO ?? 'https://github.com/kaiyasi/ME-Pass',
   policyDate: '2026-12-06',
   /** Wordmark: torn-off stub + the rest, "ME|Ticket" by default. */
   mark: (process.env.NEXT_PUBLIC_BRAND_MARK ?? 'ME|Ticket').split('|') as [string, string],

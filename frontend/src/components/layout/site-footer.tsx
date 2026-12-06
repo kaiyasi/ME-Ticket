@@ -28,7 +28,7 @@ export function SiteFooter() {
         ))}
       </div>
       <div className="border-t border-white/10">
-        <p className="mx-auto w-[min(var(--container-page),100%-2.5rem)] py-5 text-[.8rem] opacity-60">© 2026 {BRAND.name}・目前運行於 {BRAND.network}</p>
+        <p className="mx-auto w-[min(var(--container-page),100%-2.5rem)] py-5 text-[.8rem] opacity-60">© 2026 {BRAND.name}{BRAND.repo && <>・<a href={BRAND.repo} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:opacity-100">GitHub</a></>}</p>
       </div>
     </footer>
   );
