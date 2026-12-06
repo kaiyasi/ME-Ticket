@@ -34,6 +34,51 @@ badges.
 The 2026-12-04 deployment (Registry `0xDBaA…`, MeRelay `0x7cdb…`, events
 `0x9b12…`/`0x7dF0…`/`0x5A4a…`) predates scopes and is archived; do not use it.
 
+## Quick start
+
+**Requirements:** Node.js 22.5 or newer (the relayer uses the built-in
+`node:sqlite`), npm, git. No EVM wallet is needed to try the live demo.
+
+```bash
+git clone https://github.com/kaiyasi/ME-Ticket.git && cd ME-Ticket
+npm install                                  # Hardhat + contract dependencies
+(cd backend && npm install)                  # relayer
+(cd frontend && npm install)                 # Next.js web app
+```
+
+**1. Run the tests (no keys needed)**
+
+```bash
+npx hardhat test                  # 52 contract tests
+(cd backend && npm test)          # 39 backend tests
+```
+
+**2. Run the app against the ME testnet** (uses the deployed contracts above)
+
+```bash
+# Terminal 1: relayer on http://127.0.0.1:8787
+cd backend
+export ME_RELAYER_KEY=0x…            # testnet key holding a little MEC for gas
+export ME_RELAY_ADDRESS=0xeCE74E9b73d6AC9D0Eb6f4128Da8099718106135
+export ME_REGISTRY_ADDRESS=0x3D658BA01c168e896832b7b0785D14a43FCf1250
+export ME_TREASURY_ADDRESS=me1…       # where fan MEC payments go
+export ME_DEPOSIT_SEED=$(openssl rand -hex 32)
+export ME_ENTRY_SECRET=$(openssl rand -hex 32)
+npm start
+
+# Terminal 2: web app, open http://localhost:5173 (Passkeys need "localhost"; /api is proxied to the relayer)
+cd frontend && npm run dev
+```
+
+The relayer key must be approved on `MeRelay` to relay; with a key that
+is not, everything read-only (events, draw verification, profile) still
+works. All variable names are listed in `deploy/.env.example`.
+
+**3. Production build:** `cd frontend && npm run build` writes a static
+site to `frontend/out/`; serve it behind nginx with `/api` proxied to the
+relayer. `deploy/` has the Docker Compose, nginx and backup files used by
+the live demo.
+
 ## Architecture
 
 ```
@@ -187,8 +232,8 @@ on-chain draw exactly, locally and on the testnet; see
 ## Tests
 
 ```bash
-npm install && npx hardhat test          # 42 contract tests
-cd backend && npm install && npm test    # 8 backend tests
+npm install && npx hardhat test          # 52 contract tests
+cd backend && npm install && npm test    # 39 backend tests
 ```
 
 Coverage:
@@ -231,14 +276,13 @@ check-in → no-show → cancellation refunds. The contract balance ends at
 
 ## Known limits / next steps
 
-- **ME Pass signing API:** the ME Pass extension's method for signing
-  arbitrary messages is not documented publicly. Until it is, the live
-  demo signs with a browser wallet (`frontend/src/browserWallet.js`): the
-  fan pastes the recovery phrase or key of their ME Pass account, which
-  derives the same `me1…` address and ME ID. The key is held only in the
-  tab's memory and is for testnet accounts only. The signature format is
-  the ADR-036 one the backend verifies, so switching to ME Pass changes
-  one function and nothing in the backend.
+- **ME Pass signing API:** the ME tech team confirmed that the ME Pass
+  extension exposes no `window.ethereum` / EIP-1193, and its message
+  signing method is not public. The live demo therefore signs in with a
+  **Passkey** bound to the fan's ME ID (WebAuthn, `backend/src/passkeys.js`).
+  At the door, staff scan the ME Pass "receive address" QR, which the app
+  already shows. A recovery phrase / key login remains under "Advanced"
+  for testnet accounts; the key stays in the tab and is never stored.
 - **Group registration:** the leader registers the group, and each member
   must already have verified their ME ID with the platform. Members do
   not yet co-sign.

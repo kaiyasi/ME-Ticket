@@ -5,7 +5,7 @@ UX-first: ME ID login + a few taps to register, no wallet/gas knowledge
 shown; one-click MEC claim; ME Pass + dynamic QR (15s) for entry; waitlist,
 reminders and refund status visible at a glance.
 
-**No deployment has been done. Local only.**
+**Setup and run steps are in the root README (Quick start). Parts of this file describe the early local-only prototype.**
 
 ## Stack
 
