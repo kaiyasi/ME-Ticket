@@ -1,6 +1,7 @@
 {
   "name": "me-ticket-relayer",
   "version": "0.1.0",
+  "license": "Apache-2.0",
   "private": true,
   "type": "module",
   "description": "ME Ticket backend: verifies ME Pass signatures + ME ID KYC, then relays fan actions through MeRelay (ERC-2771).",

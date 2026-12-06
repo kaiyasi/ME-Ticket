@@ -1,6 +1,7 @@
 {
   "name": "me-ticket-frontend",
   "version": "2.0.0",
+  "license": "Apache-2.0",
   "private": true,
   "description": "ME Ticket frontend — Next.js App Router, static export",
   "type": "module",
