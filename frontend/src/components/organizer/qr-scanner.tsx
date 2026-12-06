@@ -16,9 +16,15 @@ export function QrScanner({ onResult, onClose }: { onResult: (text: string) => v
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     const BD = (globalThis as unknown as { BarcodeDetector?: new (o: { formats: string[] }) => Detector }).BarcodeDetector;
-    const detector = BD ? new BD({ formats: ['qr_code'] }) : null;
+    let detector: Detector | null = null;
     (async () => {
       try {
+        if (BD) {
+          // QR plus common 1D/2D formats where the browser supports them.
+          const want = ['qr_code', 'code_128', 'code_39', 'ean_13', 'itf', 'data_matrix', 'pdf417', 'aztec'];
+          const have = await (BD as unknown as { getSupportedFormats?: () => Promise<string[]> }).getSupportedFormats?.().catch(() => ['qr_code']) ?? ['qr_code'];
+          detector = new BD({ formats: want.filter((f) => have.includes(f)) });
+        }
         stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
         const v = video.current!;
         v.srcObject = stream;
@@ -54,7 +60,7 @@ export function QrScanner({ onResult, onClose }: { onResult: (text: string) => v
           <div aria-hidden="true" className="pointer-events-none absolute inset-[18%] rounded-[16px] border-4 border-white/85 shadow-[0_0_0_999px_rgb(0_0_0/.35)]" />
         </div>
         <div className="flex items-center gap-3 p-4">
-          <p className="flex-1 text-[.88rem] text-muted">{err ?? '把持票人的入場 QR 碼放進框內。'}</p>
+          <p className="flex-1 text-[.88rem] text-muted">{err ?? '把對方 ME Pass 的收款 QR（或入場 QR）放進框內。'}</p>
           <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>關閉</button>
         </div>
       </div>

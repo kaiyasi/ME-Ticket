@@ -17,7 +17,7 @@ test("expired, forged and foreign codes are rejected", () => {
 });
 test("door accepts a fresh entry code without KYC lookup", async () => {
   const { code } = issueEntryCode(S, "2612035956159");
-  const out = await identifyAtDoor(code, () => { throw new Error("no lookup"); }, S);
+  const out = await identifyAtDoor(code, () => { throw new Error("no lookup"); }, S, async () => null);
   assert.equal(out.did, "2612035956159");
   assert.equal(out.dynamic, true);
   await assert.rejects(identifyAtDoor(code, undefined, "wrong"), /入場碼無效/);
