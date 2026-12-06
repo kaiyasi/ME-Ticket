@@ -9,6 +9,7 @@ type Detector = { detect: (src: CanvasImageSource) => Promise<{ rawValue: string
 export function QrScanner({ onResult, onClose }: { onResult: (text: string) => void; onClose: () => void }) {
   const video = useRef<HTMLVideoElement>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [hit, setHit] = useState(false);
   useEffect(() => {
     let stream: MediaStream | null = null;
     let raf = 0;
@@ -42,7 +43,7 @@ export function QrScanner({ onResult, onClose }: { onResult: (text: string) => v
               const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
               text = jsQR(img.data, img.width, img.height)?.data ?? null;
             }
-            if (text) { done = true; navigator.vibrate?.(80); onResult(text); return; }
+            if (text) { done = true; navigator.vibrate?.(80); setHit(true); setTimeout(() => onResult(text!), 600); return; }
           }
           raf = requestAnimationFrame(() => void tick());
         };
@@ -57,10 +58,11 @@ export function QrScanner({ onResult, onClose }: { onResult: (text: string) => v
       <div className="w-full max-w-[26rem] overflow-hidden rounded-[var(--radius-card)] bg-stock">
         <div className="relative aspect-square bg-black">
           <video ref={video} playsInline muted className="h-full w-full object-cover" />
-          <div aria-hidden="true" className="pointer-events-none absolute inset-[18%] rounded-[16px] border-4 border-white/85 shadow-[0_0_0_999px_rgb(0_0_0/.35)]" />
+          <div aria-hidden="true" className={`pointer-events-none absolute inset-[18%] rounded-[16px] border-4 shadow-[0_0_0_999px_rgb(0_0_0/.35)] transition-colors ${hit ? 'border-[#22c55e]' : 'border-white/85'}`} />
+          {hit && <p className="absolute inset-x-0 bottom-4 text-center text-[.95rem] font-bold text-white drop-shadow">✓ 已讀取，查詢中…</p>}
         </div>
         <div className="flex items-center gap-3 p-4">
-          <p className="flex-1 text-[.88rem] text-muted">{err ?? '把對方 ME Pass 的收款 QR（或入場 QR）放進框內。'}</p>
+          <p className="flex-1 text-[.88rem] text-muted">{err ?? (hit ? '已讀取 ME Pass。' : '把對方 ME Pass「接收地址」的 QR（或入場 QR）放進框內。')}</p>
           <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>關閉</button>
         </div>
       </div>
