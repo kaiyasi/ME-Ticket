@@ -340,7 +340,7 @@ export function OrganizerConsole({ session, detail, orgs, onSwitch, onReload, on
     try {
       const r = await fetch(`${CONFIG.testnet.relayerUrl}/api/door/identify`, { method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'include', body: JSON.stringify({ text: raw }) });
       const body = await r.json();
-      if (!r.ok) return setDoor({ ok: false, text: body.error === 'no_me_id' ? '這個 ME Pass 沒有測試網的 ME ID。' : body.error === 'not_me_id' ? '這組號碼不是 ME ID。ME ID 卡上的條碼是另一組號碼，請改掃 ME Pass「收款」QR，或輸入卡片上印的 ME ID。' : body.error === 'bad_request' ? '讀不到 ME ID，請改掃 ME Pass 的個人 QR 碼或輸入 DID。' : body.error === 'entry_code_expired' ? '入場 QR 已過期（可能是截圖），請對方在「我的票券」重新出示。' : body.error === 'entry_code_invalid' ? '入場 QR 無效，請對方重新出示。' : 'ME Network 暫時連不上，請稍後再試。' });
+      if (!r.ok) return setDoor({ ok: false, text: body.error === 'no_me_id' ? '這個 ME Pass 沒有測試網的 ME ID。' : body.error === 'not_me_id' ? '這組號碼不是 ME ID。ME ID 卡上的條碼是另一組號碼，請改掃 ME Pass「接收地址」QR，或輸入卡片上印的 ME ID。' : body.error === 'bad_request' ? '讀不到 ME ID，請改掃 ME Pass 的個人 QR 碼或輸入 DID。' : body.error === 'entry_code_expired' ? '入場 QR 已過期（可能是截圖），請對方在「我的票券」重新出示。' : body.error === 'entry_code_invalid' ? '入場 QR 無效，請對方重新出示。' : 'ME Network 暫時連不上，請稍後再試。' });
       who = body;
     } catch { return setDoor({ ok: false, text: '網路連線不穩，請稍後再試。' }); }
     if (doorMode === 'code' && !who.dynamic) return setDoor({ ok: false, text: '本場只接受 ME Ticket 動態入場碼，請對方在「我的票券」按「出示入場 QR」。', who });
@@ -630,7 +630,7 @@ export function OrganizerConsole({ session, detail, orgs, onSwitch, onReload, on
                     <legend className="text-[.9rem] font-bold">本場入場方式</legend>
                     <div className="mt-2 grid gap-2">
                       {([
-                        ['mepass', '出示 ME Pass（預設）', '掃 ME Pass 收款 QR，或輸入 ME ID 卡上的號碼，對照卡片放行。'],
+                        ['mepass', '出示 ME Pass（預設）', '掃 ME Pass「接收地址」QR，或輸入 ME ID 卡上的號碼，對照卡片放行。'],
                         ['id', 'ME Pass＋核對證件', '大型或高價場次：放行前再核對身分證件。'],
                         ['code', '只收動態入場碼', '只接受 ME Ticket「我的票券」裡每 15 秒更新的入場 QR，截圖無效。'],
                       ] as const).map(([v, label, d]) => (
