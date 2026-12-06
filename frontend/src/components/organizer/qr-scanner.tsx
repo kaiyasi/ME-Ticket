@@ -47,7 +47,7 @@ export function QrScanner({ onResult, onClose }: { onResult: (text: string) => v
           raf = requestAnimationFrame(() => void tick());
         };
         void tick();
-      } catch { setErr('無法開啟相機。請允許相機權限，或改用手動輸入票券編號。'); }
+      } catch { setErr('無法開啟相機。請允許相機權限，或改用下方手動輸入 ME ID。'); }
     })();
     return () => { done = true; cancelAnimationFrame(raf); stream?.getTracks().forEach((t) => t.stop()); };
   }, [onResult]);
